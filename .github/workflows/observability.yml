@@ -43,8 +43,15 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/monitor"
           python3 scripts/operations/observability.py configure --webhook-url https://alerts.example.org/ci --output "$RUNNER_TEMP/monitor/alertmanager.json"
-          docker run --rm -v "$RUNNER_TEMP/monitor:/etc/alertmanager:ro" --entrypoint /bin/amtool prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.json
-          LAUNCHER_ALERTMANAGER_CONFIG="$RUNNER_TEMP/monitor/alertmanager.json" docker compose -f deploy/production/docker-compose.yml -f deploy/production/docker-compose.observability.yml --env-file deploy/production/env.production.example --env-file scripts/smoke/docker-required/compose-ci.env config --quiet
+          # The generator intentionally writes 0640. Use the file's actual group,
+          # as production does; do not make webhook credentials world-readable.
+          config="$RUNNER_TEMP/monitor/alertmanager.json"
+          monitor_gid="$(stat -c '%g' "$config")"
+          test "$(stat -c '%a' "$config")" = 640
+          docker run --rm --network none --user "65534:$monitor_gid" \
+            --mount "type=bind,source=$config,target=/etc/alertmanager/alertmanager.json,readonly" \
+            --entrypoint /bin/amtool prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.json
+          LAUNCHER_MONITOR_GID="$monitor_gid" LAUNCHER_ALERTMANAGER_CONFIG="$RUNNER_TEMP/monitor/alertmanager.json" docker compose -f deploy/production/docker-compose.yml -f deploy/production/docker-compose.observability.yml --env-file deploy/production/env.production.example --env-file scripts/smoke/docker-required/compose-ci.env config --quiet
   go-observability:
     runs-on: ubuntu-24.04
     steps:

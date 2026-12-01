@@ -4,6 +4,10 @@
       "sha256": "a1ad3ed9ae4179cb88d8f670876a8ddb4a334d1d4c7d4ed8b08ed491994eac5f",
       "size": 1522
     },
+    ".github/dependabot.yml": {
+      "sha256": "7fd2ce49539f9bff07364cb9ee474d51bddad7cfeeaca2aec4a6442fe61ce5e7",
+      "size": 2259
+    },
     ".github/workflows/acceptance-inventory.yml": {
       "sha256": "b2c47b5d7b28c03ddd7ad1e2db7d5063381f9eeeb4ef41e7b9394abeb0e1448b",
       "size": 2367
@@ -113,12 +117,12 @@
       "size": 1185
     },
     ".github/workflows/compatibility-server-candidates.yml": {
-      "sha256": "a9fd22b4b76079f2aa256089edf95568d23070851cebd92bc7649a53f65a8dae",
-      "size": 2417
+      "sha256": "44ea17b67835bc9266fba0ebf5848ede8795e931ccb8a8cf2cff5a376b1cd65e",
+      "size": 4617
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "cb3dc3928cfdc946fb6f1f8229563028e5b3340882edd038c2c29c277ea44111",
-      "size": 35993
+      "sha256": "c5bcc080e106d71b1912df5e110976bb8795a815cb59a859fb0028b6dde06801",
+      "size": 36054
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",
@@ -597,8 +601,8 @@
       "size": 1666
     },
     ".github/workflows/observability.yml": {
-      "sha256": "1a53071c2f17b9ff754cb93ce41d3a64c08e2cdcbf9ce63f1c4648239cd312ee",
-      "size": 3482
+      "sha256": "400f1f9be574a440cb321781541c6a46f227f94e8194c42710a51a782686b591",
+      "size": 3948
     },
     ".github/workflows/official-compatibility.yml": {
       "sha256": "fa6a5f0a72cb2f8a561f23286e96ef52e0dbfce8a64caf6236bdbc3c8f6ae977",
@@ -944,6 +948,10 @@
       "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
       "size": 5125
     },
+    "e2e/scripts/plan_server_candidates.py": {
+      "sha256": "7a690bc0963571f48318d16eebd9fc5fcdaa64e2957cb5f0aab1cb039196537f",
+      "size": 6489
+    },
     "e2e/scripts/prepare_server_bundle.py": {
       "sha256": "cc887e9ae1cda5fd480f7a37a4529888083d350cc6560d0e00dd399eb053f9aa",
       "size": 6918
@@ -955,6 +963,10 @@
     "e2e/scripts/test_merge_server_candidates.py": {
       "sha256": "be767a789cfc1b94ab3d530144c8d6967b8f500380a743337205c124adb03fbf",
       "size": 3137
+    },
+    "e2e/scripts/test_plan_server_candidates.py": {
+      "sha256": "ce2bdd938ea60cc1c9e4d0a7cf02f6cd2d5abe30916e712589286236961e96b9",
+      "size": 4553
     },
     "e2e/scripts/test_prepare_server_bundle.py": {
       "sha256": "e1fd2213435cc5c36e8db4eccc82de19cfb95682b9e133bee0873ef5e49c155a",
@@ -1209,8 +1221,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "d8d9eb415a282ac5ec070e4ac4ca4546d026520639cb2f74744f0aec7e0184dd",
-      "size": 8141
+      "sha256": "92f378b8652e5546e033450c73a61dbd74ef0d47a3da49ec5d7b2823e0ad6fd2",
+      "size": 8266
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
