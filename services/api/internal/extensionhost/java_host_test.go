@@ -73,6 +73,11 @@ func TestJavaRPCLimitAndMethodWhitelist0304(t *testing.T) {
 // CLI.
 func javaHostFixture0304(t *testing.T) (*Supervisor, model.ExtensionInstall, Key) {
 	t.Helper()
+	return javaHostFixtureWithBudget0304(t, 500*time.Millisecond)
+}
+
+func javaHostFixtureWithBudget0304(t *testing.T, budget time.Duration) (*Supervisor, model.ExtensionInstall, Key) {
+	t.Helper()
 	if runtime.GOOS != "linux" {
 		t.Skip("Проверка супервизора групп процессов Linux")
 	}
@@ -115,7 +120,7 @@ func javaHostFixture0304(t *testing.T) (*Supervisor, model.ExtensionInstall, Key
 		t.Fatal(err)
 	}
 	install := model.ExtensionInstall{ExtensionID: id, Scope: "global", CurrentVersion: "0.1.0", DesiredVersion: "0.1.0", CurrentState: model.ExtensionInstallStateEnabled, DesiredState: model.ExtensionInstallStateEnabled, Enabled: true, Generation: 1, CurrentPackageIdentity: strings.Repeat("a", 64), PackageIdentity: strings.Repeat("a", 64)}
-	host := New(Config{ExtensionRoot: root, StartupTimeout: 12 * time.Second, HeartbeatTimeout: 6 * time.Second, StopTimeout: 3 * time.Second, CapabilityTimeout: 500 * time.Millisecond, MaxMemoryBytes: 1024 << 20, MaxProcesses: 4, RestartBackoff: time.Second}, repo, storage.NewLocalStorage(t.TempDir()))
+	host := New(Config{ExtensionRoot: root, StartupTimeout: 12 * time.Second, HeartbeatTimeout: 6 * time.Second, StopTimeout: 3 * time.Second, CapabilityTimeout: budget, MaxMemoryBytes: 1024 << 20, MaxProcesses: 4, RestartBackoff: time.Second}, repo, storage.NewLocalStorage(t.TempDir()))
 	if err := host.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +133,8 @@ func javaHostFixture0304(t *testing.T) (*Supervisor, model.ExtensionInstall, Key
 	return host, install, key
 }
 func TestJavaHostSubprocessRPCAndCLI0304(t *testing.T) {
-	host, install, key := javaHostFixture0304(t)
+	// Exercise the normal production RPC ceiling, rather than the intentionally short hang-test budget.
+	host, install, key := javaHostFixtureWithBudget0304(t, 1800*time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if err := host.StartInstallation(ctx, install); err != nil {

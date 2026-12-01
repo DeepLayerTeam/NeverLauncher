@@ -1107,12 +1107,12 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 125,
+          "line": 128,
           "evidence": "jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 365,
+          "line": 368,
           "evidence": "jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         }
       ]
@@ -12702,7 +12702,7 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 12,
+          "line": 14,
           "evidence": "grep -q \"postgres:16\" \"${COMPOSE_FILE}\""
         }
       ]

@@ -545,7 +545,7 @@ func installVanilla(ctx context.Context, opts vanillaInstallOptions) (vanillaIns
 			// сумму до включения в адресуемый по содержимому пакет клиента.
 			if nativeRel, ok := lwjglLinuxARM64Fallback(lib.Name, target); ok {
 				if !mojangHasARM64Native(lib, metadata.Libraries) {
-					upstream := defaultLWJGLMavenBase + "/" + nativeRel
+					upstream := lwjglLinuxARM64NativeURL(lib.Name, nativeRel)
 					shaData, err := fetchLimitedBytes(ctx, client, upstream+".sha1", 256)
 					if err != nil {
 						return vanillaInstallResult{}, fmt.Errorf("Контрольная сумма LWJGL Linux ARM64 для %s: %w", lib.Name, err)
@@ -1778,6 +1778,17 @@ func lwjglLinuxARM64Fallback(name string, target vanillaTarget) (string, bool) {
 	}
 	module, ver := parts[1], parts[2]
 	return "org/lwjgl/" + module + "/" + ver + "/" + module + "-" + ver + "-natives-linux-arm64.jar", true
+}
+
+// Resolve Mojang-specific versions against the official Mojang library origin.
+// Keep the exact coordinate and classifier; the caller must still verify the
+// published checksum and fail closed if the exact native is unavailable.
+func lwjglLinuxARM64NativeURL(name, nativeRel string) string {
+	parts := strings.Split(name, ":")
+	if len(parts) >= 3 && strings.Contains(parts[2], "-mojang-") {
+		return defaultMojangLibraryBase + "/" + nativeRel
+	}
+	return defaultLWJGLMavenBase + "/" + nativeRel
 }
 
 // Если Mojang предоставляет классификаторы, всегда предпочитайте именно их.

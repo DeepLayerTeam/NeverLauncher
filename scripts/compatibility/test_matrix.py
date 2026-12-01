@@ -399,7 +399,7 @@ class MatrixToolTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/compatibility.yml").read_text(
             encoding="utf-8"
         )
-        self.assertEqual(workflow.count("Verify Windows Mesa installer syntax"), 2)
+        self.assertEqual(workflow.count("Проверка синтаксиса установщика Mesa для Windows"), 2)
         self.assertIn("System.Management.Automation.Language.Parser", workflow)
 
     def test_canonical_upstream_catalogue_policies(self) -> None:
@@ -418,7 +418,7 @@ class MatrixToolTests(unittest.TestCase):
                 stderr=subprocess.PIPE,
             )
             self.assertEqual(proc.returncode, 0, f"{rel}: {proc.stdout} {proc.stderr}")
-            self.assertIn("NOT CERTIFIED", proc.stdout)
+            self.assertRegex(proc.stdout, r"NOT CERTIFIED|не сертифицировано")
 
     def test_cannot_rebrand_upstream_blocked_as_certified(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1259,7 +1259,7 @@ class MatrixToolTests(unittest.TestCase):
             self.assertIn("id: java21_tooling", block)
             self.assertIn("java-version: '21'", block)
         self.assertEqual(
-            workflow.count("- name: Install target Java ${{ matrix.javaMajor }}"), 2
+            workflow.count("- name: Установка целевой Java ${{ matrix.javaMajor }}"), 2
         )
         self.assertEqual(workflow.count("LAUNCHER_E2E_JAVA=%s"), 2)
 

@@ -121,8 +121,8 @@
       "size": 4617
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "c5bcc080e106d71b1912df5e110976bb8795a815cb59a859fb0028b6dde06801",
-      "size": 36054
+      "sha256": "4c32e43c51df11c5d34c9708b08decbc4d5d8e82e4fd980287ba5e182310234b",
+      "size": 36074
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",

@@ -296,9 +296,23 @@ mod tests {
         let root2 = root.clone();
         let trust_key = key.clone();
         let worker = tokio::spawn(async move { start(&manifest, &root2, &key, "repair", None).await });
-        received.await.unwrap();
-        // До сигнала паузы дождитесь записи первого блока в файловую систему.
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::timeout(Duration::from_secs(15), received).await
+            .expect("Первый HTTP-ответ не отправлен в срок").unwrap();
+        // Дождаться фактической записи префикса, а не только отправки TCP-пакета.
+        // Под нагрузкой CI 100 мс недостаточно для получения тела и записи на диск.
+        let saved = read(&root).await.expect("Сохранённое задание до получения HTTP-ответа");
+        let stage_id = hex::encode(Sha256::digest(saved.operation_id.as_bytes()));
+        let relative = Path::new("libraries").join("large.jar");
+        let part_id = hex::encode(Sha256::digest(relative.to_string_lossy().as_bytes()));
+        let part = root.join(".launcher").join("client-releases").join("work")
+            .join(stage_id).join("files").join(".launcher").join("downloads")
+            .join(&part_id[..2]).join(format!("{part_id}.part"));
+        tokio::time::timeout(Duration::from_secs(15), async {
+            loop {
+                if fs::metadata(&part).await.is_ok_and(|m| m.len() == 8) { break; }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await.expect("Префикс HTTP не записан до истечения срока");
         control(&root, "pause").await.unwrap();
         let paused = tokio::time::timeout(Duration::from_secs(4), worker).await.unwrap().unwrap().unwrap();
         assert_eq!(paused.downloaded, 0);

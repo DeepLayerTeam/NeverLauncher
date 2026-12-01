@@ -127,7 +127,7 @@ jobs:
               -o Acquire::Retries=3 --no-install-recommends \
               jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \
               libvulkan1 mesa-vulkan-drivers \
-              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64; then
+              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64 libflite1; then
               installed=true
               break
             fi
@@ -367,7 +367,7 @@ jobs:
               -o Acquire::Retries=3 --no-install-recommends \
               jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \
               libvulkan1 mesa-vulkan-drivers \
-              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64; then
+              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64 libflite1; then
               installed=true
               break
             fi

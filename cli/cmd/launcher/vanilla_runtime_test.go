@@ -1019,6 +1019,19 @@ func TestLWJGLLinuxARM64Fallback(t *testing.T) {
 	}
 }
 
+func TestLWJGLNativeRepositoryPreservesMojangVersion(t *testing.T) {
+	arm := vanillaTarget{OS: "linux", Arch: "aarch64"}
+	for _, tc := range []struct{ name, want string }{
+		{"org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0", defaultMojangLibraryBase + "/org/lwjgl/lwjgl-freetype/3.4.3-mojang-2.15.0/lwjgl-freetype-3.4.3-mojang-2.15.0-natives-linux-arm64.jar"},
+		{"org.lwjgl:lwjgl-sdl:3.4.3", defaultLWJGLMavenBase + "/org/lwjgl/lwjgl-sdl/3.4.3/lwjgl-sdl-3.4.3-natives-linux-arm64.jar"},
+	} {
+		rel, ok := lwjglLinuxARM64Fallback(tc.name, arm)
+		if !ok || lwjglLinuxARM64NativeURL(tc.name, rel) != tc.want {
+			t.Fatalf("Unexpected native artifact URL for %s: %s", tc.name, lwjglLinuxARM64NativeURL(tc.name, rel))
+		}
+	}
+}
+
 func TestPreferMojangARM64Natives(t *testing.T) {
 	java := MojangLibrary{Name: "org.lwjgl:lwjgl:3.4.3"}
 	arm := MojangLibrary{Name: "org.lwjgl:lwjgl:3.4.3:natives-linux-arm64"}
