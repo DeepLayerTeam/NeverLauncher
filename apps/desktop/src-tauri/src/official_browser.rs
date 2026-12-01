@@ -61,6 +61,7 @@ pub enum Callback {
     Code(String),
 }
 
+#[cfg(test)]
 pub fn parse_callback(request: &str, port: u16, state: &str) -> Callback {
     parse_callback_for(request, port, state, "localhost", CALLBACK_PATH)
 }

@@ -28,6 +28,18 @@
       "sha256": "65d30dd26c340543d2ecf207c98d462543f661e1e6d237c9e58cd3f8b574f8dc",
       "size": 5337
     },
+    ".github/workflows/ai-admin-copilot.yml": {
+      "sha256": "309669e51bd99ff54c697a87ac14b93a5e4c4e6d2207e3308c7395bd56a476ad",
+      "size": 1583
+    },
+    ".github/workflows/ai-backend.yml": {
+      "sha256": "1d3420ceebe7ad6e391440538ca63beff55ba74d7f931f912d0afc49812c398d",
+      "size": 1778
+    },
+    ".github/workflows/ai-chat-workspace.yml": {
+      "sha256": "59f4a3777a5507d78d8f0faa746006378d5f10d698e533b73e73046303fba26e",
+      "size": 1533
+    },
     ".github/workflows/api-sdk-freeze.yml": {
       "sha256": "2d4933f0633e80c781efbdf32cbf385fff6753e4bbf9310860fd5ea88db9ce20",
       "size": 2448
@@ -105,8 +117,8 @@
       "size": 35869
     },
     ".github/workflows/component-upgrade.yml": {
-      "sha256": "f477271c3384a28a0148cbdfd2bc59627c9453efe622fc607fb44d0de5d41ef6",
-      "size": 2568
+      "sha256": "0b58242d34a3820ddbc35eabd33d9722367d2b024642a0619478c44bbaa9b2e8",
+      "size": 2626
     },
     ".github/workflows/consistent-backup.yml": {
       "sha256": "31792128d433c77eceeca68297ff1e39f1762f368e56d78d8b2a051c41b489e7",
@@ -125,8 +137,8 @@
       "size": 2135
     },
     ".github/workflows/deep-java-platform.yml": {
-      "sha256": "bc4281ce871e61c87755b3e6358ae322de0598ca67c4c7d5a7a3475470e34aab",
-      "size": 3098
+      "sha256": "341d80fe4fddef852e52124589f09daab5171c0d63f11546337b3952d8d649d0",
+      "size": 3086
     },
     ".github/workflows/defect-closure-rehearsal.yml": {
       "sha256": "80099bebbba917323f0f0687fe3ca82fcf13c29545d2a6d20b0ce52fcb7395dc",
@@ -149,8 +161,8 @@
       "size": 1562
     },
     ".github/workflows/desktop-authentication.yml": {
-      "sha256": "b89d4222008b6e2c0f7aca8e61979e52faa14241a7b0a1d4b46e1ee556c38d79",
-      "size": 978
+      "sha256": "82a18cee3a4c6da90a02bbc13e86f22fe1526679de6b12568c09e1c9e2d1b2cd",
+      "size": 1884
     },
     ".github/workflows/desktop-migrations.yml": {
       "sha256": "30e1800ef982e72ae960323b9a5803211b374f1ebc6c4c4d158c72bf0aa906c0",
@@ -185,8 +197,8 @@
       "size": 2207
     },
     ".github/workflows/diagnostics-support.yml": {
-      "sha256": "132d479ec11422bc94ff86a086263449cc7eceb682e21d115a6b1bb0eb9ef6bd",
-      "size": 2444
+      "sha256": "a3412e59708868bc6e8999cf88da33629a28092fd3740df98aeeb03813dd4f02",
+      "size": 2485
     },
     ".github/workflows/discord-lan.yml": {
       "sha256": "200c747aaf8240278eba3d4ccab0ea4807b851cb0c38f7ff3731c998d8b9728d",
@@ -227,6 +239,10 @@
     ".github/workflows/game-world-backup.yml": {
       "sha256": "af6ea41f6e02bdfc339d1c59463e1af7aa18c7f6f9fbf194b4d2c211402e5a11",
       "size": 1879
+    },
+    ".github/workflows/github-release-delivery.yml": {
+      "sha256": "2e843c9c8bf1b6074ef9eaefb3c0351bc616ac33929eb1f486e0089801f34c1c",
+      "size": 29325
     },
     ".github/workflows/global-session-revocation.yml": {
       "sha256": "1ab0ce84bc74fa9492364be85d1c440262ba150bc1fb7c81aee82691fd5ac7a3",
@@ -369,8 +385,8 @@
       "size": 1671
     },
     ".github/workflows/java-developer-experience.yml": {
-      "sha256": "81bbde93e6a535c76b02b425ab32e4e2449c47e74022e3bfe13d72fd1b53f38b",
-      "size": 4316
+      "sha256": "8b1c4805aaed3913b81020a74ee06ed225da571b55fe42337928896e874a6dff",
+      "size": 4292
     },
     ".github/workflows/java-events-hooks.yml": {
       "sha256": "cf4e809e57f10f84d3f374145573717eb8e7bcaf29fa8fb51e46c3fee01357aa",
@@ -568,6 +584,10 @@
       "sha256": "5c83b8daea5a0e1402ae133f5b501da01dd0a16df7c289fba07cae1f80746d48",
       "size": 8562
     },
+    ".github/workflows/native-updater.yml": {
+      "sha256": "bd97602350a164553f1571a813802bc3d092f179ffa8cfcfe950ba97581d6f92",
+      "size": 3473
+    },
     ".github/workflows/nn1-compatibility.yml": {
       "sha256": "6c76d1845c630ebe548c97a4bbd3cc91aaa60f3b902fc1a51ab5d671d794bcc2",
       "size": 1666
@@ -637,8 +657,8 @@
       "size": 6242
     },
     ".github/workflows/production-release-candidate.yml": {
-      "sha256": "97dac48981c9f8afcb375349a011aeb029973a2c148e6792fe9c65e5679d770c",
-      "size": 79239
+      "sha256": "07d92ab13f310bcbfe284734ab77689d413652079ce1b0879fa3d068d6a9f7f5",
+      "size": 79464
     },
     ".github/workflows/production-single-node-ga.yml": {
       "sha256": "d075f771b1a04dec296ea867631a6710bb748cd1e5458a1a4ed4977058a1a17f",
@@ -669,8 +689,8 @@
       "size": 2186
     },
     ".github/workflows/release-candidate.yml": {
-      "sha256": "9918304cdd0d7b9294ad8069319575c2469f759a321ab4c800ecb68e2af3e118",
-      "size": 10278
+      "sha256": "c7289368b0aa71eef6367412965d7b57504cb53744d4e238f4d35b611af81495",
+      "size": 10316
     },
     ".github/workflows/reproducibility-current.yml": {
       "sha256": "3f8e7d5a91a7f768e54d485aafb5ab9c7808f38ce451d02168410aeb32878ee3",
@@ -735,6 +755,10 @@
     ".github/workflows/signed-first-run.yml": {
       "sha256": "b1b71bd8c943ac472598dd6305aaab8831485556aa03b8ab23da1fe9dd7de074",
       "size": 1961
+    },
+    ".github/workflows/skif4er-authentication-security.yml": {
+      "sha256": "9fc2a79f59760db0df110dd9430511b0fff40876aca5ca04fe61f8ee9bf82dad",
+      "size": 1783
     },
     ".github/workflows/sql-mapping-legacy-hash.yml": {
       "sha256": "8dfb33fbcc402e743882bff5f00eca6f34f099f2fa656575aa2d259eb560126a",
@@ -816,6 +840,10 @@
       "sha256": "0a1784f13dd1597ac40bbc27c99ca05cadac4a9f6fd33646fd87f04fb842ff83",
       "size": 2449
     },
+    ".github/workflows/unified-integration.yml": {
+      "sha256": "c6307e1c4e6455de4b11ca48951381b18242e809c657b5e697bc492ad72447b9",
+      "size": 2457
+    },
     ".github/workflows/user-acceptance.yml": {
       "sha256": "2e57993afc00708e78d39b2f293d39ffda3fe1f756ab87655fc15a4b75d996ea",
       "size": 2653
@@ -841,28 +869,28 @@
       "size": 1237
     },
     "VERSION": {
-      "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
+      "sha256": "64d23f858ef51b0f996e4966d4e27c0371b437e2d2787890b1f7ad22d4ec5663",
       "size": 6
     },
     "apps/admin/package-lock.json": {
-      "sha256": "2d107066e11069c85959ba0c4ea54f9da6b0ca8b0b0367c62a312aad7517ffee",
+      "sha256": "3800f0fc2a81b52420fe0e3d4aaff03c4a2e98df87fa8cd970377f8f6abc0c28",
       "size": 30179
     },
     "apps/admin/package.json": {
-      "sha256": "164e824d3e3244d4cad05edff1a132d39c9328c0cd01387ce18a053867d21dd7",
+      "sha256": "1f0165642bb58cd42e1fe50da8320609ff2743faaf46f000c0a9169dde4fcded",
       "size": 487
     },
     "apps/desktop/package-lock.json": {
-      "sha256": "3c4c39092f13a2f0bdd5d85389a3545e8e579fcc7d0d73c4dae899dbd12889a2",
+      "sha256": "d1e68fc349c684fdd967257f0a21d1557977e9396524f9a474f1e02a1d9c848f",
       "size": 30709
     },
     "apps/desktop/package.json": {
-      "sha256": "a9946db0cb8a01fbf1c26dbc2d905627267a66dc05a2884ee6cf9d72b0620e0a",
-      "size": 4039
+      "sha256": "02e8602be26f92fc6f0fd60af425816b2376055a6770fe59c5494f4c6528dd7f",
+      "size": 4746
     },
     "apps/desktop/src-tauri/Cargo.toml": {
-      "sha256": "a20d5585b4056fab0e979c9e1e0dcf7d43061534517d76b916ff2de613bbad30",
-      "size": 1733
+      "sha256": "b60ae9555e8a65ca8af48bc37fc83dd652f685dfa40940c025e1de36fe15fb17",
+      "size": 1908
     },
     "cli/cmd/launcher/release_commands.go": {
       "sha256": "aa778af633040bc550ad2a16da126b4b3ea2f40728b61eabcb74c157e00ff2ff",
@@ -877,28 +905,28 @@
       "size": 3528
     },
     "cli/cmd/launcher/templates/production.zip": {
-      "sha256": "a437d83a99cac799abf4cc8b3cdf59e0ca02f7cd5249e8e952e7f21642d54c94",
-      "size": 19211
+      "sha256": "28ad298abb96b25f57e2503c6c13d48e8b14b85de50eb4350d47220b0112fab0",
+      "size": 21316
     },
     "cli/go.mod": {
       "sha256": "b424cc4ce08130d52788bda84a843b32801676069e7aadea6b8d571bc8f110b2",
       "size": 48
     },
     "cli/internal/dbmigrate/catalog.zip": {
-      "sha256": "86ae7c059078ee66738642bcaf57c283503b5f0c2db716a8b47668e105135acd",
-      "size": 370339
+      "sha256": "5a7f361da534084a9130e29e5a8240ffb033a240758094667e91f07769e78dc0",
+      "size": 371238
     },
     "deploy/production/docker-compose.yml": {
-      "sha256": "84f7226a96e599652480d79436ae09d8bafec73a876c2797bbb5610e8a7c0421",
-      "size": 8043
+      "sha256": "21af55fc5e0d11d9ea31333c8fda8d9f6d731dfb4524c57b1ff6f6eaa18e989e",
+      "size": 9094
     },
     "deploy/production/env.production.example": {
-      "sha256": "b20a2d79af704b82af8af9efd1c9d8a409ecbea0c2f5298256085eddb0d395d0",
-      "size": 7767
+      "sha256": "eb7124477552f668d6e0b29a89c233765cb191041158a92c3e1af144ed30261c",
+      "size": 8367
     },
     "deploy/production/nginx.conf": {
-      "sha256": "a17ee0bc7ac098bb6bedac48c25d9150c1f5e2c3d667ee2201f279fbaa980021",
-      "size": 2985
+      "sha256": "af745e7dd90ab7703f1f070d579124219ba20d31f6741448e192b24203bf5b42",
+      "size": 3439
     },
     "examples/extensions/backend-health/backend/go.mod": {
       "sha256": "c435ecac25e134fc2aeec381b9c10ec2484bf79cd075936b078e4ec64972b8ac",
@@ -993,36 +1021,36 @@
       "size": 61
     },
     "reproducibility/primary-payload.json": {
-      "sha256": "a5f0abf52b7a8573d0fb9ddcf6b58e62ac04cdbecaf6969cfb09c66885347583",
+      "sha256": "033faf26d512401d6592301b317b833fc1fbca0ad0df62363dfa0ee8db454cf9",
       "size": 760
     },
     "runtime/guard-debug-probe/Cargo.toml": {
-      "sha256": "ec8eda668c666bee01a647959c7824d73165d1cb26b229b6c504de3a4253dfcd",
+      "sha256": "77ba00f069b135326f21b1060ed73f971e66912af11b6f08545599370a7b297f",
       "size": 507
     },
     "runtime/guard-jvm-probe/Cargo.toml": {
-      "sha256": "5ff31137847806a2adbdf41c2ff09b6513b986cfab61875cfdc3236049dfbb7d",
+      "sha256": "5fbdace9f148a9d2f2fb9c8dffd13b5a03fb569b8c0bf8b729cb2f8fc0f356df",
       "size": 445
     },
     "runtime/guard-memory-probe/Cargo.toml": {
-      "sha256": "1f4e5c0c0e258c29c8bf33dec9a4e4da7b377046a00daae968da91af4d8658b1",
+      "sha256": "04a112b89a43641d1b4e337082b68b2dcc0f3bc3fafef56730bf48279f96a46f",
       "size": 464
     },
     "runtime/guard-sensor/Cargo.toml": {
-      "sha256": "b060e7969c2eec2756018ef5f93ee28e1d24f58af68dc66663dcc4021879c07a",
+      "sha256": "e05f8535a1cab246d6bfdf4b27be1f7b4c7fb373b4349155a02ca438eadd2b9e",
       "size": 458
     },
     "runtime/guard-thread-probe/Cargo.toml": {
-      "sha256": "83f1e41f29cac91e3c4d012b31c8753cf4fa80cad6185b443e97d63c66c2057b",
+      "sha256": "c5c8f4f754397863742eaeb1888237d032a3c6c1ca1aba51d43359826640bfa4",
       "size": 473
     },
     "runtime/runtime/Cargo.toml": {
-      "sha256": "8b5a508705b503fc04537f7060a9225f3c70789265fdc4d59f1167a2b07e03c4",
+      "sha256": "c1c980c0952775ef70597ec9c136301510b5bb1c27ff6716e863723b720ae7fe",
       "size": 1472
     },
     "schemas/openapi.yaml": {
-      "sha256": "53a7d47d7103323bcc99378eb28814c343bb3ab78b38141ef85e0a695ef55080",
-      "size": 703070
+      "sha256": "09da32e95857882b938711b5c16e4c757fac50023cd8ea57a5d07d45450492bc",
+      "size": 714660
     },
     "scripts/build/bridge-plugins.sh": {
       "sha256": "12ca55ca36c83f0247d01f76dc62b1ad756333040637e67f65780460c0e8ef89",
@@ -1053,16 +1081,16 @@
       "size": 3380
     },
     "scripts/release/build-linux-production.sh": {
-      "sha256": "d5bc7796820e2c3956b5515ff805704a743b03e8a3dc09f579aa2452f657c070",
-      "size": 4880
+      "sha256": "ff9eddaaed642f6ebd870fa0340fe47cea2238d715547a13b04aebaf68912a11",
+      "size": 4907
     },
     "scripts/release/build-macos-desktop.sh": {
       "sha256": "907baa634314c59bf9fa2fd1cc245a9dd7216d90e48b4697240220fbf1226049",
       "size": 8990
     },
     "scripts/release/build-macos-production.sh": {
-      "sha256": "e44d090cd8c1ee2d0a1b9f899821e718424441021be808ce5b14510541ff595d",
-      "size": 13881
+      "sha256": "64c0e716d4df990e50909e313c399484074045a43c350c1f123c3e93ca27d484",
+      "size": 13908
     },
     "scripts/release/build-prestarter.sh": {
       "sha256": "238ee64ab6286024d8c67a6ed3563541532fc68454bcb1aff3f507c8c0f19871",
@@ -1073,8 +1101,8 @@
       "size": 64673
     },
     "scripts/release/build-windows-desktop.ps1": {
-      "sha256": "eb7007fa045100a436eff3904af79b02fceb4a0e313856fe103bfb40b42af289",
-      "size": 33750
+      "sha256": "e6d877965e4c6f0d45b95a615173f25e477ad9b57e27bdcf7df79bd28bb697e9",
+      "size": 33777
     },
     "scripts/release/canonical_zip.py": {
       "sha256": "10de882670055f2062db94fbc50c6677ef8a8033a31502427d6c96c32e9c4c06",
@@ -1113,8 +1141,8 @@
       "size": 12124
     },
     "scripts/release/defect_rehearsal.py": {
-      "sha256": "815e6db82703428a8e49a7805cef195becd5b49e185d02a15149bab16ca99297",
-      "size": 22443
+      "sha256": "c736a2957ce1405cd475a369c2e0a19311a790b11c74611cfabb56d340fe4000",
+      "size": 22515
     },
     "scripts/release/delivery_verify.py": {
       "sha256": "75bcc79393d03a67ecc5f50aac198da52365ef44a8a821d613f75f1ca0626ab1",
@@ -1136,13 +1164,17 @@
       "sha256": "422f5d92656a9b46626fe73607874b28ae0a7d38ce72b0daafbb8fa1789075d4",
       "size": 9778
     },
+    "scripts/release/github_release_delivery.py": {
+      "sha256": "fe39408f7d6be06793d1e3494d4a7a2d71270360348169273085b1cd1f3ef6cf",
+      "size": 27063
+    },
     "scripts/release/guard_manifest_sign.py": {
       "sha256": "9b8ad51c8b6140fd771ff4ec11b1d8683ad6441078c2aa4d1e813b4c3523aec8",
       "size": 2304
     },
     "scripts/release/independent_current.py": {
-      "sha256": "5bbb9034188030554c231045e6021109ff4b3d607486c1a74400bc1fd9381ca4",
-      "size": 9881
+      "sha256": "7d0b1651bc70b6d60aaec822abf95f4b217364c546861b3907d537ee61866914",
+      "size": 9940
     },
     "scripts/release/inputs_guard.py": {
       "sha256": "50ee9ccb690388fecc0401d7cd59aa7e41218866a2652abf3b463e208226ba89",
@@ -1163,6 +1195,10 @@
     "scripts/release/merge-guard-release-policy.py": {
       "sha256": "2a7be0b7785c39609d16c01fe0ae1f7aebb21a73aeaede3c96aa20543974759e",
       "size": 4974
+    },
+    "scripts/release/native_updater_feed.py": {
+      "sha256": "9630de5c4393eb0a4431d3bc0c8582dc1f3b473946f0d08e5ff4b46949a69de6",
+      "size": 6703
     },
     "scripts/release/native_verify.py": {
       "sha256": "5176686d02fcd35bd0e98a5ff0e4107295db9a1462d7aa53a75fc764253041e7",
@@ -1237,8 +1273,8 @@
       "size": 5217
     },
     "scripts/release/test_defect_rehearsal.py": {
-      "sha256": "1e862c7b867522be347b163640532d61c98ee93017feec541518e23100194d9d",
-      "size": 10347
+      "sha256": "ad412a7a1f80e0e37f57070d2e4ee43543d6be3e9dc4518b889b7517750dee79",
+      "size": 10933
     },
     "scripts/release/test_delivery_verify.py": {
       "sha256": "d084e4f0198b1dc49d4c5abc149885d9eb41b2f9b41af0bb1c5191d1287609ad",
@@ -1268,17 +1304,25 @@
       "sha256": "cfa7ae6e417b59d2dfe4c35ae3ed6e1dba8aee698e40128bac9bcd348e37ef3b",
       "size": 1319
     },
+    "scripts/release/test_github_release_delivery.py": {
+      "sha256": "78a139a71e73ed4339c0f0c0b57de31c26e1988e786c24cb4e5bba49e997eba3",
+      "size": 20836
+    },
     "scripts/release/test_guard_manifest_sign.py": {
       "sha256": "0876a446379ca90fb1ee2529e53750e2a89403d0f1c845d3cc06e3fe985a018a",
       "size": 4305
     },
     "scripts/release/test_independent_current.py": {
-      "sha256": "debee7af393115d54fcdc825f46d3cd25a913a11fd9c50a41189672f0dfde8ee",
-      "size": 2512
+      "sha256": "f4edbdd290d5fb05d3b055c3543c8332059e56979f64ac12d663d2d886a0b23f",
+      "size": 2977
     },
     "scripts/release/test_inputs_guard.py": {
       "sha256": "8ea2682f228b71c224471a58b0e423e9f0bcfde373d7b893ff75a9fd992260ba",
       "size": 2188
+    },
+    "scripts/release/test_native_updater_feed.py": {
+      "sha256": "28b1165f41453fed2fe96d26b63b0934c69c49c78d049463d0b8f3f4754d0fd2",
+      "size": 4081
     },
     "scripts/release/test_native_verify.py": {
       "sha256": "cbb51839636b6dd2e3888778b37c8665c71b1ae5b3516be4fba20c2787e2b29f",
@@ -1361,8 +1405,8 @@
       "size": 11362
     },
     "scripts/smoke/offline/session-device-risk.py": {
-      "sha256": "16aa55f6526a5fa5452958de1910edc2dc91aa026e57407b9aa055b135d09167",
-      "size": 5546
+      "sha256": "99a4dfe0a7aeb99e9f47fcaa74908f2bd3eb011fdada755b8ed97d1c1eaeba2a",
+      "size": 6016
     },
     "scripts/version/manage.py": {
       "sha256": "b4671c19f505bf391ddb1eaa5b579dc07b25b91e658dcdde4402f411b4f9b4de",
@@ -1896,6 +1940,10 @@
       "sha256": "251456a83c6a1eda339ea1c4af8f207dbceea96a255976146339e2914253e6e9",
       "size": 2776
     },
+    "services/api/internal/dbmigrate/sql/0120_ai_gateway.sql": {
+      "sha256": "c837ff200cd7dcc54ebc6c7b79c503be284a01e1cdc31b01871d1169825fbf18",
+      "size": 777
+    },
     "settings.gradle.kts": {
       "sha256": "98aaca12745e6cfa6ad610c3f409ccd2eaa73e0e90ba9f6098b03d25b4243120",
       "size": 1531
@@ -1905,6 +1953,6 @@
       "size": 65
     }
   },
-  "release": "1.0.0",
+  "release": "1.3.0",
   "schema": "launcher.input-baseline.v1"
 }

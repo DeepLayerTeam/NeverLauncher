@@ -109,9 +109,23 @@ need(
     [
         "accessTokenBindingEpoch",
         "accessTokenDeviceId",
-        '"sign_session_refresh"',
-        "deviceSignature",
+        '"desktop_restore_session"',
+        "forceRefresh: true",
+        "expectedSessionId: authSession.sessionId",
         "device_key_status",
+    ],
+)
+# Refresh credentials and signing moved from the renderer into native Rust.
+need(
+    "apps/desktop/src-tauri/src/desktop_auth.rs",
+    [
+        "async fn rotate(",
+        "super::sign_session_refresh(",
+        'body["deviceId"]',
+        'body["deviceSignature"]',
+        'delete_auth_session(raw.to_owned()).await?',
+        'base.join("/api/v1/auth/refresh")',
+        "desktop_restore_session",
     ],
 )
 need(

@@ -110,7 +110,7 @@ fn release_candidate(row: &GithubRelease) -> Option<(Version, UpdateTrack)> {
 }
 fn consider_release(best: &mut Option<(Version, UpdateTrack)>, row: &GithubRelease) {
     if let Some(candidate) = release_candidate(row) {
-        if best.as_ref().map_or(true, |(old, _)| candidate.0.cmp_precedence(old).is_gt()) { *best = Some(candidate); }
+        if best.as_ref().is_none_or(|(old, _)| candidate.0.cmp_precedence(old).is_gt()) { *best = Some(candidate); }
     }
 }
 fn valid_repository(repo: &str) -> bool {
@@ -298,7 +298,7 @@ async fn download(update: &Update, track: UpdateTrack, progress: &Channel<Progre
                 response.content_length().is_some_and(|n| n != p.total - offset) { continue; }
             (p.bytes, Some(p.total), Some(p.etag))
         } else if status == StatusCode::OK && !response.headers().contains_key(header::CONTENT_RANGE) {
-            partial = None; // HTTP 200 replaces, never appends, saved bytes.
+            // HTTP 200 starts from zero; saved bytes are never appended.
             (Vec::new(), response.content_length(), etag)
         } else { return Err(retry_error("Сервер отклонил скачивание обновления")); };
         if total.is_some_and(|n| n == 0 || n > MAX_PACKAGE as u64) { return Err(reject_error("Недопустимый размер обновления")); }
@@ -373,7 +373,7 @@ pub(super) async fn native_update_install(app: AppHandle, version: String, chann
     if supervisor.list().await.iter().any(|p| p.finished_at.is_none()) { return Err("Завершите Minecraft перед обновлением".into()); }
     let prepared = {
         let mut slot = PREPARED.lock().map_err(|_| "Ошибка состояния обновления")?;
-        take_prepared(&mut *slot, &version, channel)?
+        take_prepared(&mut slot, &version, channel)?
     };
     let result = super::install_launcher_update(prepared.bytes, prepared.suffix, guard, app).await;
     if result.as_ref().err().is_some_and(|e| e.starts_with("rejected:")) {

@@ -166,6 +166,18 @@ class HostBinaryTests(unittest.TestCase):
         old.chmod(0o755);new.chmod(0o755)
         return old,new,hashlib.sha256(new.read_bytes()).hexdigest()
 
+    def test_non_root_upgrade_and_rollback_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old,new,sha=self.fixture(Path(tmp))
+            previous=old.read_bytes()
+            with patch.object(c.os, 'geteuid', return_value=1000):
+                with self.assertRaisesRegex(c.ComponentError, 'права root'):
+                    c.host_binary('cli',new,old,sha)
+                with self.assertRaisesRegex(c.ComponentError, 'права root'):
+                    c.rollback_linux_host('cli',old,c.digest(old))
+            self.assertEqual(old.read_bytes(),previous)
+            self.assertFalse((Path(tmp)/'launcher.previous-0458').exists())
+
     def test_replaces_actual_executable_and_preserves_previous(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);old,new,sha=self.fixture(root)

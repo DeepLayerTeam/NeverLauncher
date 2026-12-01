@@ -117,6 +117,7 @@
       "YankExtensionRegistryVersion"
     ],
     "postgresSQLRepositoryMethods": [
+      "AILedger",
       "AckBackendNotice0289",
       "AcquireDurableScopeLease",
       "AcquireExtensionUpdateLease",
@@ -463,6 +464,7 @@
       "TouchTrustedDevice",
       "TouchUserLogin",
       "TransitionExtensionInstall",
+      "UnlinkSkif4er102",
       "UpdateDraftComponentCatalog0248",
       "UpdateReleaseDraft",
       "UpdateTextureSelection0251",
@@ -802,6 +804,26 @@
           "category": "postgresql-config-or-literal",
           "line": 24,
           "evidence": "- name: \"Проверить надёжность настоящей интеграции PostgreSQL и ServerBridge\""
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/ai-backend.yml",
+      "findings": [
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 17,
+          "evidence": "postgres:"
+        },
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 18,
+          "evidence": "image: postgres:16"
+        },
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 30,
+          "evidence": "LAUNCHER_TEST_POSTGRES_DSN: postgres://launcher_ai:disposable-ai-ci-only@127.0.0.1:5432/launcher_ai?sslmode=disable"
         }
       ]
     },
@@ -1735,47 +1757,47 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 181,
+          "line": 186,
           "evidence": "- name: Сертифицировать кандидата с реальными сборками, PostgreSQL и промежуточной средой"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 191,
+          "line": 196,
           "evidence": "name: Сквозная приёмка GA профилей и рабочих областей (PostgreSQL, гонки Go, CLI)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 196,
+          "line": 201,
           "evidence": "postgres:"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 197,
+          "line": 202,
           "evidence": "image: postgres:17"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 210,
+          "line": 215,
           "evidence": "LAUNCHER_TEST_POSTGRES_DSN: postgres://launcher_test:launcher_test_ci_only@127.0.0.1:5432/launcher_profile_ga?sslmode=disable"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 221,
+          "line": 226,
           "evidence": "- name: Проверить готовность реального PostgreSQL"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 258,
+          "line": 263,
           "evidence": "name: Обязательные реальные испытания восстановления на новом узле и отказов PostgreSQL/API в изолированн"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 392,
+          "line": 397,
           "evidence": "name: Проверка подписанной среды выполнения для всех платформ текущей версии и безопасности PostgreSQL"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 523,
+          "line": 555,
           "evidence": "'.status == \"passed\" and .commit == $commit and .productVersion == $version and (.adminBundle | length \u003e 0) and (.checks | index(\"live-playwright-rbac-two-tabs-recovery\") != null) "
         }
       ]
@@ -1860,27 +1882,27 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 161,
+          "line": 162,
           "evidence": "name: \"Контроль стабильности на настоящем PostgreSQL и временном HTTP-окружении владельца/игрока\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 165,
+          "line": 166,
           "evidence": "postgres:"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 166,
+          "line": 167,
           "evidence": "image: postgres:17"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 176,
+          "line": 177,
           "evidence": "LAUNCHER_TEST_POSTGRES_DSN: postgres://launcher_rc:launcher_rc_ci_only@127.0.0.1:5432/launcher_rc?sslmode=disable"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 188,
+          "line": 189,
           "evidence": "- name: \"Тесты Go: безопасность, откат, согласие и неизменяемый снимок PostgreSQL\""
         }
       ]
@@ -8110,7 +8132,7 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 172,
+          "line": 186,
           "evidence": "launcher_postgres:"
         }
       ]
@@ -9755,162 +9777,162 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 4753,
+          "line": 4812,
           "evidence": "\"description\": \"Хранилище отчётов PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 4822,
+          "line": 4881,
           "evidence": "\"description\": \"Хранилище PostgreSQL или рабочей области недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 4891,
+          "line": 4950,
           "evidence": "\"description\": \"Хранилище PostgreSQL или рабочей области недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 4952,
+          "line": 5011,
           "evidence": "\"description\": \"Хранилище PostgreSQL или рабочей области недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5024,
+          "line": 5083,
           "evidence": "\"description\": \"Хранилище PostgreSQL или рабочей области недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5095,
+          "line": 5154,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5198,
+          "line": 5257,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5301,
+          "line": 5360,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5421,
+          "line": 5480,
           "evidence": "\"description\": \"PostgreSQL или служба подписания недоступны\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5523,
+          "line": 5582,
           "evidence": "\"description\": \"PostgreSQL или служба подписания недоступны\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5610,
+          "line": 5669,
           "evidence": "\"description\": \"PostgreSQL или служба подписания недоступны\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 5936,
+          "line": 5995,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 6006,
+          "line": 6065,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 6075,
+          "line": 6134,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 6293,
+          "line": 6352,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 6369,
+          "line": 6428,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 6456,
+          "line": 6515,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 6680,
+          "line": 6739,
           "evidence": "\"summary\": \"Пересоздать и хешировать доказательства Migration Center из зафиксированных квитанций PostgreSQL\","
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 7004,
+          "line": 7063,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 7112,
+          "line": 7171,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 7187,
+          "line": 7246,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 7247,
+          "line": 7306,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 7307,
+          "line": 7366,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 7367,
+          "line": 7426,
           "evidence": "\"description\": \"PostgreSQL недоступен\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21577,
+          "line": 21917,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21655,
+          "line": 21995,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21711,
+          "line": 22051,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21790,
+          "line": 22130,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21855,
+          "line": 22195,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21922,
+          "line": 22262,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21989,
+          "line": 22329,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 22044,
+          "line": 22384,
           "evidence": "\"description\": \"Новый nonce base64url без заполнения, однократно потребляемый защитой от повтора PostgreSQL.\""
         }
       ]
@@ -10035,7 +10057,7 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 3159,
+          "line": 3174,
           "evidence": "\"description\": \"Новый nonce base64url без заполнения, однократно потребляемый защитой от повтора PostgreSQL.\","
         }
       ]
@@ -12080,7 +12102,7 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 32,
+          "line": 33,
           "evidence": "fail={**base,'stage':'failover-network-ha','faults':sorted(['postgres-stopped','redis-stopped','s3-stopped','api-stopped','worker-a-network-partition']),"
         }
       ]
@@ -12500,32 +12522,32 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 256,
+          "line": 279,
           "evidence": "if ! command -v \"$1\" \u003e/dev/null 2\u003e\u00261; then"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 257,
+          "line": 280,
           "evidence": "echo \"Ошибка: Для производственного релиза необходима команда '$1'\" \u003e\u00262"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 262,
+          "line": 285,
           "evidence": "if [[ ! -f \"$1\" ]]; then"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 263,
+          "line": 286,
           "evidence": "echo \"Ошибка: Отсутствует обязательный артефакт релиза: $1\" \u003e\u00262"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 508,
+          "line": 531,
           "evidence": "log \"Сборка API Backend прежнего формата для Linux/amd64 (производственный pgx, отказ при ошибке)\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 515,
+          "line": 538,
           "evidence": "printf 'apiBuildMode=pgx-production\\n' \u003e \"${OUT_DIR}/BUILD_NOTES.txt\""
         }
       ]
@@ -13031,7 +13053,7 @@
         {
           "category": "postgresql-config-or-literal",
           "line": 398,
-          "evidence": "\"invalid ServerBridge kind bypassed PostgreSQL constraint\","
+          "evidence": "\"недопустимый тип ServerBridge обошёл ограничение PostgreSQL\","
         }
       ]
     },
@@ -13040,7 +13062,7 @@
       "findings": [
         {
           "category": "postgresql-sql-dialect",
-          "line": 59,
+          "line": 66,
           "evidence": "\"pg_advisory_xact_lock\","
         }
       ]
@@ -13086,7 +13108,7 @@
         {
           "category": "postgresql-config-or-literal",
           "line": 246,
-          "evidence": "\"invalid Fabric kind bypassed PostgreSQL constraint\","
+          "evidence": "\"недопустимый тип Fabric обошёл ограничение PostgreSQL\","
         }
       ]
     },
@@ -13246,7 +13268,7 @@
         {
           "category": "postgresql-config-or-literal",
           "line": 280,
-          "evidence": "\"invalid proxy kind bypassed PostgreSQL constraint\","
+          "evidence": "\"некорректный тип прокси обошёл ограничение PostgreSQL\","
         }
       ]
     },
@@ -13515,87 +13537,92 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 181,
+          "line": 182,
           "evidence": "log.Printf(\"Инфраструктура развёртывания проверена: PostgreSQL=%t, RedisLease=%t, S3RoundTrip=%t\", growth.PostgreSQL, growth.RedisLease, growth."
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 188,
+          "line": 189,
           "evidence": "if role.name != \"migrate\" \u0026\u0026 (strings.EqualFold(cfg.RepositoryDriver, \"postgres\") || strings.EqualFold(cfg.RepositoryDriver, \"postgresql\") || strings.EqualFold(cfg.RepositoryDriver"
         },
         {
           "category": "storage-configuration-read",
-          "line": 188,
+          "line": 189,
           "evidence": "if role.name != \"migrate\" \u0026\u0026 (strings.EqualFold(cfg.RepositoryDriver, \"postgres\") || strings.EqualFold(cfg.RepositoryDriver, \"postgresql\") || strings.EqualFold(cfg.RepositoryDriver"
         },
         {
           "category": "storage-configuration-read",
-          "line": 190,
+          "line": 191,
           "evidence": "gateErr := sqlitepg.RejectUnapprovedBackend0475(gateCtx, cfg.DatabaseDSN)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 193,
+          "line": 194,
           "evidence": "log.Fatalf(\"Ошибка проверки переключения SQLite/PostgreSQL: %v\", gateErr)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 271,
+          "line": 272,
           "evidence": "lifecycle, err := httpapi.NewBackendLifecycle0289(os.Getenv(\"LAUNCHER_BACKEND_SUPERVISED_RESTART\") == \"true\" \u0026\u0026 (strings.EqualFold(cfg.RepositoryDriver, \"postgres\") || strings.Equa"
         },
         {
           "category": "storage-configuration-read",
-          "line": 271,
+          "line": 272,
           "evidence": "lifecycle, err := httpapi.NewBackendLifecycle0289(os.Getenv(\"LAUNCHER_BACKEND_SUPERVISED_RESTART\") == \"true\" \u0026\u0026 (strings.EqualFold(cfg.RepositoryDriver, \"postgres\") || strings.Equa"
         },
         {
           "category": "storage-configuration-read",
-          "line": 290,
+          "line": 291,
           "evidence": "if strings.EqualFold(cfg.RepositoryDriver, \"sqlite\") {"
         },
         {
+          "category": "postgresql-config-or-literal",
+          "line": 426,
+          "evidence": "log.Fatal(\"AI gateway requires durable PostgreSQL or SQLite repository\")"
+        },
+        {
           "category": "storage-configuration-read",
-          "line": 459,
+          "line": 483,
           "evidence": "cfg.RepositoryDriver+\"(\"+cfg.SQLDriver+\")\","
         },
         {
           "category": "storage-configuration-read",
-          "line": 498,
+          "line": 522,
           "evidence": "switch strings.ToLower(strings.TrimSpace(cfg.RepositoryDriver)) {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 501,
+          "line": 525,
           "evidence": "case \"postgres\", \"postgresql\", \"sql\":"
         },
         {
           "category": "postgres-repository-construction",
-          "line": 502,
+          "line": 526,
           "evidence": "return repository.NewSQLRepository(cfg.SQLDriver, cfg.DatabaseDSN, cfg.PublicURL)"
         },
         {
           "category": "storage-configuration-read",
-          "line": 502,
+          "line": 526,
           "evidence": "return repository.NewSQLRepository(cfg.SQLDriver, cfg.DatabaseDSN, cfg.PublicURL)"
         },
         {
           "category": "storage-configuration-read",
-          "line": 504,
+          "line": 528,
           "evidence": "r, err := repository.OpenSQLiteHTTPRepository0372(context.Background(), cfg.DatabaseDSN, cfg.PublicURL)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 510,
+          "line": 534,
           "evidence": "log.Fatalf(\"Неизвестный LAUNCHER_REPOSITORY_DRIVER=%q: безопасный отказ, переход на хранилище в памяти запрещён\", cfg.Rep"
         },
         {
           "category": "storage-configuration-read",
-          "line": 510,
+          "line": 534,
           "evidence": "log.Fatalf(\"Неизвестный LAUNCHER_REPOSITORY_DRIVER=%q: безопасный отказ, переход на хранилище в памяти запрещён\", cfg.Rep"
         },
         {
           "category": "storage-configuration-read",
-          "line": 555,
+          "line": 579,
           "evidence": "opt := capacity.Options{Mode: mode, Driver: cfg.RepositoryDriver, DatabaseDSN: cfg.DatabaseDSN, CoordinatorPath: cfg.SQLiteCoordinatorPath, BackupPath: cfg.BackupRoot}"
         }
       ]
@@ -13891,6 +13918,56 @@
       ]
     },
     {
+      "path": "services/api/internal/aigateway/ledger.go",
+      "findings": [
+        {
+          "category": "database-sql-handle",
+          "line": 38,
+          "evidence": "func NewSQLLedger(db *sql.DB) *Ledger {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 60,
+          "evidence": "if _, err := e.ExecContext(ctx, `INSERT INTO ai_budget_months(month) VALUES($1) ON CONFLICT(month) DO NOTHING`, month); err != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 64,
+          "evidence": "_, err := e.ExecContext(ctx, `UPDATE ai_budget_months SET serial=serial WHERE month=$1`, month)"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 80,
+          "evidence": "if err := e.QueryRowContext(ctx, `SELECT COALESCE(SUM(charged_micro),0) FROM ai_requests WHERE month=$1`, r.Month).Scan(\u0026global); err != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 83,
+          "evidence": "if err := e.QueryRowContext(ctx, `SELECT COALESCE(SUM(charged_micro),0) FROM ai_requests WHERE month=$1 AND user_id=$2`, r.Month, r.User).Scan(\u0026personal); err != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 89,
+          "evidence": "if err := e.QueryRowContext(ctx, `SELECT COUNT(*) FROM ai_requests WHERE user_id=$1 AND started_at\u003e$2`, r.User, r.Started-60).Scan(\u0026recent); err != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 95,
+          "evidence": "_, err := e.ExecContext(ctx, `INSERT INTO ai_requests(id,month,user_id,model,started_at,reserved_micro,charged_micro,state) VALUES($1,$2,$3,$4,$5,$6,$6,'reserved')`, r.ID, r.Month,"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 104,
+          "evidence": "result, err := e.ExecContext(ctx, `UPDATE ai_requests SET state=$1,input_tokens=$2,output_tokens=$3,charged_micro=$4 WHERE id=$5 AND month=$6 AND state='reserved'`, state, input, o"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 120,
+          "evidence": "return e.QueryRowContext(ctx, `SELECT COUNT(*),COALESCE(SUM(charged_micro),0),COALESCE(SUM(CASE WHEN state IN ('reserved','uncertain') THEN 1 ELSE 0 END),0),COALESCE(SUM(input_toke"
+        }
+      ]
+    },
+    {
       "path": "services/api/internal/capacity/capacity_test.go",
       "findings": [
         {
@@ -13970,87 +14047,87 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 206,
+          "line": 208,
           "evidence": "if redisURL == \"\" \u0026\u0026 !strings.EqualFold(strings.TrimSpace(env(\"LAUNCHER_REPOSITORY_DRIVER\", \"postgres\")), \"sqlite\") {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 225,
+          "line": 227,
           "evidence": "DatabaseDSN: env(\"LAUNCHER_DATABASE_DSN\", env(\"LAUNCHER_DATABASE_URL\", \"postgres://launcher:launcher@localhost:5432/launcher?sslmode=disable\")),"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 226,
+          "line": 228,
           "evidence": "RepositoryDriver: env(\"LAUNCHER_REPOSITORY_DRIVER\", \"postgres\"),"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 227,
+          "line": 229,
           "evidence": "SQLDriver: env(\"LAUNCHER_SQL_DRIVER\", \"pgx\"),"
         },
         {
           "category": "storage-configuration-read",
-          "line": 350,
+          "line": 354,
           "evidence": "driver := strings.ToLower(strings.TrimSpace(cfg.RepositoryDriver))"
         },
         {
           "category": "storage-configuration-read",
-          "line": 353,
+          "line": 357,
           "evidence": "if cfg.StorageDriver != \"local\" || strings.TrimSpace(cfg.DatabaseDSN) == \"\" || !filepath.IsAbs(cfg.DatabaseDSN) || filepath.Clean(cfg.DatabaseDSN) != cfg.DatabaseDSN {"
         },
         {
           "category": "storage-configuration-read",
-          "line": 356,
+          "line": 360,
           "evidence": "if strings.TrimSpace(cfg.SQLiteCoordinatorPath) == \"\" || !filepath.IsAbs(cfg.SQLiteCoordinatorPath) || filepath.Clean(cfg.SQLiteCoordinatorPath) != cfg.SQLiteCoordinatorPath {"
         },
         {
           "category": "storage-configuration-read",
-          "line": 359,
+          "line": 363,
           "evidence": "if strings.TrimSpace(cfg.DatabaseDSN) == strings.TrimSpace(cfg.SQLiteCoordinatorPath) {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 366,
+          "line": 370,
           "evidence": "if driver != \"postgres\" \u0026\u0026 driver != \"postgresql\" \u0026\u0026 driver != \"sql\" {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 367,
+          "line": 371,
           "evidence": "problems = append(problems, \"Для рабочей среды нужен PostgreSQL или явно настроенный одноузловой SQLite\")"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 369,
+          "line": 373,
           "evidence": "if !strings.EqualFold(strings.TrimSpace(cfg.SQLDriver), \"pgx\") {"
         },
         {
           "category": "storage-configuration-read",
-          "line": 369,
+          "line": 373,
           "evidence": "if !strings.EqualFold(strings.TrimSpace(cfg.SQLDriver), \"pgx\") {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 370,
+          "line": 374,
           "evidence": "problems = append(problems, \"Для PostgreSQL в рабочей среде требуется драйвер pgx\")"
         },
         {
           "category": "storage-configuration-read",
-          "line": 372,
+          "line": 376,
           "evidence": "if strings.TrimSpace(cfg.DatabaseDSN) == \"\" {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 373,
+          "line": 377,
           "evidence": "problems = append(problems, \"Требуется LAUNCHER_DATABASE_DSN\")"
         },
         {
           "category": "storage-configuration-read",
-          "line": 473,
+          "line": 477,
           "evidence": "singleNode := strings.TrimSpace(cfg.SQLiteCoordinatorPath) != \"\""
         },
         {
           "category": "storage-configuration-read",
-          "line": 475,
+          "line": 479,
           "evidence": "if !filepath.IsAbs(cfg.SQLiteCoordinatorPath) {"
         }
       ]
@@ -14177,6 +14254,16 @@
           "category": "storage-configuration-read",
           "line": 33,
           "evidence": "cfg.SQLiteCoordinatorPath = \"./state.db\""
+        }
+      ]
+    },
+    {
+      "path": "services/api/internal/copilotproof/proof_test.go",
+      "findings": [
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 18,
+          "evidence": "t.Fatal(\"JSONB normalization failed\")"
         }
       ]
     },
@@ -20026,6 +20113,16 @@
       ]
     },
     {
+      "path": "services/api/internal/dbmigrate/sql/0120_ai_gateway.sql",
+      "findings": [
+        {
+          "category": "postgresql-migration-file",
+          "line": 1,
+          "evidence": "CREATE TABLE IF NOT EXISTS ai_budget_months (month TEXT PRIMARY KEY, serial BIGINT NOT NULL DEFAULT 0);"
+        }
+      ]
+    },
+    {
       "path": "services/api/internal/deployment/growth.go",
       "findings": [
         {
@@ -21250,87 +21347,87 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 163,
+          "line": 167,
           "evidence": "writeError(w, http.StatusBadRequest, \"Резервная копия не содержит дамп PostgreSQL\")"
         },
         {
           "category": "storage-configuration-read",
-          "line": 166,
+          "line": 170,
           "evidence": "if err := restorePostgresDump880(r.Context(), s.Config.DatabaseDSN, filepath.Join(workDir, \"database.dump\")); err != nil {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 167,
+          "line": 171,
           "evidence": "writeError(w, http.StatusInternalServerError, \"Восстановление PostgreSQL не выполнено; страховочная копия=\"+safetyID+\": \"+err.Error())"
         },
         {
           "category": "storage-configuration-read",
-          "line": 242,
+          "line": 246,
           "evidence": "if isPostgresRepository880(s.Config.RepositoryDriver) {"
         },
         {
           "category": "storage-configuration-read",
-          "line": 243,
+          "line": 247,
           "evidence": "if err := createPostgresDump880(ctx, s.Config.DatabaseDSN, filepath.Join(stage, \"database.dump\")); err != nil {"
         },
         {
           "category": "storage-configuration-read",
-          "line": 259,
+          "line": 263,
           "evidence": "Repository: s.Config.RepositoryDriver,"
         },
         {
           "category": "storage-configuration-read",
-          "line": 614,
+          "line": 618,
           "evidence": "\"config\": map[string]any{\"repositoryDriver\": s.Config.RepositoryDriver, \"storageDriver\": s.Storage.Driver(), \"metricsEnabled\": s.Config.MetricsEnabled},"
         },
         {
           "category": "storage-configuration-read",
-          "line": 625,
+          "line": 629,
           "evidence": "\"repositoryDriver\": s.Config.RepositoryDriver,"
         },
         {
           "category": "storage-configuration-read",
-          "line": 626,
+          "line": 630,
           "evidence": "\"sqlDriver\": s.Config.SQLDriver,"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 871,
+          "line": 875,
           "evidence": "\"wouldRestore\": []string{\"PostgreSQL database.dump при database=true\", \"объекты хранилища при storage=true\"},"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1003,
+          "line": 1007,
           "evidence": "return errors.New(\"pg_dump не найден; резервное копирование в промышленной среде требует postgresql-client\")"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1021,
+          "line": 1025,
           "evidence": "return errors.New(\"pg_restore не найден; восстановление в промышленной среде требует postgresql-client\")"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1039,
+          "line": 1043,
           "evidence": "if err != nil || (u.Scheme != \"postgres\" \u0026\u0026 u.Scheme != \"postgresql\") {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1040,
+          "line": 1044,
           "evidence": "return nil, \"\", errors.New(\"LAUNCHER_DATABASE_DSN должен быть postgres:// или postgresql:// URL для backup/restore\")"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1043,
+          "line": 1047,
           "evidence": "return nil, \"\", errors.New(\"PostgreSQL DSN должен содержать host и user\")"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1047,
+          "line": 1051,
           "evidence": "return nil, \"\", errors.New(\"PostgreSQL DSN должен содержать имя базы данных\")"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1066,
+          "line": 1070,
           "evidence": "case \"postgres\", \"postgresql\", \"sql\":"
         }
       ]
@@ -21630,22 +21727,27 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 264,
+          "line": 256,
+          "evidence": "err := p.db.QueryRowContext(ctx, `SELECT status,active_secret_ciphertext FROM mfa_methods WHERE user_id=$1 AND method_type='totp'`, userID).Scan(\u0026status, \u0026cipher)"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 281,
           "evidence": "_, err := p.db.ExecContext(ctx, `INSERT INTO mfa_methods(id,user_id,method_type,status,created_at,updated_at) VALUES($1,$2,'passkey',$3,now(),now()) ON CONFLICT(user_id,method_type"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 275,
+          "line": 292,
           "evidence": "if err := p.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM mfa_methods WHERE id=$1 AND user_id=$2 AND status='enabled')`, methodID, userID).Scan(\u0026active); err != nil || !acti"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 283,
+          "line": 300,
           "evidence": "if _, err := tx.ExecContext(ctx, `UPDATE recovery_codes SET status='revoked' WHERE user_id=$1 AND status='active'`, userID); err != nil {"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 297,
+          "line": 314,
           "evidence": "if _, err := tx.ExecContext(ctx, `INSERT INTO recovery_codes(id,user_id,method_id,code_hash,status,created_at) VALUES($1,$2,$3,$4,'active',now())`, id, userID, methodID, hashSecuri"
         }
       ]
@@ -21931,6 +22033,16 @@
       ]
     },
     {
+      "path": "services/api/internal/httpapi/unified_integration_130_test.go",
+      "findings": [
+        {
+          "category": "direct-sql-open",
+          "line": 55,
+          "evidence": "db, err := sql.Open(\"sqlite\", \":memory:\")"
+        }
+      ]
+    },
+    {
       "path": "services/api/internal/httpapi/webauthn_store_117.go",
       "findings": [
         {
@@ -22015,22 +22127,22 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 449,
+          "line": 456,
           "evidence": "err := p.db.QueryRowContext(ctx, `SELECT requirement FROM mfa_policies WHERE user_id=$1`, userID).Scan(\u0026v)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 458,
+          "line": 472,
           "evidence": "_, err := p.db.ExecContext(ctx, `INSERT INTO mfa_policies(user_id,requirement,updated_at) VALUES($1,$2,now()) ON CONFLICT(user_id) DO UPDATE SET requirement=EXCLUDED.requirement,up"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 477,
+          "line": 491,
           "evidence": "return map[string]any{\"backend\": \"postgres-webauthn-0.11.7\", \"status\": \"unavailable\", \"error\": err.Error()}"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 479,
+          "line": 493,
           "evidence": "return map[string]any{\"backend\": \"postgres-webauthn-0.11.7\", \"activePasskeys\": credentials, \"activeChallenges\": challenges, \"enforcedPolicies\": policies}"
         }
       ]
@@ -22082,6 +22194,46 @@
           "category": "postgresql-sql-dialect",
           "line": 96,
           "evidence": "if err := repo.db.QueryRowContext(ctx, `SELECT trusted_device_id,device_trust_state,status,binding_epoch FROM auth_sessions WHERE id=$1`, sessionID).Scan(\u0026savedID, \u0026trust, \u0026status,"
+        }
+      ]
+    },
+    {
+      "path": "services/api/internal/repository/ai_gateway_integration_test.go",
+      "findings": [
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 15,
+          "evidence": "t.Skip(\"requires disposable PostgreSQL database\")"
+        },
+        {
+          "category": "postgres-repository-construction",
+          "line": 19,
+          "evidence": "a := NewSQLRepository(\"pgx\", dsn, \"\").(*SQLRepository)"
+        },
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 19,
+          "evidence": "a := NewSQLRepository(\"pgx\", dsn, \"\").(*SQLRepository)"
+        },
+        {
+          "category": "postgres-repository-construction",
+          "line": 21,
+          "evidence": "b := NewSQLRepository(\"pgx\", dsn, \"\").(*SQLRepository)"
+        },
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 21,
+          "evidence": "b := NewSQLRepository(\"pgx\", dsn, \"\").(*SQLRepository)"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 30,
+          "evidence": "if _, err := a.db.ExecContext(ctx, `DELETE FROM ai_requests WHERE month=$1`, month); err != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 33,
+          "evidence": "defer a.db.ExecContext(context.Background(), `DELETE FROM ai_requests WHERE month=$1`, month)"
         }
       ]
     },
@@ -22585,272 +22737,272 @@
       "findings": [
         {
           "category": "database-sql-handle",
-          "line": 25,
+          "line": 26,
           "evidence": "func durableDBClock0514(ctx context.Context, tx *sql.Tx) (time.Time, error) {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 157,
+          "line": 163,
           "evidence": "res, err := tx.ExecContext(ctx, `INSERT INTO idempotency_records(scope,idempotency_key,request_digest,status,response,created_at,updated_at,expires_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 157,
+          "line": 163,
           "evidence": "res, err := tx.ExecContext(ctx, `INSERT INTO idempotency_records(scope,idempotency_key,request_digest,status,response,created_at,updated_at,expires_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 167,
+          "line": 173,
           "evidence": "if err := tx.QueryRowContext(ctx, `SELECT request_digest,response FROM idempotency_records WHERE scope=$1 AND idempotency_key=$2 FOR UPDATE`, durableJobIdempotencyScope0213(job), j"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 180,
+          "line": 186,
           "evidence": "existing, err := scanDurableJob0213(tx.QueryRowContext(ctx, `SELECT `+durableJobColumns0213+` FROM durable_jobs WHERE id=$1`, ref.JobID))"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 190,
+          "line": 196,
           "evidence": "_, err = tx.ExecContext(ctx, `INSERT INTO durable_jobs(`+durableJobColumns0213+`) VALUES("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 190,
+          "line": 196,
           "evidence": "_, err = tx.ExecContext(ctx, `INSERT INTO durable_jobs(`+durableJobColumns0213+`) VALUES("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 208,
+          "line": 214,
           "evidence": "j, err := scanDurableJob0213(r.db.QueryRowContext(ctx, `SELECT `+durableJobColumns0213+` FROM durable_jobs WHERE id=$1`, strings.TrimSpace(id)))"
         },
         {
           "category": "database-sql-handle",
-          "line": 215,
+          "line": 221,
           "evidence": "func (r *SQLRepository) leaseDurableJobTx0213(ctx context.Context, tx *sql.Tx, id, worker string, ttl time.Duration) (model.DurableJob, error) {"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 225,
+          "line": 231,
           "evidence": "current, err = scanDurableJob0213(tx.QueryRowContext(ctx, `SELECT `+durableJobColumns0213+` FROM durable_jobs WHERE id=$1 FOR UPDATE`, id))"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 248,
+          "line": 254,
           "evidence": "if _, err := tx.ExecContext(ctx, `UPDATE durable_job_attempts SET status='failed',error='Срок аренды задания истёк; его восстановил другой"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 256,
+          "line": 262,
           "evidence": "if _, err := tx.ExecContext(ctx, `UPDATE durable_jobs SET status='dead',last_error='Превышено максимальное число попыток',updated_at=clock_timestam"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 274,
+          "line": 280,
           "evidence": "err = tx.QueryRowContext(ctx, `UPDATE durable_jobs SET status='running',lease_owner=$2,lease_token=$3,lease_fence=$4,lease_expires_at=clock_timestamp()+($5 * interval '1 second'),a"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 278,
+          "line": 284,
           "evidence": "_, err = tx.ExecContext(ctx, `INSERT INTO durable_job_attempts(job_id,attempt,worker_id,lease_fence,started_at,status) VALUES($1,$2,$3,$4,$5,'running')`, current.ID, current.Attemp"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 335,
+          "line": 341,
           "evidence": "_, err = tx.ExecContext(ctx, `WITH expired AS MATERIALIZED ("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 350,
+          "line": 356,
           "evidence": "rows, err := tx.QueryContext(ctx, `SELECT id FROM durable_jobs"
         },
         {
           "category": "database-sql-handle",
-          "line": 385,
+          "line": 391,
           "evidence": "func (r *SQLRepository) finishJobAttempt0213(ctx context.Context, tx *sql.Tx, jobID string, attempt int, status, message string) error {"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 386,
+          "line": 392,
           "evidence": "_, err := tx.ExecContext(ctx, `UPDATE durable_job_attempts SET status=$3,error=$4,finished_at=now() WHERE job_id=$1 AND attempt=$2 AND status='running'`, jobID, attempt, status, me"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 405,
+          "line": 411,
           "evidence": "j, err := scanDurableJob0213(tx.QueryRowContext(ctx, `SELECT `+durableJobColumns0213+` FROM durable_jobs WHERE id=$1 FOR UPDATE`, id))"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 426,
+          "line": 432,
           "evidence": "updated, err := tx.ExecContext(ctx, `UPDATE durable_jobs SET status=$2,lease_owner='',lease_token='',lease_expires_at=NULL,available_at=clock_timestamp()+($3 * interval '1 second')"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 461,
+          "line": 467,
           "evidence": "j, err := scanDurableJob0213(tx.QueryRowContext(ctx, `SELECT `+durableJobColumns0213+` FROM durable_jobs WHERE id=$1 FOR UPDATE`, id))"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 472,
+          "line": 478,
           "evidence": "updated, err := tx.ExecContext(ctx, `UPDATE durable_jobs SET status=$2,lease_owner='',lease_token='',lease_expires_at=NULL,last_error=$3,updated_at=now(),completed_at=now() WHERE i"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 482,
+          "line": 488,
           "evidence": "_, _ = tx.ExecContext(ctx, `UPDATE idempotency_records SET status='failed',response=jsonb_build_object('jobId',$3,'status',$4,'error',$5),updated_at=now() WHERE scope=$1 AND idempo"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 508,
+          "line": 514,
           "evidence": "err = r.db.QueryRowContext(ctx, `INSERT INTO durable_scope_leases(scope_key,owner,lease_token,fencing_token,expires_at,updated_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 530,
+          "line": 536,
           "evidence": "err := r.db.QueryRowContext(ctx, `UPDATE durable_scope_leases SET expires_at=clock_timestamp()+($3 * interval '1 second'),updated_at=clock_timestamp() WHERE scope_key=$1 AND lease_"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 544,
+          "line": 550,
           "evidence": "res, err := r.db.ExecContext(ctx, `UPDATE durable_scope_leases SET expires_at=now(),updated_at=now() WHERE scope_key=$1 AND lease_token=$2 AND expires_at\u003eclock_timestamp()`, string"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 566,
+          "line": 572,
           "evidence": "job, err := scanDurableJob0213(tx.QueryRowContext(ctx, `SELECT `+durableJobColumns0213+` FROM durable_jobs WHERE id=$1 FOR UPDATE`, commit.JobID))"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 576,
+          "line": 582,
           "evidence": "if err := tx.QueryRowContext(ctx, `SELECT owner,lease_token,fencing_token,expires_at FROM durable_scope_leases WHERE scope_key=$1 FOR UPDATE`, commit.ScopeKey).Scan(\u0026leaseOwner, \u0026s"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 594,
+          "line": 600,
           "evidence": "err = tx.QueryRowContext(ctx, `SELECT id,project_id,profile_id,channel,version,status,manifest,published_at FROM release_versions WHERE id=$1 AND project_id=$2 FOR UPDATE`, job.Res"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 607,
+          "line": 613,
           "evidence": "if _, e := tx.ExecContext(ctx, `SELECT set_config('never.stable_gate_token',$1,true)`, commit.StableGateToken03411); e != nil {"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 629,
+          "line": 635,
           "evidence": "err = tx.QueryRowContext(ctx, `SELECT manifest_digest,artifact_digest,result FROM package_integrity_checks WHERE package_id=$1 ORDER BY checked_at DESC,id DESC LIMIT 1`, rel.ID).Sc"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 644,
+          "line": 650,
           "evidence": "if err := tx.QueryRowContext(ctx, `SELECT id FROM projects WHERE id=$1 FOR UPDATE`, rel.ProjectID).Scan(\u0026projectLock); err != nil {"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 651,
+          "line": 657,
           "evidence": "if _, err := tx.ExecContext(ctx, `INSERT INTO channel_heads(project_id,profile_id,channel,revision,release_id,version,manifest_digest)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 658,
+          "line": 664,
           "evidence": "err = tx.QueryRowContext(ctx, `SELECT revision FROM channel_heads WHERE project_id=$1 AND profile_id=$2 AND channel=$3 FOR UPDATE`, rel.ProjectID, rel.ProfileID, rel.Channel).Scan("
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 669,
+          "line": 675,
           "evidence": "res, err := tx.ExecContext(ctx, `UPDATE release_versions SET status='published',published_at=$2,updated_at=$2 WHERE id=$1 AND status=$4 AND manifest=$3::jsonb`, rel.ID, now, string"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 669,
+          "line": 675,
           "evidence": "res, err := tx.ExecContext(ctx, `UPDATE release_versions SET status='published',published_at=$2,updated_at=$2 WHERE id=$1 AND status=$4 AND manifest=$3::jsonb`, rel.ID, now, string"
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 676,
-          "evidence": "if _, err := tx.ExecContext(ctx, `INSERT INTO release_channels(id,project_id,name,description,protected) VALUES($1,$2,$1,'Канал релиза',$3) ON CONFLICT(project_id,id) DO"
         },
         {
           "category": "postgresql-sql-dialect",
           "line": 682,
+          "evidence": "if _, err := tx.ExecContext(ctx, `INSERT INTO release_channels(id,project_id,name,description,protected) VALUES($1,$2,$1,'Канал релиза',$3) ON CONFLICT(project_id,id) DO"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 688,
           "evidence": "_, err = tx.ExecContext(ctx, `INSERT INTO channel_heads(project_id,profile_id,channel,revision,release_id,version,manifest_digest,updated_at) VALUES($1,$2,$3,1,$4,$5,$6,$7)`, rel.P"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 685,
+          "line": 691,
           "evidence": "cas, err = tx.ExecContext(ctx, `UPDATE channel_heads SET revision=revision+1,release_id=$4,version=$5,manifest_digest=$6,updated_at=$7 WHERE project_id=$1 AND profile_id=$2 AND cha"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 696,
+          "line": 702,
           "evidence": "if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(id,actor,action,target,created_at) VALUES($1,$2,'package:publish',$3,$4)`, fmt.Sprintf(\"audit-%d\", now.UnixNano()), commi"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 708,
+          "line": 714,
           "evidence": "if _, err := tx.ExecContext(ctx, `INSERT INTO event_outbox(id,event_type,project_id,aggregate_type,aggregate_id,actor_id,idempotency_key,payload,status,max_attempts,available_at,cr"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 708,
+          "line": 714,
           "evidence": "if _, err := tx.ExecContext(ctx, `INSERT INTO event_outbox(id,event_type,project_id,aggregate_type,aggregate_id,actor_id,idempotency_key,payload,status,max_attempts,available_at,cr"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 713,
+          "line": 719,
           "evidence": "res, err = tx.ExecContext(ctx, `UPDATE durable_jobs SET status='succeeded',result=$2::jsonb,lease_owner='',lease_token='',lease_expires_at=NULL,last_error='',updated_at=$3,complete"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 713,
+          "line": 719,
           "evidence": "res, err = tx.ExecContext(ctx, `UPDATE durable_jobs SET status='succeeded',result=$2::jsonb,lease_owner='',lease_token='',lease_expires_at=NULL,last_error='',updated_at=$3,complete"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 723,
+          "line": 729,
           "evidence": "_, _ = tx.ExecContext(ctx, `UPDATE idempotency_records SET status='completed',response=$3::jsonb,updated_at=$4 WHERE scope=$1 AND idempotency_key=$2`, durableJobIdempotencyScope021"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 723,
+          "line": 729,
           "evidence": "_, _ = tx.ExecContext(ctx, `UPDATE idempotency_records SET status='completed',response=$3::jsonb,updated_at=$4 WHERE scope=$1 AND idempotency_key=$2`, durableJobIdempotencyScope021"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 773,
+          "line": 779,
           "evidence": "_, err = tx.ExecContext(ctx, `WITH expired AS MATERIALIZED ("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 784,
+          "line": 790,
           "evidence": "rows, err := tx.QueryContext(ctx, `SELECT id FROM event_outbox WHERE ((status='pending' AND available_at\u003c=clock_timestamp()) OR (status='running' AND lease_expires_at\u003c=clock_timest"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 805,
+          "line": 811,
           "evidence": "e, err = scanOutbox0213(tx.QueryRowContext(ctx, `UPDATE event_outbox SET status='running',lease_owner=$2,lease_token=$3,lease_fence=lease_fence+1,lease_expires_at=clock_timestamp()"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 824,
+          "line": 830,
           "evidence": "res, err := r.db.ExecContext(ctx, `UPDATE event_outbox SET status='delivered',lease_owner='',lease_token='',lease_expires_at=NULL,last_error='',delivered_at=now(),updated_at=now() "
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 844,
+          "line": 850,
           "evidence": "res, err := r.db.ExecContext(ctx, `UPDATE event_outbox SET status=CASE WHEN attempt_count\u003e=max_attempts THEN 'dead' ELSE 'pending' END,lease_owner='',lease_token='',lease_expires_a"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 881,
+          "line": 887,
           "evidence": "if _, err := tx.ExecContext(ctx, `DELETE FROM used_nonces WHERE namespace=$1 AND nonce_hash=$2 AND expires_at\u003c=now()`, namespace, nonceHash); err != nil {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 884,
+          "line": 890,
           "evidence": "res, err := tx.ExecContext(ctx, `INSERT INTO used_nonces(namespace,nonce_hash,subject_id,metadata,consumed_at,expires_at) VALUES($1,$2,$3,$4::jsonb,now(),$5) ON CONFLICT(namespace,"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 884,
+          "line": 890,
           "evidence": "res, err := tx.ExecContext(ctx, `INSERT INTO used_nonces(namespace,nonce_hash,subject_id,metadata,consumed_at,expires_at) VALUES($1,$2,$3,$4::jsonb,now(),$5) ON CONFLICT(namespace,"
         }
       ]
@@ -26935,282 +27087,282 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 838,
+          "line": 845,
           "evidence": "result, err := r.db.Exec(`INSERT INTO auth_identities(id,user_id,provider,issuer,subject,email,username,display_name,claims,created_at,updated_at,last_authenticated_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 838,
+          "line": 845,
           "evidence": "result, err := r.db.Exec(`INSERT INTO auth_identities(id,user_id,provider,issuer,subject,email,username,display_name,claims,created_at,updated_at,last_authenticated_at)"
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 918,
-          "evidence": "if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(lower($1), 0))`, user.Email); err != nil {"
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 922,
-          "evidence": "err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE lower(email)=lower($1) LIMIT 1`, user.Email).Scan(\u0026emailOwner)"
         },
         {
           "category": "postgresql-sql-dialect",
           "line": 932,
+          "evidence": "if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(lower($1), 0))`, user.Email); err != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 936,
+          "evidence": "err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE lower(email)=lower($1) LIMIT 1`, user.Email).Scan(\u0026emailOwner)"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 946,
           "evidence": "result, err := tx.ExecContext(ctx, `INSERT INTO users (id,email,display_name,role_id,status,project_roles,password_hash,password_updated_at,last_login_at,disabled_at,created_at,upd"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 944,
+          "line": 958,
           "evidence": "if err := tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id=$1`, user.ID).Scan(\u0026existingEmail); err != nil {"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 955,
+          "line": 969,
           "evidence": "_, err = tx.ExecContext(ctx, `INSERT INTO auth_identities(id,user_id,provider,issuer,subject,email,username,display_name,claims,created_at,updated_at,last_authenticated_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 955,
+          "line": 969,
           "evidence": "_, err = tx.ExecContext(ctx, `INSERT INTO auth_identities(id,user_id,provider,issuer,subject,email,username,display_name,claims,created_at,updated_at,last_authenticated_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 962,
+          "line": 976,
           "evidence": "if err := tx.QueryRowContext(ctx, `SELECT user_id FROM auth_identities WHERE provider=$1 AND issuer=$2 AND subject=$3`, identity.Provider, identity.Issuer, identity.Subject).Scan(\u0026"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 984,
-          "evidence": "if err := r.db.QueryRow(`UPDATE auth_identities SET last_authenticated_at=now(),updated_at=now() WHERE id=$1 RETURNING provider,issuer,subject`, id).Scan(\u0026provider, \u0026issuer, \u0026subje"
+          "line": 1000,
+          "evidence": "err := r.db.QueryRow(`UPDATE auth_identities SET last_authenticated_at=now(),updated_at=now() WHERE id=$1 RETURNING id,user_id,provider,issuer,subject,email,username,display_name,c"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1048,
+          "line": 1071,
           "evidence": "if _, err := r.db.Exec(`INSERT INTO audit_events (id, actor, action, target, ip, user_agent, created_at, correlation_id, reason_code, job_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1069,
+          "line": 1092,
           "evidence": "row := r.db.QueryRow(`SELECT rv.manifest FROM channel_heads h JOIN release_versions rv ON rv.id=h.release_id AND rv.project_id=h.project_id AND rv.profile_id=h.profile_id AND rv.ch"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1138,
+          "line": 1161,
           "evidence": "err := r.db.QueryRow(`SELECT manifest,status FROM release_versions WHERE project_id=$1 AND profile_id=$2 AND channel=$3 AND version=$4`, projectID, profileID, channel, version).Sca"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1200,
+          "line": 1223,
           "evidence": "if err := tx.QueryRow(`SELECT status,manifest FROM release_versions WHERE id = $1 AND project_id = $2 AND profile_id = $3 AND channel = $4 AND version = $5 FOR UPDATE`, releaseID, "
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1211,
+          "line": 1234,
           "evidence": "if err := tx.QueryRow(`SELECT id FROM projects WHERE id=$1 FOR UPDATE`, projectID).Scan(\u0026projectLock); err != nil {"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1215,
+          "line": 1238,
           "evidence": "scanErr := tx.QueryRow(`SELECT revision FROM channel_heads WHERE project_id=$1 AND profile_id=$2 AND channel=$3 FOR UPDATE`, projectID, profileID, channel).Scan(\u0026currentRevision)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1229,
+          "line": 1252,
           "evidence": "if _, err := tx.Exec(`UPDATE release_versions"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1234,
+          "line": 1257,
           "evidence": "if _, err := tx.Exec(`INSERT INTO release_channels (id, project_id, name, description, protected)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1242,
+          "line": 1265,
           "evidence": "_, err = tx.Exec(`INSERT INTO channel_heads(project_id,profile_id,channel,revision,release_id,version,manifest_digest,updated_at) VALUES($1,$2,$3,1,$4,$5,$6,$7)`, projectID, profil"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1245,
+          "line": 1268,
           "evidence": "res, err = tx.Exec(`UPDATE channel_heads SET revision=revision+1,release_id=$4,version=$5,manifest_digest=$6,updated_at=$7 WHERE project_id=$1 AND profile_id=$2 AND channel=$3 AND "
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1256,
+          "line": 1279,
           "evidence": "if _, err := tx.Exec(`INSERT INTO audit_events (id, actor, action, target, created_at) VALUES ($1,$2,$3,$4,$5)`, fmt.Sprintf(\"audit-%d\", now.UnixNano()), \"system\", \"version:publish"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1276,
+          "line": 1299,
           "evidence": "err := r.db.QueryRow(`SELECT channel FROM release_versions WHERE project_id=$1 AND id=$2`, projectID, versionID).Scan(\u0026channel)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1288,
+          "line": 1311,
           "evidence": "res, err := r.db.Exec(`UPDATE release_versions SET status=$1, updated_at=now() WHERE project_id=$2 AND id=$3 AND status \u003c\u003e 'published'`, status, projectID, versionID)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1294,
+          "line": 1317,
           "evidence": "if scanErr := r.db.QueryRow(`SELECT status FROM release_versions WHERE project_id=$1 AND id=$2`, projectID, versionID).Scan(\u0026current); scanErr == nil \u0026\u0026 current == \"published\" {"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1322,
+          "line": 1345,
           "evidence": "if err := tx.QueryRow(`SELECT id, project_id, profile_id, channel, version, status, manifest, published_at"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1350,
+          "line": 1373,
           "evidence": "res, err := tx.Exec(`UPDATE release_versions SET manifest=$1 WHERE id=$2 AND project_id=$3 AND status \u003c\u003e 'published'`, string(next), versionID, projectID)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1376,
+          "line": 1399,
           "evidence": "if err := tx.QueryRow(`SELECT status, manifest FROM release_versions WHERE project_id=$1 AND id=$2 FOR UPDATE`, file.ProjectID, file.VersionID).Scan(\u0026releaseStatus, \u0026manifestRaw); "
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1404,
-          "evidence": "if _, err := tx.Exec(`INSERT INTO files (id, project_id, version_id, path, size, sha256, url, required, executable, target_os, ownership, mirrors)"
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 1404,
+          "line": 1427,
           "evidence": "if _, err := tx.Exec(`INSERT INTO files (id, project_id, version_id, path, size, sha256, url, required, executable, target_os, ownership, mirrors)"
         },
         {
           "category": "postgresql-sql-dialect",
           "line": 1427,
+          "evidence": "if _, err := tx.Exec(`INSERT INTO files (id, project_id, version_id, path, size, sha256, url, required, executable, target_os, ownership, mirrors)"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 1450,
           "evidence": "res, err := tx.Exec(`UPDATE release_versions SET manifest=$1 WHERE id=$2 AND project_id=$3 AND status \u003c\u003e 'published'`, string(next), file.VersionID, file.ProjectID)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1466,
+          "line": 1489,
           "evidence": "_, err := r.db.Exec(`INSERT INTO projects (id, name, description, homepage, repository, default_channel, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) D"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1480,
+          "line": 1503,
           "evidence": "_, _ = r.db.Exec(`INSERT INTO telemetry_events (id, project_id, profile_id, launcher_version, profile_version, event, status, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, event.I"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1493,
+          "line": 1516,
           "evidence": "_, _ = r.db.Exec(`INSERT INTO crash_reports (id, project_id, profile_id, launcher_version, profile_version, message, log, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, report.ID, "
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1542,
+          "line": 1565,
           "evidence": "result, err := r.db.Exec(`INSERT INTO release_versions (id, project_id, profile_id, channel, version, status, manifest, published_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1625,
+          "line": 1648,
           "evidence": "err := r.db.QueryRow(`SELECT id,user_id,identity_id,provider,subject,encrypted_refresh_token,created_at,updated_at,last_refreshed_at FROM provider_credentials WHERE user_id=$1 AND "
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 1628,
-          "evidence": "if countErr := r.db.QueryRow(`SELECT count(*) FROM provider_credentials WHERE user_id=$1 AND provider=$2`, userID, provider).Scan(\u0026n); countErr != nil {"
         },
         {
           "category": "postgresql-sql-dialect",
           "line": 1651,
+          "evidence": "if countErr := r.db.QueryRow(`SELECT count(*) FROM provider_credentials WHERE user_id=$1 AND provider=$2`, userID, provider).Scan(\u0026n); countErr != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 1674,
           "evidence": "err := r.db.QueryRow(`SELECT id,user_id,identity_id,provider,subject,encrypted_refresh_token,created_at,updated_at,last_refreshed_at FROM provider_credentials WHERE user_id=$1 AND "
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1677,
+          "line": 1700,
           "evidence": "if err := r.db.QueryRow(`SELECT user_id FROM auth_identities WHERE id=$1 AND provider=$2 AND subject=$3`, item.IdentityID, item.Provider, item.Subject).Scan(\u0026linkedUserID); err != "
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1692,
+          "line": 1715,
           "evidence": "result, err := r.db.Exec(`INSERT INTO provider_credentials(id,user_id,identity_id,provider,subject,encrypted_refresh_token,created_at,updated_at,last_refreshed_at)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1716,
+          "line": 1739,
           "evidence": "result, err := r.db.Exec(`DELETE FROM provider_credentials WHERE user_id=$1 AND provider=$2 AND (SELECT count(*) FROM provider_credentials WHERE user_id=$1 AND provider=$2)=1`, str"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1722,
+          "line": 1745,
           "evidence": "if err := r.db.QueryRow(`SELECT count(*) FROM provider_credentials WHERE user_id=$1 AND provider=$2`, strings.TrimSpace(userID), strings.ToLower(strings.TrimSpace(provider))).Scan("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1737,
+          "line": 1760,
           "evidence": "result, err := r.db.Exec(`DELETE FROM provider_credentials WHERE user_id=$1 AND identity_id=$2`, strings.TrimSpace(userID), strings.TrimSpace(identityID))"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1752,
+          "line": 1775,
           "evidence": "err := r.db.QueryRow(`SELECT user_id, uuid, name, issuer, realm, subject, identity_version, created_at, updated_at FROM minecraft_profiles WHERE user_id=$1`, strings.TrimSpace(user"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1763,
+          "line": 1786,
           "evidence": "err := r.db.QueryRow(`SELECT user_id, uuid, name, issuer, realm, subject, identity_version, created_at, updated_at FROM minecraft_profiles WHERE lower(uuid)=lower($1)`, strings.Tri"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1774,
+          "line": 1797,
           "evidence": "err := r.db.QueryRow(`SELECT user_id, uuid, name, issuer, realm, subject, identity_version, created_at, updated_at FROM minecraft_profiles WHERE lower(name)=lower($1)`, strings.Tri"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1811,
+          "line": 1834,
           "evidence": "result, err := r.db.Exec(`INSERT INTO minecraft_profiles(user_id,uuid,name,issuer,realm,subject,identity_version,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1846,
+          "line": 1869,
           "evidence": "result, err := r.db.Exec(`INSERT INTO minecraft_sessions(id,user_id,session_id,profile_uuid,trusted_device_id,binding_epoch,client_token,access_token_hash,integrity_verified,guard_"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1875,
+          "line": 1898,
           "evidence": "err := r.db.QueryRow(`SELECT id,user_id,session_id,profile_uuid,trusted_device_id,binding_epoch,client_token,access_token_hash,integrity_verified,guard_attestation_sha256,guard_evi"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1897,
+          "line": 1920,
           "evidence": "err := r.db.QueryRow(`SELECT id,user_id,session_id,profile_uuid,trusted_device_id,binding_epoch,client_token,access_token_hash,integrity_verified,guard_attestation_sha256,guard_evi"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1916,
+          "line": 1939,
           "evidence": "res, err := r.db.Exec(`UPDATE minecraft_sessions SET last_seen_at=now() WHERE id=$1 AND status='active'`, strings.TrimSpace(id))"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1930,
+          "line": 1953,
           "evidence": "res, err := r.db.Exec(`UPDATE minecraft_sessions SET status='revoked',revoked_at=COALESCE(revoked_at,now()),revoked_reason=CASE WHEN revoked_reason='' THEN $2 ELSE revoked_reason E"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1947,
+          "line": 1970,
           "evidence": "res, err := r.db.Exec(`UPDATE minecraft_sessions SET status='revoked',revoked_at=now(),revoked_reason=$2 WHERE session_id=$1 AND status='active'`, strings.TrimSpace(launcherSession"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1958,
+          "line": 1981,
           "evidence": "res, err := r.db.Exec(`UPDATE minecraft_sessions SET status='revoked',revoked_at=now(),revoked_reason=$2 WHERE user_id=$1 AND status='active'`, strings.TrimSpace(userID), strings.T"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1992,
+          "line": 2015,
           "evidence": "_, err := r.db.Exec(`INSERT INTO minecraft_joins(username,username_normalized,profile_uuid,user_id,minecraft_session_id,server_id,ip,ticket_version,status,created_at,expires_at,con"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 2002,
+          "line": 2025,
           "evidence": "err := r.db.QueryRow(`SELECT username,username_normalized,profile_uuid,user_id,minecraft_session_id,server_id,ip,ticket_version,status,created_at,expires_at,consumed_at FROM minecr"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 2017,
+          "line": 2040,
           "evidence": "err := r.db.QueryRow(`UPDATE minecraft_joins SET status='consumed',consumed_at=$4 WHERE username_normalized=lower($1) AND server_id=$2 AND minecraft_session_id=$3 AND ticket_versio"
         }
       ]
@@ -28652,6 +28804,26 @@
           "category": "postgresql-sql-dialect",
           "line": 1780,
           "evidence": "rows, err := r.db.QueryContext(ctx, serverBridgeControlSelect0195+` ORDER BY updated_at DESC,id DESC LIMIT $1`, limit)"
+        }
+      ]
+    },
+    {
+      "path": "services/api/internal/repository/skif4er_linking.go",
+      "findings": [
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 90,
+          "evidence": "err = tx.QueryRowContext(ctx, `SELECT password_hash,status FROM users WHERE id=$1 FOR UPDATE`, userID).Scan(\u0026password, \u0026status)"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 101,
+          "evidence": "if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM auth_identities WHERE user_id=$1 AND provider='local' AND subject=$1)`, userID).Scan(\u0026local); err != nil {"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 108,
+          "evidence": "res, err := tx.ExecContext(ctx, `DELETE FROM auth_identities WHERE id=$1 AND user_id=$2 AND provider='skif4er-id'`, identityID, userID)"
         }
       ]
     },

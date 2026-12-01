@@ -51,7 +51,11 @@ def fixture(browser):
         if req.url.startswith(ISSUER+'/protocol/openid-connect/auth?'):
             q = parse_qs(url.query)
             assert q['code_challenge_method']==['S256'] and q['redirect_uri']==[origin+CALLBACK]
-            route.fulfill(status=302, headers={'Location':origin+CALLBACK+'?'+urlencode({'code':'one-use-code','state':q['state'][0],'iss':ISSUER})}); return
+            # Playwright routing only intercepts the initial request of a redirect chain.
+            # Simulate the fixture IdP's browser navigation as a new document request,
+            # so the callback is served from the same intercepted SPA origin, not DNS.
+            callback = origin+CALLBACK+'?'+urlencode({'code':'one-use-code','state':q['state'][0],'iss':ISSUER})
+            route.fulfill(status=200, content_type='text/html', body='<script>location.replace('+json.dumps(callback)+')</script>'); return
         if url.netloc != 'admin.example.test':
             route.abort(); return
         if not path.startswith('/api/'):

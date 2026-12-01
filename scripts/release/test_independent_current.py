@@ -12,10 +12,16 @@ r = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(r)
 
 class CurrentIndependentTests(unittest.TestCase):
-    def test_current_release_archives_not_0470(self):
+    def test_current_release_archives_match_version(self):
         self.assertEqual(len(r.expected_archives()),6)
-        self.assertTrue(all('1.0.0' in value for value in r.expected_archives().values()))
+        version = (r.ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+        self.assertEqual(r.VERSION, version)
+        self.assertTrue(all(f'-{version}-' in value or value.endswith(f'-{version}.tar.gz') for value in r.expected_archives().values()))
         self.assertEqual(len(set(r.expected_archives().values())),6)
+    def test_other_release_comparison_is_rejected(self):
+        a={'schema':r.SCHEMA,'version':'999.0.0','commit':'a'*40,'runId':'1234','attempt':1}
+        with self.assertRaisesRegex(r.Blocked, 'версия'):
+            r.compare(a, a, Path('/tmp/a'), Path('/tmp/b'), 'a'*40, '1234', 1)
     def test_missing_build_blocks(self):
         with tempfile.TemporaryDirectory() as p:
             with self.assertRaises(r.Blocked):

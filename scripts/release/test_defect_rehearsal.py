@@ -59,8 +59,19 @@ def index_fixture(root):
 
 class CandidateTests(unittest.TestCase):
     def test_version_is_real_candidate(self):
-        self.assertEqual(m.VERSION,'1.0.0')
-        self.assertEqual(m.SCHEMA,'launcher.candidate-freeze/1.0.0')
+        version = (m.ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+        self.assertRegex(version, r'^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$')
+        self.assertEqual(m.VERSION, version)
+        self.assertEqual(m.SCHEMA, 'launcher.candidate-freeze/' + version)
+
+    def test_invalid_source_identity_is_blocked_before_git(self):
+        with mock.patch.object(m, 'git') as git:
+            with self.assertRaises(m.Blocked):
+                m.source_identity('invalid')
+            with mock.patch.object(m, 'VERSION', 'not-a-release'):
+                with self.assertRaises(m.Blocked):
+                    m.source_identity(COMMIT)
+            git.assert_not_called()
 
     def test_six_exact_bytes_are_verified(self):
         with tempfile.TemporaryDirectory() as t:
