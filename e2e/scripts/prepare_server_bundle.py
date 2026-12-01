@@ -88,7 +88,7 @@ def prepare(targets_path, spec_path, output):
             row = targets[target]
             require(row.get('scope') == 'client' and not row.get('matchingServer'), 'Not an ordinary client target: ' + target)
             loader = row['loader']; version = source['loaderVersion']; entry = source['serverEntry']
-            require(type(version) is str and ((loader == 'vanilla' and version == '') or (loader != 'vanilla' and VERSION.fullmatch(version) and version not in ('latest', 'latest-stable'))), 'Exact resolved loader version required: ' + target)
+            require(type(version) is str and ((loader == 'vanilla' and version == '') or (loader != 'vanilla' and VERSION.fullmatch(version) and version not in ('latest', 'latest-stable', 'stable', 'recommended'))), 'Exact resolved loader version required: ' + target)
             selector = row.get('loaderVersion', '')
             require(selector in ('', 'latest', 'latest-stable') or selector == version, 'Pinned target loader version mismatch: ' + target)
             require(type(entry) is str and ENTRY.fullmatch(entry) and entry not in ('.', '..') and entry.endswith(('.jar', '.sh', '.bat')), 'Invalid server entry: ' + target)

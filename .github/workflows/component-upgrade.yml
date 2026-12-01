@@ -7,6 +7,11 @@ on:
       - 'scripts/operations/dr.py'
       - 'docs/releases/0.45.8-component-upgrade.md'
       - '.github/workflows/component-upgrade.yml'
+      - 'scripts/smoke/docker-required/compose-ci.env'
+      - 'scripts/smoke/docker-required/test_compose_ci_env.py'
+      - 'deploy/production/env.production.example'
+      - 'deploy/production/docker-compose.yml'
+      - 'deploy/production/docker-compose.network-ha.yml'
   pull_request:
   workflow_dispatch:
 permissions:
@@ -29,8 +34,9 @@ jobs:
       - name: "Проверить полные конфигурации Compose для стандартного и сетевого отказоустойчивого режимов"
         run: |
           set -euo pipefail
-          docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/env.production.example config --quiet
-          docker compose -f deploy/production/docker-compose.yml -f deploy/production/docker-compose.network-ha.yml --profile network-ha --env-file deploy/production/env.production.example config --quiet
+          python3 scripts/smoke/docker-required/test_compose_ci_env.py
+          docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/env.production.example --env-file scripts/smoke/docker-required/compose-ci.env config --quiet
+          docker compose -f deploy/production/docker-compose.yml -f deploy/production/docker-compose.network-ha.yml --profile network-ha --env-file deploy/production/env.production.example --env-file scripts/smoke/docker-required/compose-ci.env config --quiet
   production-client-updater:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

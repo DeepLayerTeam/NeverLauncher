@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 
-from build_server_candidates import build, candidate_command
+from build_server_candidates import build, candidate_command, validated_specs
 
 
 class CandidateTests(unittest.TestCase):
@@ -17,9 +17,22 @@ class CandidateTests(unittest.TestCase):
         self.assertIn('FABRIC_LOADER_VERSION=0.20.1', cmd)
         self.assertIn('SETUP_ONLY=TRUE', cmd)
         self.assertEqual(cmd[-1], self.spec['image'])
-        for field, bad in [('image', 'itzg/minecraft-server:latest'), ('loaderVersion', 'latest-stable'), ('serverEntry', '../server.jar')]:
+        for field, bad in [('image', 'itzg/minecraft-server:latest'), ('loaderVersion', 'latest-stable'), ('loaderVersion', 'recommended'), ('serverEntry', '../server.jar')]:
             with self.assertRaises(RuntimeError):
                 candidate_command(self.row, {**self.spec, field: bad}, Path('/tmp/test'))
+
+    def test_plan_validates_entire_batch_before_docker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [self.row]}))
+            spec = root/'spec.json'; spec.write_text(json.dumps({self.row['id']: self.spec}))
+            _, specs = validated_specs(targets, spec)
+            self.assertEqual(list(specs), [self.row['id']])
+            with self.assertRaisesRegex(RuntimeError, 'absent'):
+                build(targets, spec, root/'out', target='missing', run=lambda *a, **k: self.fail('unexpected Docker invocation'))
+            spec.write_text(json.dumps({self.row['id']: self.spec, 'unknown': self.spec}))
+            with self.assertRaisesRegex(RuntimeError, 'Invalid target'):
+                validated_specs(targets, spec)
 
     def test_acquisition_and_packaging_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -32,7 +45,7 @@ class CandidateTests(unittest.TestCase):
                     jar.writestr('fixture', 'not a real server; packaging unit test')
                 (path/'server.properties').write_text('test only')
             out = root/'out'
-            digest = build(targets, spec, out, run=installer)
+            digest = build(targets, spec, out, run=installer, target=self.row['id'])
             self.assertEqual(len(digest), 64)
             with zipfile.ZipFile(out/(self.row['id']+'.zip')) as archive:
                 self.assertEqual(archive.namelist(), ['server.jar'])

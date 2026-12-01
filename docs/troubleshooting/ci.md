@@ -116,6 +116,46 @@ python3 e2e/scripts/build_server_candidates.py --spec candidates.json \
 дистрибутива из проверенного источника.
 
 
+#### Пакетное получение серверных кандидатов через GitHub Actions
+
+Ручной workflow `.github/workflows/compatibility-server-candidates.yml` принимает JSON
+из предыдущего примера (`spec_json`, от 1 до 256 целей Linux) и явное подтверждение EULA
+и прав на получение/хранение дистрибутивов. Для каждой цели он запускает закреплённый
+Docker-образ на соответствующей архитектуре, проверяет и упаковывает полученные файлы
+и сохраняет отдельный артефакт `unapproved-server-<target>`. Не передавайте секреты в JSON.
+План можно проверить локально до запуска Docker:
+
+```bash
+python3 e2e/scripts/build_server_candidates.py --spec candidates.json --plan
+```
+
+Скачайте артефакты только тех запусков, исходники и образ которых проверены:
+
+```bash
+gh run download RUN_ID --pattern 'unapproved-server-*' --dir candidates
+python3 e2e/scripts/merge_server_candidates.py --output candidate-release candidates/unapproved-server-*
+```
+
+Объединение проверяет SHA-256 всех ZIP, идентичность версий, целевые платформы,
+дубликаты и лимит размера assets. Вывод `missingModdedTargets` содержит ещё не
+подготовленные цели. Для финальной проверки полноты используйте `--require-all-modded`;
+добавьте отдельно подготовленные нативные комплекты Windows/macOS и отсутствующие
+исторические Vanilla. Для каждой цели сверяйте точную версию загрузчика с фактическим
+клиентским lock: если `latest-stable` изменился, старый комплект не будет принят.
+
+Результат остаётся **неутверждённым кандидатом**. Публикация (при наличии прав), независимая
+проверка SHA-256 итогового манифеста и установка `LAUNCHER_E2E_SERVER_RELEASE_TAG` /
+`LAUNCHER_E2E_SERVER_PINS_SHA256` выполняются оператором. Workflow не подменяет
+сервер, не выдаёт сертификаты и не изменяет переменные репозитория.
+
+#### Проверка интерполяции Production Compose
+
+Для проверки `docker compose config --quiet` в CI используется дополнительный файл
+`scripts/smoke/docker-required/compose-ci.env` после `env.production.example`.
+В нём намеренно нерабочие политики выпуска и тестовые параметры S3, необходимые
+только для проверки интерполяции Standard и Network-HA. Не используйте его для `up`,
+`start` или развёртывания. Настоящие политики, секреты и адрес S3 по-прежнему обязательны.
+
 ### Диагностика регрессий 0.53.0
 
 - Проверки `matrix-plan` должны создавать полную матрицу из `compatibility/targets.json`;

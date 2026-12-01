@@ -1,0 +1,63 @@
+name: Подготовка кандидатов серверных комплектов Minecraft (не сертификат)
+on:
+  workflow_dispatch:
+    inputs:
+      spec_json:
+        description: 'JSON: target ID -> image digest, exact loaderVersion, serverEntry'
+        type: string
+        required: true
+      accept_minecraft_eula:
+        description: 'Подтверждаю EULA и право на получение и хранение дистрибутивов в CI'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          SPEC_JSON: ${{ inputs.spec_json }}
+          ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$ACCEPT_EULA" = true
+          printf '%s' "$SPEC_JSON" > "$RUNNER_TEMP/candidates.json"
+          matrix="$(python3 e2e/scripts/build_server_candidates.py --spec "$RUNNER_TEMP/candidates.json" --plan)"
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          python3 e2e/scripts/test_build_server_candidates.py
+          python3 e2e/scripts/test_prepare_server_bundle.py
+          python3 e2e/scripts/test_merge_server_candidates.py
+  acquire:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Получить реальные дистрибутивы из закреплённого образа
+        env:
+          SPEC_JSON: ${{ inputs.spec_json }}
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$SPEC_JSON" > "$RUNNER_TEMP/candidates.json"
+          python3 e2e/scripts/build_server_candidates.py --spec "$RUNNER_TEMP/candidates.json" \
+            --target "$TARGET" --output "$RUNNER_TEMP/candidate" --accept-minecraft-eula
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unapproved-server-${{ matrix.target }}
+          path: ${{ runner.temp }}/candidate/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

@@ -11,6 +11,9 @@ on:
       - 'deploy/production/monitoring/**'
       - 'deploy/production/docker-compose.observability.yml'
       - '.github/workflows/observability.yml'
+      - 'scripts/smoke/docker-required/compose-ci.env'
+      - 'deploy/production/env.production.example'
+      - 'deploy/production/docker-compose.yml'
   pull_request:
   workflow_dispatch:
 permissions:
@@ -41,7 +44,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/monitor"
           python3 scripts/operations/observability.py configure --webhook-url https://alerts.example.org/ci --output "$RUNNER_TEMP/monitor/alertmanager.json"
           docker run --rm -v "$RUNNER_TEMP/monitor:/etc/alertmanager:ro" --entrypoint /bin/amtool prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.json
-          LAUNCHER_ALERTMANAGER_CONFIG="$RUNNER_TEMP/monitor/alertmanager.json" docker compose -f deploy/production/docker-compose.yml -f deploy/production/docker-compose.observability.yml --env-file deploy/production/env.production.example config --quiet
+          LAUNCHER_ALERTMANAGER_CONFIG="$RUNNER_TEMP/monitor/alertmanager.json" docker compose -f deploy/production/docker-compose.yml -f deploy/production/docker-compose.observability.yml --env-file deploy/production/env.production.example --env-file scripts/smoke/docker-required/compose-ci.env config --quiet
   go-observability:
     runs-on: ubuntu-24.04
     steps:

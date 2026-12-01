@@ -24,13 +24,13 @@ LOADER_ENV = {'fabric': 'FABRIC_LOADER_VERSION', 'quilt': 'QUILT_LOADER_VERSION'
 
 
 def candidate_command(row, spec, destination):
-    require(row['scope'] == 'client' and not row.get('matchingServer') and row['os'] == 'linux',
+    require(row['scope'] == 'client' and not row.get('matchingServer') and row['os'] == 'linux' and row['arch'] in ('x86_64', 'aarch64'),
             'Candidate installer supports ordinary Linux client targets only')
     require(set(spec) == {'image', 'loaderVersion', 'serverEntry'}, 'Unexpected candidate fields')
     image, version, entry = spec['image'], spec['loaderVersion'], spec['serverEntry']
     require(type(image) is str and IMAGE.fullmatch(image), 'Installer image must be pinned by SHA-256')
     require(type(version) is str and ((row['loader'] == 'vanilla' and version == '') or
-            (row['loader'] in LOADER_ENV and VERSION.fullmatch(version) and version not in ('latest', 'latest-stable'))),
+            (row['loader'] in LOADER_ENV and VERSION.fullmatch(version) and version not in ('latest', 'latest-stable', 'stable', 'recommended'))),
             'Exact resolved loader version required')
     require(type(entry) is str and ENTRY.fullmatch(entry) and entry.endswith(('.jar', '.sh')), 'Invalid server entry')
     require(row.get('loaderVersion', '') in ('', 'latest', 'latest-stable', version), 'Loader selector mismatch')
@@ -51,10 +51,21 @@ def candidate_command(row, spec, destination):
     return cmd + [image]
 
 
-def build(targets_path, spec_path, output, *, run=subprocess.run):
+def validated_specs(targets_path, spec_path):
     targets = {r['id']: r for r in read_json(targets_path)['targets']}
     specs = read_json(spec_path)
-    require(type(specs) is dict and specs, 'Expected nonempty target specification')
+    require(type(specs) is dict and 0 < len(specs) <= 256, 'Expected 1–256 target specifications')
+    for target, spec in sorted(specs.items()):
+        require(type(target) is str and ID.fullmatch(target) and target in targets and type(spec) is dict, 'Invalid target specification')
+        candidate_command(targets[target], spec, Path('/tmp/nl-candidate-validation'))
+    return targets, specs
+
+
+def build(targets_path, spec_path, output, *, run=subprocess.run, target=None):
+    targets, specs = validated_specs(targets_path, spec_path)
+    if target is not None:
+        require(target in specs, 'Requested target absent from specification')
+        specs = {target: specs[target]}
     output = Path(output).absolute()
     require(not output.exists(), 'Output already exists')
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -88,10 +99,21 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--targets', type=Path, default=Path('compatibility/targets.json'))
     p.add_argument('--spec', type=Path, required=True)
-    p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--accept-minecraft-eula', action='store_true', required=True)
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output', type=Path)
+    mode.add_argument('--plan', action='store_true', help='Validate all specs without executing Docker')
+    p.add_argument('--target', help='Build only one target from the validated batch')
+    p.add_argument('--accept-minecraft-eula', action='store_true')
     args = p.parse_args()
-    print('UNAPPROVED candidate manifest SHA-256:', build(args.targets, args.spec, args.output))
+    if args.plan:
+        if args.target:
+            p.error('--target requires --output')
+        targets, specs = validated_specs(args.targets, args.spec)
+        print(json.dumps({'include': [{'target': target, 'runner': 'ubuntu-24.04-arm' if targets[target]['arch'] == 'aarch64' else 'ubuntu-24.04'} for target in sorted(specs)]}, separators=(',', ':')))
+        return
+    if not args.accept_minecraft_eula:
+        p.error('Building requires --accept-minecraft-eula')
+    print('UNAPPROVED candidate manifest SHA-256:', build(args.targets, args.spec, args.output, target=args.target))
 
 
 if __name__ == '__main__':

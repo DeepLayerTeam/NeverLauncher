@@ -38,6 +38,8 @@ jobs:
           python3 e2e/scripts/test_live_join.py
           python3 e2e/scripts/test_fetch_server_bundle.py
           python3 e2e/scripts/test_prepare_server_bundle.py
+          python3 e2e/scripts/test_build_server_candidates.py
+          python3 e2e/scripts/test_merge_server_candidates.py
           full_matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json)"
           matrix="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[:mid]},separators=(",",":")))' <<<"$full_matrix")"
           matrix_b="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[mid:]},separators=(",",":")))' <<<"$full_matrix")"

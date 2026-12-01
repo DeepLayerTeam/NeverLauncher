@@ -112,13 +112,17 @@
       "sha256": "13b97e337ef1c62094257affd5d7d9e7edf4b6e91aed951edb1996a25720b79e",
       "size": 1185
     },
+    ".github/workflows/compatibility-server-candidates.yml": {
+      "sha256": "a9fd22b4b76079f2aa256089edf95568d23070851cebd92bc7649a53f65a8dae",
+      "size": 2417
+    },
     ".github/workflows/compatibility.yml": {
-      "sha256": "7db22e2289c783e826b115fce6c6c54882eb3cb0bfb3c0c43646f90a04943470",
-      "size": 35869
+      "sha256": "cb3dc3928cfdc946fb6f1f8229563028e5b3340882edd038c2c29c277ea44111",
+      "size": 35993
     },
     ".github/workflows/component-upgrade.yml": {
-      "sha256": "0b58242d34a3820ddbc35eabd33d9722367d2b024642a0619478c44bbaa9b2e8",
-      "size": 2626
+      "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",
+      "size": 3083
     },
     ".github/workflows/consistent-backup.yml": {
       "sha256": "31792128d433c77eceeca68297ff1e39f1762f368e56d78d8b2a051c41b489e7",
@@ -593,8 +597,8 @@
       "size": 1666
     },
     ".github/workflows/observability.yml": {
-      "sha256": "479369f00d6bcf6b833379f7ffdaf0e331647e1d9d2b5de3b03b67c475870115",
-      "size": 3273
+      "sha256": "1a53071c2f17b9ff754cb93ce41d3a64c08e2cdcbf9ce63f1c4648239cd312ee",
+      "size": 3482
     },
     ".github/workflows/official-compatibility.yml": {
       "sha256": "fa6a5f0a72cb2f8a561f23286e96ef52e0dbfce8a64caf6236bdbc3c8f6ae977",
@@ -928,6 +932,34 @@
       "sha256": "af745e7dd90ab7703f1f070d579124219ba20d31f6741448e192b24203bf5b42",
       "size": 3439
     },
+    "e2e/scripts/build_server_candidates.py": {
+      "sha256": "151692fa72266256c8250917811ad7bcef66091dc434b5e4f44745f4f12e7ae9",
+      "size": 6620
+    },
+    "e2e/scripts/fetch_server_bundle.py": {
+      "sha256": "07551b03eb34badf8175ca3b8362f952a9e9bd63ba83b1ab849b11ca0b779780",
+      "size": 3870
+    },
+    "e2e/scripts/merge_server_candidates.py": {
+      "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
+      "size": 5125
+    },
+    "e2e/scripts/prepare_server_bundle.py": {
+      "sha256": "cc887e9ae1cda5fd480f7a37a4529888083d350cc6560d0e00dd399eb053f9aa",
+      "size": 6918
+    },
+    "e2e/scripts/test_build_server_candidates.py": {
+      "sha256": "0379191320e16e5642e6295e9209a038452489801d95bd5a0fa3336b5039c971",
+      "size": 3051
+    },
+    "e2e/scripts/test_merge_server_candidates.py": {
+      "sha256": "be767a789cfc1b94ab3d530144c8d6967b8f500380a743337205c124adb03fbf",
+      "size": 3137
+    },
+    "e2e/scripts/test_prepare_server_bundle.py": {
+      "sha256": "e1fd2213435cc5c36e8db4eccc82de19cfb95682b9e133bee0873ef5e49c155a",
+      "size": 2303
+    },
     "examples/extensions/backend-health/backend/go.mod": {
       "sha256": "c435ecac25e134fc2aeec381b9c10ec2484bf79cd075936b078e4ec64972b8ac",
       "size": 115
@@ -1177,8 +1209,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "50ee9ccb690388fecc0401d7cd59aa7e41218866a2652abf3b463e208226ba89",
-      "size": 7634
+      "sha256": "d8d9eb415a282ac5ec070e4ac4ca4546d026520639cb2f74744f0aec7e0184dd",
+      "size": 8141
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -1383,6 +1415,18 @@
     "scripts/release/zip-dir.py": {
       "sha256": "8e3f259a14d23b75002b4d88e36ec52c49698a36f1cc64932f6e22225bf1d083",
       "size": 1030
+    },
+    "scripts/smoke/docker-required/compose-ci.env": {
+      "sha256": "f1db53aa08ad0f88cb96f5b1eeadd635e9c8786e3a36ff8ac66c020e3789738e",
+      "size": 483
+    },
+    "scripts/smoke/docker-required/production-compose-config.sh": {
+      "sha256": "16c8f1722e271fd151f49a00ab9511b7ab0cd476cd6305a9e7127e393c487c9b",
+      "size": 1177
+    },
+    "scripts/smoke/docker-required/test_compose_ci_env.py": {
+      "sha256": "582a7417c0cb483c78cb47ab56b497980633b2e0458b2ffc0be53b6d1f18c139",
+      "size": 1490
     },
     "scripts/smoke/offline/device-trust-e2e-matrix.py": {
       "sha256": "fad6fd04e0384e269e02722a7987437b2db2a20da63145bdd22dda276421bac6",
