@@ -18,6 +18,10 @@ func componentTrustRequired02312(v string) bool {
 	return ok && (a > 0 || b > 23 || (b == 23 && c >= 12))
 }
 func loadComponentPolicy02312(manifestPath string) (TrustPolicy, string, componentSignature02312, error) {
+	return loadComponentPolicyWithRoot02312(manifestPath, componentSetRootKey02312)
+}
+
+func loadComponentPolicyWithRoot02312(manifestPath, trustedRoot string) (TrustPolicy, string, componentSignature02312, error) {
 	var env componentSignature02312
 	path := filepath.Join(filepath.Dir(manifestPath), componentPolicyFile02312)
 	raw, e := os.ReadFile(path)
@@ -25,7 +29,7 @@ func loadComponentPolicy02312(manifestPath string) (TrustPolicy, string, compone
 		return TrustPolicy{}, "", env, e
 	}
 	// В отличие от подписанта v1 корневой ключ делегирования v2 ОБЯЗАТЕЛЬНО должен выдаваться независимо.
-	p, digest, e := VerifyTrustPolicy(raw, componentSetRootKey02312, time.Now().UTC())
+	p, digest, e := VerifyTrustPolicy(raw, trustedRoot, time.Now().UTC())
 	if e != nil {
 		return p, "", env, e
 	}
@@ -42,7 +46,11 @@ func loadComponentPolicy02312(manifestPath string) (TrustPolicy, string, compone
 	return p, digest, env, nil
 }
 func verifyComponentTrust02312(manifestPath string) error {
-	policy, _, env, e := loadComponentPolicy02312(manifestPath)
+	return verifyComponentTrustWithRoot02312(manifestPath, componentSetRootKey02312)
+}
+
+func verifyComponentTrustWithRoot02312(manifestPath, trustedRoot string) error {
+	policy, _, env, e := loadComponentPolicyWithRoot02312(manifestPath, trustedRoot)
 	if e != nil {
 		return e
 	}
@@ -80,24 +88,28 @@ func verifyComponentTrust02312(manifestPath string) error {
 	return nil
 }
 func acceptComponentTrust02312(root, manifestPath string) error {
-	if e := verifyComponentTrust02312(manifestPath); e != nil {
+	return acceptComponentTrustWithRoot02312(root, manifestPath, componentSetRootKey02312)
+}
+
+func acceptComponentTrustWithRoot02312(root, manifestPath, trustedRoot string) error {
+	if e := verifyComponentTrustWithRoot02312(manifestPath, trustedRoot); e != nil {
 		return e
 	}
 	raw, e := os.ReadFile(filepath.Join(filepath.Dir(manifestPath), componentPolicyFile02312))
 	if e != nil {
 		return e
 	}
-	_, e = AcceptTrustPolicy(filepath.Join(root, ".launcher", "component-trust"), componentSetRootKey02312, raw, time.Now().UTC())
+	_, e = AcceptTrustPolicy(filepath.Join(root, ".launcher", "component-trust"), trustedRoot, raw, time.Now().UTC())
 	return e
 }
 
 // Поддерживайте отдельно подписанные метаданные v2, сохраняя боковой файл v1 для
 // обновления установки 0.23.11 через её существующий внешний обновлятор.
-func checkComponentTrustSet02312(root, manifestPath string, m componentUpdateManifest0157) error {
+func checkComponentTrustSet02312(root, manifestPath string, m componentUpdateManifest0157, trustedRoot string) error {
 	if !componentTrustRequired02312(m.ProductVersion) {
 		return nil
 	}
-	return acceptComponentTrust02312(root, manifestPath)
+	return acceptComponentTrustWithRoot02312(root, manifestPath, trustedRoot)
 }
 
 func componentTrustSignaturePayload02312(raw []byte, env componentSignature02312) []byte {

@@ -1176,6 +1176,16 @@ func recoverFailedComponentUpdate0114(currentDesktop string) error {
 }
 
 func applyComponentPackage0157(packagePath, expectedSHA, deliveryPath, explicitRoot, currentDesktop string, waitPID int, restart, allowDevelopment bool) (map[string]any, error) {
+	return applyComponentPackageWithTrustRoot0157(packagePath, expectedSHA, deliveryPath, explicitRoot, currentDesktop, waitPID, restart, allowDevelopment, componentSetRootKey02312)
+}
+
+// The CLI always supplies the compiled trust root. Only the internal self-test
+// supplies a freshly generated root for its own temporary directory.
+func applyComponentPackageWithTrustRoot0157(packagePath, expectedSHA, deliveryPath, explicitRoot, currentDesktop string, waitPID int, restart, allowDevelopment bool, trustedRoot string) (map[string]any, error) {
+	selfTestRoot := trustedRoot != componentSetRootKey02312
+	if selfTestRoot && (!allowDevelopment || restart || waitPID != 0 || explicitRoot == "" || deliveryPath != "" || expectedSHA != "") {
+		return nil, errors.New("Временный корень доверия разрешён только для изолированной самопроверки компонентов")
+	}
 	if strings.TrimSpace(packagePath) == "" {
 		return nil, errors.New("Для обновления компонентов необходим параметр --package")
 	}
@@ -1210,6 +1220,9 @@ func applyComponentPackage0157(packagePath, expectedSHA, deliveryPath, explicitR
 	if err != nil {
 		return nil, err
 	}
+	if selfTestRoot && (manifest.TrustMode != "development-self-test" || !componentTrustRequired02312(manifest.ProductVersion)) {
+		return nil, errors.New("Временный корень доверия не разрешён для этого пакета")
+	}
 	if err := validateComponentUpdateManifest0157(manifest, filepath.Dir(probeManifestPath), allowDevelopment); err != nil {
 		return nil, err
 	}
@@ -1220,7 +1233,7 @@ func applyComponentPackage0157(packagePath, expectedSHA, deliveryPath, explicitR
 	if err != nil {
 		return nil, err
 	}
-	if err := checkComponentTrustSet02312(root, probeManifestPath, manifest); err != nil {
+	if err := checkComponentTrustSet02312(root, probeManifestPath, manifest, trustedRoot); err != nil {
 		return nil, err
 	}
 	if err := checkComponentGeneration02311(root, manifest); err != nil {
@@ -1250,13 +1263,16 @@ func applyComponentPackage0157(packagePath, expectedSHA, deliveryPath, explicitR
 	if err != nil {
 		return nil, err
 	}
+	if selfTestRoot && (manifest.TrustMode != "development-self-test" || !componentTrustRequired02312(manifest.ProductVersion)) {
+		return nil, errors.New("Временный корень доверия не разрешён для этого пакета")
+	}
 	if err := validateComponentUpdateManifest0157(manifest, filepath.Dir(manifestPath), allowDevelopment); err != nil {
 		return nil, err
 	}
 	if err := verifySignedComponentSet02310(manifestPath, manifest, allowDevelopment); err != nil {
 		return nil, err
 	}
-	if err := checkComponentTrustSet02312(root, manifestPath, manifest); err != nil {
+	if err := checkComponentTrustSet02312(root, manifestPath, manifest, trustedRoot); err != nil {
 		return nil, err
 	}
 	if err := checkComponentGeneration02311(root, manifest); err != nil {
@@ -1330,9 +1346,17 @@ func runComponentUpdaterSelfTest0157() (map[string]any, error) {
 		}
 		components = append(components, componentUpdateArtifact0157{Component: row.component, SourcePath: row.name, TargetPath: row.name, SHA256: sum, Size: size, Executable: true})
 	}
-	target, _ := currentDeliveryTarget()
+	target, err := currentDeliveryTarget()
+	if err != nil {
+		return nil, err
+	}
+	fixtureVersion := version
+	if !componentTrustRequired02312(fixtureVersion) {
+		// Unversioned developer builds must still exercise the v2 trust path.
+		fixtureVersion = "0.23.12"
+	}
 	var helpers []componentUpdateArtifact0157
-	if componentCoordinationRequired02310(version) {
+	if componentCoordinationRequired02310(fixtureVersion) {
 		helperPath := filepath.Join(bundle, "launcher-cli")
 		if err := os.WriteFile(helperPath, []byte("new-updater"), 0o755); err != nil {
 			return nil, err
@@ -1354,19 +1378,33 @@ func runComponentUpdaterSelfTest0157() (map[string]any, error) {
 			components = append(components, componentUpdateArtifact0157{Component: "sensor", SourcePath: "guard-sensor.dll", TargetPath: "guard-sensor.dll", SHA256: h, Size: sz, Executable: true})
 		}
 	}
-	manifest := componentUpdateManifest0157{SchemaVersion: "1.0", Product: "Launcher", ProductVersion: version, Platform: target.Platform, Architecture: target.Architecture, Layout: "adjacent-files", TrustMode: "development-self-test", Components: components, SupportFiles: helpers}
-	if componentSecurityRequired02311(version) {
+	manifest := componentUpdateManifest0157{SchemaVersion: "1.0", Product: "Launcher", ProductVersion: fixtureVersion, Platform: target.Platform, Architecture: target.Architecture, Layout: "adjacent-files", TrustMode: "development-self-test", Components: components, SupportFiles: helpers}
+	if componentSecurityRequired02311(fixtureVersion) {
 		manifest.SecurityGeneration = 1
 	}
-	if componentCoordinationRequired02310(version) {
+	if componentCoordinationRequired02310(fixtureVersion) {
 		manifest.ComponentSet = builtInComponentProtocolSet02310(target.Platform)
 	}
 	if err := writeJSONFile(filepath.Join(bundle, componentUpdateManifestFile0157), manifest); err != nil {
 		return nil, err
 	}
-	report, err := applyComponentPackage0157(bundle, "", "", live, filepath.Join(live, "launcher-desktop"), 0, false, true)
+	trustedRoot, err := signComponentSelfTestFixture02312(filepath.Join(bundle, componentUpdateManifestFile0157))
 	if err != nil {
 		return nil, err
+	}
+	report, err := applyComponentPackageWithTrustRoot0157(bundle, "", "", live, filepath.Join(live, "launcher-desktop"), 0, false, true, trustedRoot)
+	if err != nil {
+		return nil, err
+	}
+	trustState, err := readPolicyState02312(filepath.Join(live, ".launcher", "component-trust", "trust-state.json"))
+	rootBytes, _ := hex.DecodeString(trustedRoot)
+	rootFingerprint := sha256.Sum256(rootBytes)
+	if err != nil || trustState.Epoch != 1 || trustState.RootSHA256 != hex.EncodeToString(rootFingerprint[:]) {
+		return nil, fmt.Errorf("Самопроверка не сохранила делегированное доверие: %v", err)
+	}
+	watermark, err := loadComponentWatermark02311(live)
+	if err != nil || watermark.Generation != manifest.SecurityGeneration || watermark.ManifestDigest != componentDigest02311(manifest) {
+		return nil, fmt.Errorf("Самопроверка не сохранила поколение безопасности: %v", err)
 	}
 	for _, item := range components {
 		if err := verifyUpdaterFile0156(filepath.Join(live, item.TargetPath), item.Size, item.SHA256); err != nil {
@@ -1404,7 +1442,7 @@ func runComponentUpdaterSelfTest0157() (map[string]any, error) {
 	if err != nil || string(restored) != "old-tree-desktop" {
 		return nil, fmt.Errorf("Самопроверка отката дерева компонентов не восстановила рабочее приложение: %w", err)
 	}
-	return map[string]any{"schemaVersion": "1.0", "toolVersion": version, "components": []string{"desktop", "guard", "runtime"}, "transaction": report, "macosTreeRollback": "ok", "status": "ok"}, nil
+	return map[string]any{"schemaVersion": "1.0", "toolVersion": version, "components": []string{"desktop", "guard", "runtime"}, "transaction": report, "macosTreeRollback": "ok", "delegatedTrust": "ok", "fixtureVersion": fixtureVersion, "status": "ok"}, nil
 }
 
 func parseWaitPID0157(value string) (int, error) {

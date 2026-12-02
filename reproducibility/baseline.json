@@ -900,6 +900,22 @@
       "sha256": "b60ae9555e8a65ca8af48bc37fc83dd652f685dfa40940c025e1de36fe15fb17",
       "size": 1908
     },
+    "cli/cmd/launcher/component_selftest_trust.go": {
+      "sha256": "2c32023612b1ade81ddde7bace96a8a77b23d53f671d7082f6a76f5c0807db6f",
+      "size": 2175
+    },
+    "cli/cmd/launcher/component_selftest_trust_test.go": {
+      "sha256": "403d51cf06cec17b5f85abff64c90ee4efabe8567234fb94dd6c96a0625d6aae",
+      "size": 2015
+    },
+    "cli/cmd/launcher/component_trust.go": {
+      "sha256": "68207bb9816ba5ba78ef3a9f7faa1a00594192612220589f717a9e5a269af27b",
+      "size": 4990
+    },
+    "cli/cmd/launcher/component_update.go": {
+      "sha256": "1fd0254619606fed308e72391143cef1c01f1ca887d8bcc063d11dffa220fe3b",
+      "size": 60768
+    },
     "cli/cmd/launcher/release_commands.go": {
       "sha256": "aa778af633040bc550ad2a16da126b4b3ea2f40728b61eabcb74c157e00ff2ff",
       "size": 85537
@@ -1245,8 +1261,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "3a42b04cf61d98fd3073a2d5b7af04a92c16a4d8329919c3a8d780cc35145d38",
-      "size": 8494
+      "sha256": "4fb33929cbca19722332696f92e899204e632c4964d1dd3261555f7ed4c763f4",
+      "size": 8690
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -2029,8 +2045,8 @@
       "size": 777
     },
     "settings.gradle.kts": {
-      "sha256": "98aaca12745e6cfa6ad610c3f409ccd2eaa73e0e90ba9f6098b03d25b4243120",
-      "size": 1531
+      "sha256": "271647713d45302aacd3923a9b1de75250aaa684f8d059d817370ea3f69a5168",
+      "size": 2028
     },
     "tools/migration-ga/go.mod": {
       "sha256": "9ae640a04bc416ecc7805daf8d4ba1ad93837102a9b0351ecacae7b4fd132573",
