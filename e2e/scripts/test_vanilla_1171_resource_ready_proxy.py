@@ -15,7 +15,13 @@ SCRIPT = Path(__file__).with_name("vanilla-1171-resource-ready-proxy.py")
 
 
 class ResourceReadyProxyTests(unittest.TestCase):
-    def test_forwards_before_atlas_ready(self):
+    def test_waits_until_atlas_ready_1171(self):
+        self.assert_gate_forwards_after_atlas('1.17.1')
+
+    def test_waits_until_atlas_ready_119(self):
+        self.assert_gate_forwards_after_atlas('1.19')
+
+    def assert_gate_forwards_after_atlas(self, version):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             logs = root / "logs"
@@ -42,6 +48,7 @@ class ResourceReadyProxyTests(unittest.TestCase):
                 [
                     sys.executable,
                     str(SCRIPT),
+                    "--minecraft", version,
                     "--backend-port",
                     str(backend.getsockname()[1]),
                     "--logs",
@@ -67,7 +74,7 @@ class ResourceReadyProxyTests(unittest.TestCase):
                     with self.assertRaises(socket.timeout):
                         client.recv(1)
                     self.assertFalse(bytes_received)
-                    cert_log = logs / "runtime-vanilla-certification-1.17.1-123.log"
+                    cert_log = logs / f"runtime-vanilla-certification-{version}-123.log"
                     cert_log.write_text("Reloading ResourceManager: Default\n")
                     with self.assertRaises(socket.timeout):
                         client.recv(1)
@@ -79,6 +86,7 @@ class ResourceReadyProxyTests(unittest.TestCase):
                 self.assertEqual(bytes_received, [b"actual handshake bytes"])
                 evidence = json.loads((root / "evidence.json").read_text())
                 self.assertEqual(evidence["status"], "released")
+                self.assertEqual(evidence["minecraftVersion"], version)
                 self.assertTrue(evidence["atlasReady"])
                 self.assertTrue(evidence["backendConnected"])
             finally:

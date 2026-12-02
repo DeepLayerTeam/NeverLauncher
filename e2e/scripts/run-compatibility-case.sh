@@ -322,7 +322,7 @@ if scope == "client":
             and probe.get("matchingServer") == "127.0.0.1"
             and probe.get("matchingServerPort") == live.get("clientConnectPort", live.get("serverPort"))
             and (not live.get("resourceGateSha256") or ((runtime / "resource-ready-proxy.json").is_file() and live.get("resourceGateSha256") == file_sha256(runtime / "resource-ready-proxy.json")))
-            and (not (loader == "vanilla" and os_name == "linux" and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", minecraft)) or bool(live.get("resourceGateSha256")))
+            and (not (loader == "vanilla" and os_name == "linux" and re.fullmatch(r"1\.(14|15|16|17|18|19)(\.\d+)?", minecraft)) or bool(live.get("resourceGateSha256")))
             and server_log_path.is_file()
             and cert_path.is_file()
             and witness_path.is_file()

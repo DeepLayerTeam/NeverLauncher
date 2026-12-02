@@ -59,7 +59,7 @@ PY
 )" || return 3
   # The loopback proxy forwards actual game traffic only after the block atlas is ready.
   # Its endpoint is bound to the original server by live_join.verify; RCON still observes that server.
-  if [[ "$loader" == vanilla && "${TARGET_OS:-}" == linux && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18)(\.[0-9]+)?$ ]]; then
+  if [[ "$loader" == vanilla && "${TARGET_OS:-}" == linux && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
     [[ ! -e "$root/resource-ready-proxy.port" && ! -e "$root/resource-ready-proxy.json" ]] || return 3
     # The game runtime may spend the full certification interval loading assets
     # on a CPU-only GitHub runner. Keep the proxy alive through that interval;

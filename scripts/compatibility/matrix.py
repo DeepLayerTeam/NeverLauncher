@@ -1425,7 +1425,7 @@ def verify_result(
                 "live-join.json", "live-server-ready.json", "live-server-witness.json", "live-server-stopped.json",
                 "matching-server.log", "live-server-execution.log"
             }
-        if target["scope"] == "client" and target["loader"] == "vanilla" and target["os"] == "linux" and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", target["minecraft"]):
+        if target["scope"] == "client" and target["loader"] == "vanilla" and target["os"] == "linux" and re.fullmatch(r"1\.(14|15|16|17|18|19)(\.\d+)?", target["minecraft"]):
             mandatory_files = set(mandatory_files) | {"resource-ready-proxy.json"}
         if target.get("matchingServer") is True:
             mandatory_files = set(mandatory_files) | {

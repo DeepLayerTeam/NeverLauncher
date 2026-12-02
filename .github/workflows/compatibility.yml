@@ -63,6 +63,8 @@ jobs:
         with:
           go-version-file: services/api/go.mod
       - name: Установка целевой Java ${{ matrix.javaMajor }}
+        id: target_java
+        continue-on-error: true
         uses: actions/setup-java@v5
         with:
           distribution: ${{ matrix.javaDistribution }}
@@ -71,6 +73,13 @@ jobs:
           # Только для этой проверки совместимости требуется исходное поддерживаемое
           # обновление Java 8; остальные цели используют актуальную исправленную Java.
           # Не применяйте устаревший JDK в производстве или при работе с аутентификацией.
+          java-version: ${{ matrix.loader == 'forge' && (matrix.minecraft == '1.16.3' || matrix.minecraft == '1.16.4') && '8.0.312+7' || matrix.javaMajor }}
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
+      - name: Повторная установка целевой Java после сетевого сбоя
+        if: steps.target_java.outcome == 'failure'
+        uses: actions/setup-java@v5
+        with:
+          distribution: ${{ matrix.javaDistribution }}
           java-version: ${{ matrix.loader == 'forge' && (matrix.minecraft == '1.16.3' || matrix.minecraft == '1.16.4') && '8.0.312+7' || matrix.javaMajor }}
           architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
       - name: Закрепление исполняемого файла Java для клиента Minecraft
@@ -303,6 +312,8 @@ jobs:
         with:
           go-version-file: services/api/go.mod
       - name: Установка целевой Java ${{ matrix.javaMajor }}
+        id: target_java
+        continue-on-error: true
         uses: actions/setup-java@v5
         with:
           distribution: ${{ matrix.javaDistribution }}
@@ -311,6 +322,13 @@ jobs:
           # Только для этой проверки совместимости требуется исходное поддерживаемое
           # обновление Java 8; остальные цели используют актуальную исправленную Java.
           # Не применяйте устаревший JDK в производстве или при работе с аутентификацией.
+          java-version: ${{ matrix.loader == 'forge' && (matrix.minecraft == '1.16.3' || matrix.minecraft == '1.16.4') && '8.0.312+7' || matrix.javaMajor }}
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
+      - name: Повторная установка целевой Java после сетевого сбоя
+        if: steps.target_java.outcome == 'failure'
+        uses: actions/setup-java@v5
+        with:
+          distribution: ${{ matrix.javaDistribution }}
           java-version: ${{ matrix.loader == 'forge' && (matrix.minecraft == '1.16.3' || matrix.minecraft == '1.16.4') && '8.0.312+7' || matrix.javaMajor }}
           architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
       - name: Закрепление исполняемого файла Java для клиента Minecraft

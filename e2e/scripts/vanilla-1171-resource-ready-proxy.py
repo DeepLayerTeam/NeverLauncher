@@ -54,7 +54,7 @@ def atlas_ready(logs: Path, minecraft: str = "1.17.1") -> bool:
 
 
 def serve(args: argparse.Namespace) -> None:
-    if not re.fullmatch(r"1\.(?:14|15|16|17|18)(?:\.\d+)?", args.minecraft):
+    if not re.fullmatch(r"1\.(?:14|15|16|17|18|19)(?:\.\d+)?", args.minecraft):
         raise ValueError("Unsupported resource gate version")
     if not (1 <= args.backend_port <= 65535) or not (0 <= args.listen_port <= 65535):
         raise ValueError("Недопустимый порт")

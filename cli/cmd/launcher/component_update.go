@@ -242,7 +242,7 @@ func validateComponentUpdateManifest0157(manifest componentUpdateManifest0157, m
 
 func verifyComponentBinaries0157(manifest componentUpdateManifest0157, base string, installed bool, allowDevelopment bool) error {
 	if allowDevelopment && (manifest.TrustMode == "development-self-test" || manifest.TrustMode == "unsigned-development" || manifest.TrustMode == "adhoc-development") {
-		for _, item := range manifest.Components {
+		for _, item := range append(append([]componentUpdateArtifact0157{}, manifest.Components...), manifest.SupportFiles...) {
 			path := filepath.Join(base, filepath.FromSlash(item.TargetPath))
 			if !installed {
 				path = filepath.Join(base, filepath.FromSlash(item.SourcePath))
@@ -1046,14 +1046,14 @@ func applyMacOSComponentUpdate0157(manifest componentUpdateManifest0157, manifes
 	if err != nil {
 		return nil, err
 	}
-	if !allowDevelopment || manifest.TrustMode != "development-self-test" {
-		var state componentUpdateState0157
-		if err := json.Unmarshal(stateBytes, &state); err != nil {
-			return nil, err
-		}
-		if err := writeJSONFileAtomicMode(statePath, state, 0o600); err != nil {
-			return nil, fmt.Errorf("Сохранение канонического состояния обновления компонентов: %w", err)
-		}
+	// Every trust mode must persist the canonical external state: the
+	// security-generation commit cannot rely on a legacy embedded copy.
+	var state componentUpdateState0157
+	if err := json.Unmarshal(stateBytes, &state); err != nil {
+		return nil, err
+	}
+	if err := writeJSONFileAtomicMode(statePath, state, 0o600); err != nil {
+		return nil, fmt.Errorf("Сохранение канонического состояния обновления компонентов: %w", err)
 	}
 	report["components"] = []string{"desktop", "guard", "runtime"}
 	report["restartExecutable"] = filepath.Join(root, liveBundle, filepath.FromSlash(componentTargetPath0157(manifest, "desktop")))
@@ -1329,70 +1329,23 @@ func runComponentUpdaterSelfTest0157() (map[string]any, error) {
 	if err := os.MkdirAll(bundle, 0o755); err != nil {
 		return nil, err
 	}
-	for name, value := range map[string]string{"launcher-desktop": "old-desktop", "guard": "old-guard", "runtime": "old-runtime"} {
-		if err := os.WriteFile(filepath.Join(live, name), []byte(value), 0o755); err != nil {
-			return nil, err
-		}
-	}
-	components := []componentUpdateArtifact0157{}
-	for _, row := range []struct{ component, name, data string }{{"desktop", "launcher-desktop", "new-desktop"}, {"guard", "guard", "new-guard"}, {"runtime", "runtime", "new-runtime"}} {
-		path := filepath.Join(bundle, row.name)
-		if err := os.WriteFile(path, []byte(row.data), 0o755); err != nil {
-			return nil, err
-		}
-		sum, size, err := hashFile(path)
-		if err != nil {
-			return nil, err
-		}
-		components = append(components, componentUpdateArtifact0157{Component: row.component, SourcePath: row.name, TargetPath: row.name, SHA256: sum, Size: size, Executable: true})
-	}
 	target, err := currentDeliveryTarget()
 	if err != nil {
 		return nil, err
 	}
 	fixtureVersion := version
 	if !componentTrustRequired02312(fixtureVersion) {
-		// Unversioned developer builds must still exercise the v2 trust path.
 		fixtureVersion = "0.23.12"
 	}
-	var helpers []componentUpdateArtifact0157
-	if componentCoordinationRequired02310(fixtureVersion) {
-		helperPath := filepath.Join(bundle, "launcher-cli")
-		if err := os.WriteFile(helperPath, []byte("new-updater"), 0o755); err != nil {
-			return nil, err
-		}
-		h, sz, err := hashFile(helperPath)
-		if err != nil {
-			return nil, err
-		}
-		helpers = append(helpers, componentUpdateArtifact0157{Component: "updater", SourcePath: "launcher-cli", TargetPath: "launcher-cli", SHA256: h, Size: sz, Executable: true})
-		if target.Platform == "windows" {
-			sensorPath := filepath.Join(bundle, "guard-sensor.dll")
-			if err := os.WriteFile(sensorPath, []byte("new-sensor"), 0o755); err != nil {
-				return nil, err
-			}
-			h, sz, err := hashFile(sensorPath)
-			if err != nil {
-				return nil, err
-			}
-			components = append(components, componentUpdateArtifact0157{Component: "sensor", SourcePath: "guard-sensor.dll", TargetPath: "guard-sensor.dll", SHA256: h, Size: sz, Executable: true})
-		}
-	}
-	manifest := componentUpdateManifest0157{SchemaVersion: "1.0", Product: "Launcher", ProductVersion: fixtureVersion, Platform: target.Platform, Architecture: target.Architecture, Layout: "adjacent-files", TrustMode: "development-self-test", Components: components, SupportFiles: helpers}
-	if componentSecurityRequired02311(fixtureVersion) {
-		manifest.SecurityGeneration = 1
-	}
-	if componentCoordinationRequired02310(fixtureVersion) {
-		manifest.ComponentSet = builtInComponentProtocolSet02310(target.Platform)
-	}
-	if err := writeJSONFile(filepath.Join(bundle, componentUpdateManifestFile0157), manifest); err != nil {
-		return nil, err
-	}
-	trustedRoot, err := signComponentSelfTestFixture02312(filepath.Join(bundle, componentUpdateManifestFile0157))
+	manifest, manifestPath, currentDesktop, err := createComponentSelfTestFixture02312(live, bundle, target, fixtureVersion)
 	if err != nil {
 		return nil, err
 	}
-	report, err := applyComponentPackageWithTrustRoot0157(bundle, "", "", live, filepath.Join(live, "launcher-desktop"), 0, false, true, trustedRoot)
+	trustedRoot, err := signComponentSelfTestFixture02312(manifestPath)
+	if err != nil {
+		return nil, err
+	}
+	report, err := applyComponentPackageWithTrustRoot0157(bundle, "", "", live, currentDesktop, 0, false, true, trustedRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -1406,8 +1359,12 @@ func runComponentUpdaterSelfTest0157() (map[string]any, error) {
 	if err != nil || watermark.Generation != manifest.SecurityGeneration || watermark.ManifestDigest != componentDigest02311(manifest) {
 		return nil, fmt.Errorf("Самопроверка не сохранила поколение безопасности: %v", err)
 	}
-	for _, item := range components {
-		if err := verifyUpdaterFile0156(filepath.Join(live, item.TargetPath), item.Size, item.SHA256); err != nil {
+	installedBase := live
+	if manifest.Layout == "macos-app-bundle" {
+		installedBase = filepath.Join(live, manifest.BundleName)
+	}
+	for _, item := range append(append([]componentUpdateArtifact0157{}, manifest.Components...), manifest.SupportFiles...) {
+		if err := verifyUpdaterFile0156(filepath.Join(installedBase, filepath.FromSlash(item.TargetPath)), item.Size, item.SHA256); err != nil {
 			return nil, err
 		}
 	}

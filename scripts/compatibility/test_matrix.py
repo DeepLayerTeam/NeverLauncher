@@ -65,7 +65,7 @@ class MatrixToolTests(unittest.TestCase):
             files.extend(["live-join.json", "live-server-ready.json",
                           "live-server-witness.json", "live-server-stopped.json", "matching-server.log",
                           "live-server-execution.log"])
-            if target["loader"] == "vanilla" and target["os"] == "linux" and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", target["minecraft"]):
+            if target["loader"] == "vanilla" and target["os"] == "linux" and re.fullmatch(r"1\.(14|15|16|17|18|19)(\.\d+)?", target["minecraft"]):
                 files.append("resource-ready-proxy.json")
             if target.get("matchingServer") is True:
                 checks.update(
@@ -1221,6 +1221,17 @@ class MatrixToolTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("Неполный набор файлов доказательств", proc.stderr)
 
+    def test_vanilla_119_requires_resource_gate_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            doc = self.target_doc()
+            def mutate(target: dict, result: dict) -> None:
+                if target["id"] == "vanilla-1.19-linux-x64":
+                    result["evidence"]["files"].remove("resource-ready-proxy.json")
+            proc = self.aggregate(path, doc, mutate)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("Неполный набор файлов доказательств", proc.stderr)
+
     def test_0178_aggregate_rejects_missing_loader_native_join(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
@@ -1262,6 +1273,15 @@ class MatrixToolTests(unittest.TestCase):
             workflow.count("- name: Установка целевой Java ${{ matrix.javaMajor }}"), 2
         )
         self.assertEqual(workflow.count("LAUNCHER_E2E_JAVA=%s"), 2)
+        self.assertEqual(workflow.count("id: target_java"), 2)
+        retry_blocks = re.findall(r"(?m)^      - name: Повторная установка целевой Java после сетевого сбоя\n((?:^        .*\n)+)", workflow)
+        self.assertEqual(len(retry_blocks), 2)
+        for block in retry_blocks:
+            self.assertIn("if: steps.target_java.outcome == 'failure'", block)
+            self.assertIn("distribution: ${{ matrix.javaDistribution }}", block)
+            self.assertIn("'8.0.312+7' || matrix.javaMajor", block)
+            self.assertIn("architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}", block)
+            self.assertNotIn("continue-on-error", block)
 
     def test_0178_aggregate_rejects_missing_loader_native_evidence(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

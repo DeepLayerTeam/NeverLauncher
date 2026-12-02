@@ -166,7 +166,7 @@ class LiveJoinNegativeTests(unittest.TestCase):
 
     def test_proxy_must_bind_client_to_original_server(self):
         runtime, args = self.construct_fake_negative_fixture()
-        args.loader = 'vanilla'; args.loader_version = ''; args.minecraft = '1.18'
+        args.loader = 'vanilla'; args.loader_version = ''; args.minecraft = '1.19'
         for name in ('live-server-ready.json', 'live-server-witness.json', 'live-server-stopped.json'):
             doc = gate.read_json(runtime / name)
             doc.update(loader='vanilla', loaderVersion='', minecraftVersion=args.minecraft)

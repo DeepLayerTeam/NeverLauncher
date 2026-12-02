@@ -59,3 +59,57 @@ func signComponentSelfTestFixture02312(manifestPath string) (string, error) {
 	}
 	return rootHex, nil
 }
+
+// createComponentSelfTestFixture02312 models the actual platform layout while
+// using synthetic bytes only in the isolated self-test. On macOS component
+// paths are relative to the .app, not the installation parent.
+func createComponentSelfTestFixture02312(live, bundle string, target DeliveryTarget, fixtureVersion string) (componentUpdateManifest0157, string, string, error) {
+	m := componentUpdateManifest0157{SchemaVersion: "1.0", Product: "Launcher", ProductVersion: fixtureVersion, Platform: target.Platform, Architecture: target.Architecture, Layout: "adjacent-files", TrustMode: "development-self-test", SecurityGeneration: 1, ComponentSet: builtInComponentProtocolSet02310(target.Platform)}
+	liveBase, bundleBase, manifestDir := live, bundle, bundle
+	rows := []struct{ component, path string }{{"desktop", "launcher-desktop"}, {"guard", "guard"}, {"runtime", "runtime"}, {"updater", "launcher-cli"}}
+	if target.Platform == "macos" {
+		m.Layout, m.BundleName = "macos-app-bundle", "Launcher.app"
+		liveBase, bundleBase = filepath.Join(live, m.BundleName), filepath.Join(bundle, m.BundleName)
+		manifestDir = filepath.Join(bundleBase, "Contents", "Resources")
+		rows = []struct{ component, path string }{{"desktop", "Contents/MacOS/launcher-desktop"}, {"guard", "Contents/Helpers/guard"}, {"runtime", "Contents/Helpers/runtime"}, {"updater", "Contents/Helpers/launcher-cli"}}
+	} else if target.Platform == "windows" {
+		rows = append(rows, struct{ component, path string }{"sensor", "guard-sensor.dll"})
+	}
+	if err := os.MkdirAll(manifestDir, 0755); err != nil {
+		return m, "", "", err
+	}
+	var currentDesktop string
+	for _, row := range rows {
+		for _, base := range []string{liveBase, bundleBase} {
+			path := filepath.Join(base, filepath.FromSlash(row.path))
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				return m, "", "", err
+			}
+			prefix := "old-"
+			if base == bundleBase {
+				prefix = "new-"
+			}
+			if err := os.WriteFile(path, []byte(prefix+row.component), 0755); err != nil {
+				return m, "", "", err
+			}
+		}
+		if row.component == "desktop" {
+			currentDesktop = filepath.Join(liveBase, filepath.FromSlash(row.path))
+		}
+		sum, size, err := hashFile(filepath.Join(bundleBase, filepath.FromSlash(row.path)))
+		if err != nil {
+			return m, "", "", err
+		}
+		a := componentUpdateArtifact0157{Component: row.component, SourcePath: row.path, TargetPath: row.path, SHA256: sum, Size: size, Executable: true}
+		if row.component == "updater" {
+			m.SupportFiles = append(m.SupportFiles, a)
+		} else {
+			m.Components = append(m.Components, a)
+		}
+	}
+	path := filepath.Join(manifestDir, componentUpdateManifestFile0157)
+	if err := writeJSONFile(path, m); err != nil {
+		return m, "", "", err
+	}
+	return m, path, currentDesktop, nil
+}
