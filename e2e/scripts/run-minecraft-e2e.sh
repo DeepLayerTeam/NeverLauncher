@@ -159,7 +159,7 @@ wait_healthy() {
   return 1
 }
 paper_bootstrap_hash_failure() {
-  compose logs --no-color paper 2>&1 | grep -Eq 'Hash check failed for downloaded file mojang_[^[:space:]]*\.jar'
+  compose logs --no-color paper 2>&1 | grep -E 'Hash check failed for downloaded file mojang_[^[:space:]]*\.jar' >/dev/null
 }
 reset_paper_bootstrap_jars() {
   compose rm -sf paper >/dev/null
@@ -184,7 +184,7 @@ wait_paper_healthy_with_bootstrap_recovery() {
 wait_bridge_heartbeat() {
   local service="$1"
   for _ in $(seq 1 60); do
-    if compose logs "$service" 2>&1 | grep -Eqi 'Launcher .* Bridge .*heartbeat=true'; then
+    if compose logs --no-color "$service" 2>&1 | python3 "$ROOT/e2e/scripts/bridge_heartbeat.py" --service "$service" --node "${service}-e2e-p3"; then
       return 0
     fi
     sleep 2
@@ -250,7 +250,7 @@ record_live_serverbridge_04113() {
 wait_log() {
   local service="$1" pattern="$2"
   for _ in $(seq 1 45); do
-    if compose logs --no-color "$service" 2>&1 | grep -Fq "$pattern"; then return 0; fi
+    if compose logs --no-color "$service" 2>&1 | grep -F -- "$pattern" >/dev/null; then return 0; fi
     sleep 1
   done
   echo "[e2e] $service отсутствует маркер журнала: $pattern" >&2

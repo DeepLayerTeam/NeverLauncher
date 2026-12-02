@@ -121,8 +121,8 @@
       "size": 4617
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "4c32e43c51df11c5d34c9708b08decbc4d5d8e82e4fd980287ba5e182310234b",
-      "size": 36074
+      "sha256": "9b527ffdbd10262048d300a1a5e78777482c4a97e6771c9e8201d39ba7ed5d58",
+      "size": 36195
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",
@@ -936,6 +936,10 @@
       "sha256": "af745e7dd90ab7703f1f070d579124219ba20d31f6741448e192b24203bf5b42",
       "size": 3439
     },
+    "e2e/scripts/bridge_heartbeat.py": {
+      "sha256": "ca62979c11fba73a273761e1cdc1be1d26884a190df04ef0800a967b5265d28d",
+      "size": 1529
+    },
     "e2e/scripts/build_server_candidates.py": {
       "sha256": "151692fa72266256c8250917811ad7bcef66091dc434b5e4f44745f4f12e7ae9",
       "size": 6620
@@ -956,6 +960,18 @@
       "sha256": "cc887e9ae1cda5fd480f7a37a4529888083d350cc6560d0e00dd399eb053f9aa",
       "size": 6918
     },
+    "e2e/scripts/record-serverbridge-runtime.py": {
+      "sha256": "3087fe46b82dffc5ff1465b433968a49062a3b0067f72bdbbd8ec8ddf44f3810",
+      "size": 9179
+    },
+    "e2e/scripts/run-minecraft-e2e.sh": {
+      "sha256": "ec22f5158eca28483de9fc40a7f44ba446594ef96cfc0115b49ba5940ec5034d",
+      "size": 87297
+    },
+    "e2e/scripts/test_bridge_heartbeat.py": {
+      "sha256": "bf8ced6fffb92359f8912293feec88c1ff9ddbb65512b358a54ae63e0bcf2911",
+      "size": 2257
+    },
     "e2e/scripts/test_build_server_candidates.py": {
       "sha256": "0379191320e16e5642e6295e9209a038452489801d95bd5a0fa3336b5039c971",
       "size": 3051
@@ -971,6 +987,10 @@
     "e2e/scripts/test_prepare_server_bundle.py": {
       "sha256": "e1fd2213435cc5c36e8db4eccc82de19cfb95682b9e133bee0873ef5e49c155a",
       "size": 2303
+    },
+    "e2e/scripts/test_record_serverbridge_runtime.py": {
+      "sha256": "40975bf79cdcc2a623453eedb0c76277ea1acd02f76f14767bd8c98bc1b8b07c",
+      "size": 5968
     },
     "examples/extensions/backend-health/backend/go.mod": {
       "sha256": "c435ecac25e134fc2aeec381b9c10ec2484bf79cd075936b078e4ec64972b8ac",
@@ -1221,8 +1241,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "92f378b8652e5546e033450c73a61dbd74ef0d47a3da49ec5d7b2823e0ad6fd2",
-      "size": 8266
+      "sha256": "3a42b04cf61d98fd3073a2d5b7af04a92c16a4d8329919c3a8d780cc35145d38",
+      "size": 8494
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

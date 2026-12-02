@@ -17,8 +17,7 @@ type Manifest struct {
 	ComponentCatalog *ComponentCatalog0241 `json:"componentCatalog,omitempty"`
 }
 type ManifestFile struct {
-	Path string `json:"path"
- "fmt"`
+	Path       string   `json:"path"`
 	Size       int64    `json:"size"`
 	SHA256     string   `json:"sha256"`
 	URL        string   `json:"url"`

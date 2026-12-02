@@ -57,7 +57,7 @@ class RecorderTests(unittest.TestCase):
         if argv[1] == "logs":
             return mock.Mock(
                 stdout="",
-                stderr="Launcher Velocity Bridge heartbeat=true\n"
+                stderr="Launcher Velocity Bridge: связь установлена; heartbeat=true serverId=velocity-e2e-p3\n"
                 "launcher.join.allowed username=E2EPlayer\n"
                 "launcher.join.denied username=E2EPlayer\n",
                 returncode=0,
@@ -128,7 +128,7 @@ class RecorderTests(unittest.TestCase):
         def missing_deny(argv, **kwargs):
             value = self.docker(argv, **kwargs)
             if argv[1] == "logs":
-                value.stderr = "Launcher Velocity Bridge heartbeat=true\nlauncher.join.allowed username=E2EPlayer\n"
+                value.stderr = "Launcher Velocity Bridge: связь установлена; heartbeat=true serverId=velocity-e2e-p3\nlauncher.join.allowed username=E2EPlayer\n"
             return value
 
         with mock.patch.object(rec.subprocess, "run", side_effect=missing_deny):

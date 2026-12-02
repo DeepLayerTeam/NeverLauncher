@@ -15,6 +15,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from bridge_heartbeat import has_heartbeat
+
 PROBE = re.compile(r"\bprobe host=\S+ port=(\d+) username=([^ ]+) ")
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -104,7 +106,7 @@ def record(
     )
     logs.write_text(log_proc.stdout + log_proc.stderr, encoding="utf-8")
     log_data = logs.read_text(encoding="utf-8")
-    if not re.search(r"Launcher .* Bridge .*heartbeat=true", log_data, re.I):
+    if not has_heartbeat(log_data.splitlines(), service, node):
         raise ValueError(f"{service}: в журнале JVM отсутствует реальный сигнал работоспособности ServerBridge")
     allow = f"launcher.join.allowed username={player}"
     deny = f"launcher.join.denied username={player}"
