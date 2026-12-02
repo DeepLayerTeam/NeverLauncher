@@ -304,17 +304,7 @@ jobs:
       - name: Создать временные ключи доверия для подписи компонентов только в CI
         run: |
           python3 -m pip install 'cryptography>=43,<47'
-          python3 - <<'PY_SIGN'
-          import os
-          from cryptography.hazmat.primitives import serialization
-          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-          key = Ed25519PrivateKey.generate()
-          seed = key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()).hex()
-          pub = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
-          with open(os.environ['GITHUB_ENV'], 'a') as env:
-              env.write('LAUNCHER_COMPONENT_SET_ED25519_SEED='+seed+'\n')
-              env.write('LAUNCHER_COMPONENT_SET_ED25519_PUBLIC_KEY='+pub+'\n')
-          PY_SIGN
+          python3 scripts/release/ci_component_trust.py
       - name: Собрать промышленный нативный пакет Linux
         run: bash scripts/release/build-linux-production.sh "$(pwd)/dist/release-$(tr -d '[:space:]' < VERSION)" --expected-arch "${{ matrix.arch }}"
       - name: Локально проверить пакет
@@ -1305,6 +1295,7 @@ jobs:
           python3 scripts/release/test_fetch_exact_certifications.py
           python3 -m unittest discover -s scripts/release -p 'test_rehearsal.py' -v
           python3 -m unittest discover -s scripts/release -p 'test_final_update_delivery.py' -v
+          python3 -m unittest discover -s scripts/release -p 'test_ci_component_trust.py' -v
           python3 -m unittest discover -s scripts/release -p 'test_publish.py' -v
       - uses: actions/setup-go@v5
         with:

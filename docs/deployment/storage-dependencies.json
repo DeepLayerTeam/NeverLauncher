@@ -1022,82 +1022,82 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 689,
+          "line": 679,
           "evidence": "POSTGRES_PASSWORD: ci-postgres-password"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 762,
+          "line": 752,
           "evidence": "name: PostgreSQL, Redis и реальная сквозная проверка клиента Minecraft"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 786,
+          "line": 776,
           "evidence": "jq maven postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 790,
+          "line": 780,
           "evidence": "- name: Проверить миграцию PostgreSQL для федерации, перезапуск и несколько экземпляров"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 791,
+          "line": 781,
           "evidence": "run: bash e2e/scripts/run-federation-postgres-e2e.sh"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 792,
+          "line": 782,
           "evidence": "- name: Проверить надёжную инициализацию PostgreSQL и отказ при ошибочных повторных попытках"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 794,
+          "line": 784,
           "evidence": "- name: Проверить перезапуск PostgreSQL с несколькими репликами и разграничением прав 0.21.3"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 996,
+          "line": 986,
           "evidence": "- name: Проверить жизненный цикл Device Trust в PostgreSQL"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 998,
+          "line": 988,
           "evidence": "LAUNCHER_DEVICE_TRUST_TARGET_ID: postgres-protocol-linux-x64"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1318,
+          "line": 1309,
           "evidence": "name: Инвентаризация хранилищ и реальная эквивалентность SQLite/PostgreSQL 0.37.1"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1322,
+          "line": 1313,
           "evidence": "postgres:"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1323,
+          "line": 1314,
           "evidence": "image: postgres:18"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1359,
+          "line": 1350,
           "evidence": "LAUNCHER_PARITY_POSTGRES_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1365,
+          "line": 1356,
           "evidence": "test -z \"$(gofmt -l internal/storageparity internal/repository/postgres.go)\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1412,
+          "line": 1403,
           "evidence": "- name: Проверить двусторонний перенос Core и полного минимального пакета между SQLite и PostgreSQL (0.37.7)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1416,
+          "line": 1407,
           "evidence": "LAUNCHER_PG_TEST_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         }
       ]

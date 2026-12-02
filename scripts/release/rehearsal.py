@@ -27,6 +27,7 @@ from cryptography.exceptions import InvalidSignature
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ga"))
 from verified_targets import Blocked, TARGETS, paths, sha, verify, require
 from release_policy import requires_rehearsal
+from guard_manifest_sign import DOMAIN as GUARD_MANIFEST_DOMAIN
 
 SCHEMA = "launcher.release.rehearsal.v1"
 SHA = re.compile("[a-f0-9]{64}\\Z")
@@ -214,6 +215,10 @@ def verify_update_payload_0410(
     if system != "darwin":
         expected_support["package-manifest"] = "package-manifest"
 
+    requires_guard_signature = system == "linux" and tuple(int(v) for v in version.split(".")[:3]) >= (0, 43, 7)
+    if requires_guard_signature:
+        expected_support["guard-manifest-signature"] = "guard-manifest-signature"
+
     package_rows = {}
     for row in manifest["artifacts"]:
         require(isinstance(row, dict), "Недопустимая запись артефакта установщика")
@@ -262,7 +267,7 @@ def verify_update_payload_0410(
                 and SHA.fullmatch(entry["sha256"]) is not None
                 and type(entry.get("size")) is int
                 and entry["size"] > 0
-                and entry.get("executable") is (role != "package-manifest")
+                and entry.get("executable") is (role not in {"package-manifest", "guard-manifest-signature"})
                 and len(members[actual_member]) == entry["size"]
                 and hashlib.sha256(members[actual_member]).hexdigest()
                 == entry["sha256"],
@@ -278,6 +283,9 @@ def verify_update_payload_0410(
                     actual_member == expected_path,
                     "Путь манифеста пакета обновления компонента не совпадает",
                 )
+            elif role == "guard-manifest-signature":
+                require(actual_member == "launcher/LINUX_PACKAGE_MANIFEST.json.ed25519",
+                        "Путь подписи манифеста Linux Guard не совпадает")
             else:
                 matching = [
                     row
@@ -355,6 +363,14 @@ def verify_update_payload_0410(
         Ed25519PublicKey.from_public_bytes(bytes.fromhex(component_root)).verify(
             bytes.fromhex(signature["signature"]), update_bytes
         )
+        if requires_guard_signature:
+            guard_signature = members["launcher/LINUX_PACKAGE_MANIFEST.json.ed25519"]
+            require(re.fullmatch(rb"[0-9a-f]{128}\n", guard_signature) is not None,
+                    "Некорректная подпись манифеста Linux Guard")
+            Ed25519PublicKey.from_public_bytes(bytes.fromhex(component_root)).verify(
+                bytes.fromhex(guard_signature.decode("ascii").strip()),
+                GUARD_MANIFEST_DOMAIN + members["launcher/LINUX_PACKAGE_MANIFEST.json"],
+            )
         envelope = json.loads(members[trust_policy], object_pairs_hook=_no_dupes)
         require(
             isinstance(envelope, dict) and envelope.get("schemaVersion") == "1.0",

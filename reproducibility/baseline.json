@@ -105,8 +105,8 @@
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "d10b433effedea21e348c67d4b176996361c1123e6f85aff48355b8e7465da61",
-      "size": 99616
+      "sha256": "18489f110a740f283fef4b02285d8e4e1a50dec6462ad284b9fa4fa1663aa5ea",
+      "size": 99037
     },
     ".github/workflows/client-factory.yml": {
       "sha256": "247fc31042e1a2bd180e5fdf9a37798924285a5d402b9381f20d0684d5d99635",
@@ -1200,6 +1200,10 @@
       "sha256": "288069923d75865a39bc24454747d2362dedb1cce90d9d983056e3cd4e4e7afd",
       "size": 3511
     },
+    "scripts/release/ci_component_trust.py": {
+      "sha256": "519c9c54396ee262cc80e740ddbc23532cea2b0bd34ef401b61e3fafb3a9599b",
+      "size": 4166
+    },
     "scripts/release/component_set_sign.py": {
       "sha256": "a2b25172670e3594f1caa5a2e99b05de465a27e31f32a8c71cab37487e93b0ab",
       "size": 12124
@@ -1281,8 +1285,8 @@
       "size": 34461
     },
     "scripts/release/rehearsal.py": {
-      "sha256": "e011570ad23c140f45a3013eec393a96388fae89c1f1b144d66989b0a51f6bf4",
-      "size": 36962
+      "sha256": "a083dfd599d8912189127680bb7be657e782d5a35ba5da8495fed31506c59eaf",
+      "size": 38099
     },
     "scripts/release/release_policy.py": {
       "sha256": "9ed90473561ce7937fe77fc0181a88b416e6bec5069901d31521cc24f4512969",
@@ -1331,6 +1335,10 @@
     "scripts/release/test_check_payload.py": {
       "sha256": "a9a89170da48cd54625d5d8991a32990f7a18decf24ae66fb6d2b1d88c107c9b",
       "size": 2472
+    },
+    "scripts/release/test_ci_component_trust.py": {
+      "sha256": "bcd567bee11765a27e36d491ca11e9b719bc3997fb4f5455c32dae2db87d7646",
+      "size": 4784
     },
     "scripts/release/test_component_set_sign.py": {
       "sha256": "3bed77797b122ba3df6501eb4617cb44d33ecb9012ecb8998fea15cb7febfcea",
