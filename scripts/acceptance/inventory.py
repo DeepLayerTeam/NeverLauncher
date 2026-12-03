@@ -269,7 +269,11 @@ def verify_runtime_bytes(target, result_path: Path):
                     target['id'] + ': отсутствует подтверждённый реальный вход на соответствующий сервер')
     else:
         launch = read_json(runtime / 'runtime-launch-minecraft.json')
+        manifest = read_json(runtime / 'manifest.json')
         require(base.get('mode') == 'compatibility' and
+                base.get('releaseChannel') == 'dev' and
+                base.get('stablePublicationVerified') is False and
+                manifest.get('channel') == 'dev' and
                 (launch.get('success') is True or launch.get('timedOut') is True),
                 target['id'] + ': не обнаружена реальная среда исполнения полного стека JVM')
     return runtime

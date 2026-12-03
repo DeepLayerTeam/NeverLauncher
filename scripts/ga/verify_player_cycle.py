@@ -70,7 +70,8 @@ def verify(root: Path, version: str, source: str, run_id: str = '', run_attempt:
             'Отсутствует точная фиксация исходного кода')
     base = verify_game_cycle(root, version, source, run_id, run_attempt)
     parent = read_json(root, 'result.json')
-    require(parent.get('mode') == 'full' and parent.get('minecraft', {}).get('client') == 'actual-mojang-client' and
+    require(parent.get('mode') == 'full' and parent.get('releaseChannel') == 'dev' and
+            parent.get('stablePublicationVerified') is False and parent.get('minecraft', {}).get('client') == 'actual-mojang-client' and
             parent.get('minecraft', {}).get('paperJoin') == 'passed' and
             parent.get('checks', {}).get('sessionRevokeDeny') is True,
             'Не подтверждены реальное подключение игрока и отзыв доступа')
@@ -86,7 +87,7 @@ def verify(root: Path, version: str, source: str, run_id: str = '', run_attempt:
                 'serverId': join.get('serverId')}
     uuid = canonical_uuid(join.get('uuid'))
     require(expected == {'username': join['username'], 'projectId': 'e2e-project',
-            'profileId': parent['minecraft']['profileId'], 'channel': 'stable',
+            'profileId': parent['minecraft']['profileId'], 'channel': 'dev',
             'serverId': 'paper-e2e-p3'} and expected['username'], 'Неожиданные тестовые данные игрока или сервера')
     proof = {}
     for case, (changed, reason) in CASES.items():
@@ -135,6 +136,7 @@ def verify(root: Path, version: str, source: str, run_id: str = '', run_attempt:
     return {'status': 'verified', 'scope': 'real-local-Minecraft-player-negative-and-positive-0398',
             'version': version, 'sourceCommit': source, 'negativeCasesVerified': len(CASES),
             'expectedPlayerUUID': uuid, 'runtimeArtifactsVerified': base['artifactsVerified'],
+            'releaseChannel': 'dev', 'stablePublicationVerified': False,
             'evidenceSha256': proof, 'officialProviderLiveE2E': 'not-covered-by-local-runner'}
 
 

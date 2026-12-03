@@ -58,7 +58,7 @@ class InventoryTests(unittest.TestCase):
                 'logPath': f"/tmp/runtime-vanilla-certification-{target['minecraft'] if loader == 'vanilla' else install['profileId']}-1700000000.log"}
         actual = {'status': 'passed', 'targetId': target['id']}
         if target['scope'] == 'integration':
-            actual['mode'] = 'compatibility'
+            actual.update(mode='compatibility', releaseChannel='dev', stablePublicationVerified=False)
         # Синтетический серверный артефакт ТОЛЬКО ДЛЯ ОТРИЦАТЕЛЬНОГО ТЕСТА, никогда для приёмочного прогона.
         witness = {'schema': 'launcher.compatibility-join-witness/0.52.4',
                    'targetId': target['id'], 'serverPid': 54321,
@@ -109,6 +109,7 @@ class InventoryTests(unittest.TestCase):
                  f'{loader}-certification.json': cert,
                  'materialized-client-verify.json': {'status': 'valid', 'verify': {'valid': True}},
                  'runtime-launch-minecraft.json': {'success': True},
+                 'manifest.json': {'channel': 'dev'},
                  'matching-server.json': {'status': 'passed', 'clientJoinedServer': True,
                                           'liveJoinSha256': inv.digest(runtime / 'live-join.json')}}
         if proxy:
@@ -139,6 +140,16 @@ class InventoryTests(unittest.TestCase):
     def one(self):
         return next(row for row in self.targets if row['required'] and row['loader'] == 'vanilla'
                     and not row.get('matchingServer') and row['scope'] == 'client')
+
+    def test_integration_cannot_claim_stable_publication(self):
+        target = next(row for row in self.targets if row['required'] and row['scope'] == 'integration')
+        result_path = self.make(target)
+        runtime = result_path.parent.parent / 'runtime'
+        self.assertEqual(inv.verify_runtime_bytes(target, result_path), runtime)
+        manifest = runtime / 'manifest.json'
+        write_json(manifest, {'channel': 'stable'})
+        with self.assertRaises(ValueError):
+            inv.verify_runtime_bytes(target, result_path)
 
     def test_catalogs_have_complete_explicit_required_counts(self):
         data = self.run_inventory()

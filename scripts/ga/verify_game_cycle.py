@@ -74,6 +74,8 @@ def verify(
         parent.get("status") == "passed"
         and parent.get("version") == version
         and parent.get("mode") == "full"
+        and parent.get("releaseChannel") == "dev"
+        and parent.get("stablePublicationVerified") is False
         and parent.get("checks", {}).get("realGameUpdateRollback") is True
         and "game-cycle-0364-result.json" in parent.get("evidence", []),
         "Родительский результат реального Minecraft не требует цикл версии 0.36.4",
@@ -82,7 +84,9 @@ def verify(
         game.get("schemaVersion") == SCHEMA
         and game.get("status") == "passed"
         and game.get("version") == version
-        and game.get("sourceCommit") == source_sha,
+        and game.get("sourceCommit") == source_sha
+        and game.get("releaseChannel") == "dev"
+        and game.get("stablePublicationVerified") is False,
         "Циклическая проверка имеет неверную версию, SHA исходников или статус",
     )
     if run_id:
@@ -174,6 +178,7 @@ def verify(
         and base["version"] != updated["version"]
         and state.get("baselineVersion") == base["version"]
         and state.get("updateVersion") == updated["version"]
+        and base.get("channel") == updated.get("channel") == state.get("releaseChannel") == "dev"
         and state.get("sourceCommit") == source_sha
         and state.get("status") == "rolled-back-and-verified",
         "идентичность подписанного базового выпуска/обновления или состояние средства обновления не согласованы",
@@ -239,6 +244,8 @@ def verify(
         "sourceCommit": source_sha,
         "artifactsVerified": len(evidence),
         "realJoinsAfterUpdateAndRollback": True,
+        "releaseChannel": "dev",
+        "stablePublicationVerified": False,
     }
 
 

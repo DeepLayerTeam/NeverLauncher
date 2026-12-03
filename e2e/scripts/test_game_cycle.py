@@ -127,7 +127,7 @@ class RealProductionUpdater(unittest.TestCase):
                     "--profile",
                     "vanilla",
                     "--channel",
-                    "stable",
+                    game.E2E_CHANNEL,
                     "--version",
                     "0.36.4-vanilla-1.21.1-e2e",
                     "--output",

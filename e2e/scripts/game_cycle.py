@@ -22,6 +22,8 @@ from urllib.request import urlopen
 HEX = re.compile(r"^[0-9a-f]{64}$")
 SCHEMA = "launcher.game-cycle.0364/v1"
 CHANGE_PATH = "resources/launcher-game-cycle-0364.txt"
+# Только изолированная публикация; аттестация stable — отдельный конвейер.
+E2E_CHANNEL = "dev"
 
 
 def require(condition: bool, reason: str) -> None:
@@ -141,7 +143,7 @@ def prepare(args: argparse.Namespace) -> None:
     require(
         original.get("projectId") == "e2e-project"
         and original.get("profileId") == args.profile
-        and original.get("channel") == "stable",
+        and original.get("channel") == E2E_CHANNEL,
         "несовпадение проекта, профиля или канала",
     )
     old_files = file_manifest(old, source)
@@ -168,7 +170,7 @@ def prepare(args: argparse.Namespace) -> None:
             "--storage-dir",
             str(store),
             "--prefix",
-            f"clients/e2e-project/{args.profile}/stable/{args.release}",
+            f"clients/e2e-project/{args.profile}/{E2E_CHANNEL}/{args.release}",
         ],
         work / "cycle-upload-base.json",
         "uploaded",
@@ -220,7 +222,7 @@ def prepare(args: argparse.Namespace) -> None:
         "--profile",
         args.profile,
         "--channel",
-        "stable",
+        E2E_CHANNEL,
         "--version",
         updated_version,
         "--output",
@@ -254,7 +256,7 @@ def prepare(args: argparse.Namespace) -> None:
             "--storage-dir",
             str(store),
             "--prefix",
-            f"clients/e2e-project/{args.profile}/stable/{updated_version}",
+            f"clients/e2e-project/{args.profile}/{E2E_CHANNEL}/{updated_version}",
         ],
         work / "cycle-upload-update.json",
         "uploaded",
@@ -301,6 +303,7 @@ def prepare(args: argparse.Namespace) -> None:
             "schemaVersion": SCHEMA,
             "version": args.version,
             "sourceCommit": source_sha,
+            "releaseChannel": E2E_CHANNEL,
             "baselineVersion": args.release,
             "updateVersion": updated_version,
             "baselineManifestSha256": sha(args.package),
@@ -324,7 +327,8 @@ def rollback(args: argparse.Namespace) -> None:
     state = read(work / "game-cycle-0364-state.json")
     require(
         state.get("schemaVersion") == SCHEMA
-        and state.get("status") == "updated-and-verified",
+        and state.get("status") == "updated-and-verified"
+        and state.get("releaseChannel") == E2E_CHANNEL,
         "Нет завершённого реального обновления, которое можно откатить",
     )
     require(state.get("clientCLIsha256") == sha(cli), "Исполняемый Go CLI изменился после обновления")
@@ -378,6 +382,7 @@ def finalize(args: argparse.Namespace) -> None:
     state = read(work / "game-cycle-0364-state.json")
     require(
         state.get("status") == "rolled-back-and-verified"
+        and state.get("releaseChannel") == E2E_CHANNEL
         and state.get("sourceCommit") == identity(args.root, args.version),
         "Соответствие отката исходным файлам не подтверждено",
     )
@@ -421,6 +426,7 @@ def finalize(args: argparse.Namespace) -> None:
     require(
         initial_manifest.get("version") == state["baselineVersion"]
         and update_manifest.get("version") == state["updateVersion"]
+        and initial_manifest.get("channel") == update_manifest.get("channel") == E2E_CHANNEL
         and initial_manifest.get("signature", {}).get("algorithm") == "Ed25519"
         and update_manifest.get("signature", {}).get("algorithm") == "Ed25519"
         and digests["manifest.json"] != digests["cycle-manifest-update.json"],
@@ -474,6 +480,8 @@ def finalize(args: argparse.Namespace) -> None:
             "githubRunAttempt": os.environ.get("GITHUB_RUN_ATTEMPT", ""),
             "project": "e2e-project",
             "profile": args.profile,
+            "releaseChannel": E2E_CHANNEL,
+            "stablePublicationVerified": False,
             "baselineVersion": state["baselineVersion"],
             "updateVersion": state["updateVersion"],
             "checks": {

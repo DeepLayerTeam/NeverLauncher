@@ -25,8 +25,8 @@ class PlayerCycle0398Test(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.join = {'username':'Player0398', 'uuid':UUID, 'serverId':'paper-e2e-p3',
-                     'projectId':'e2e-project','profileId':'vanilla','channel':'stable'}
-        self.save('result.json',{'status':'passed','version':VERSION,'mode':'full',
+                     'projectId':'e2e-project','profileId':'vanilla','channel':'dev'}
+        self.save('result.json',{'status':'passed','version':VERSION,'mode':'full','releaseChannel':'dev','stablePublicationVerified':False,
              'minecraft':{'client':'actual-mojang-client','paperJoin':'passed','profileId':'vanilla'},
              'checks':{'sessionRevokeDeny':True}})
         self.save('join-paper-real-client.json',{'data':{'oneTime':True,'ticketId':'jt_1','join':self.join}})
@@ -38,7 +38,7 @@ class PlayerCycle0398Test(unittest.TestCase):
             request[changed] = {
                 'uuid-mismatch':BAD_UUID, 'invalid-uuid':'not-a-minecraft-uuid',
                 'project-mismatch':'foreign-project', 'profile-mismatch':'wrong-profile',
-                'channel-mismatch':'beta', 'server-mismatch':'velocity-e2e-p3',
+                'channel-mismatch':'stable', 'server-mismatch':'velocity-e2e-p3',
                 'unissued-player':'NotIssued0398'}[case]
             self.save(f'player-0398-request-{case}.json',request)
             self.save(f'player-0398-response-{case}.json',{'data':{'allowed':False,
@@ -61,6 +61,10 @@ class PlayerCycle0398Test(unittest.TestCase):
 
     def pass_test(self):
         return verify(self.root,VERSION,COMMIT)
+
+    def test_wrong_publication_channel_is_rejected(self):
+        self.edit('result.json', lambda d: d.update(releaseChannel='stable'))
+        with self.assertRaises(ValueError): self.pass_test()
 
     def test_complete_positive_and_negative_fixture(self):
         report=self.pass_test()

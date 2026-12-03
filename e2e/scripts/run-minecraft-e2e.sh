@@ -42,6 +42,14 @@ MINECRAFT_VERSION="${LAUNCHER_E2E_MINECRAFT_VERSION:-1.21.1}"
 LOADER="$(printf '%s' "${LAUNCHER_E2E_LOADER:-vanilla}" | tr '[:upper:]' '[:lower:]')"
 LOADER_VERSION_SELECTOR="${LAUNCHER_E2E_LOADER_VERSION:-}"
 PROFILE_ID="${LAUNCHER_E2E_PROFILE_ID:-$LOADER}"
+# Этот изолированный конвейер проверяет реальные подписанные пакеты, синхронизацию
+# и игровые входы, а не присвоение stable до независимой аттестации v4.
+# Не допускайте переопределение канала из окружения.
+E2E_CHANNEL=dev
+readonly E2E_CHANNEL
+# Compose предпочитает экспортированные переменные файлу --env-file.
+export LAUNCHER_E2E_CHANNEL="$E2E_CHANNEL"
+readonly LAUNCHER_E2E_CHANNEL
 FOLIA_MINECRAFT_VERSION="1.21.1"
 FOLIA_SOURCE_REPOSITORY="https://github.com/PaperMC/Folia.git"
 FOLIA_SOURCE_COMMIT="2e7bc0721af95196c85500c7bb136aeea0bc12ce"
@@ -116,6 +124,7 @@ LAUNCHER_E2E_CONTROL_PUBLIC_KEY=$CONTROL_PUBLIC_KEY
 LAUNCHER_E2E_REDIS_PASSWORD=$REDIS_PASSWORD
 LAUNCHER_E2E_RCON_PASSWORD=$RCON_PASSWORD
 LAUNCHER_E2E_PROFILE_ID=$PROFILE_ID
+LAUNCHER_E2E_CHANNEL=$E2E_CHANNEL
 LAUNCHER_E2E_BRIDGE_RELEASE_ALLOWLIST_JSON=$BRIDGE_ALLOWLIST_JSON
 LAUNCHER_E2E_HOST_UID=$(id -u)
 LAUNCHER_E2E_HOST_GID=$(id -g)
@@ -591,7 +600,7 @@ PASSKEY_COMPLETE="$(json_post "$API/api/v1/auth/passkeys/register/complete" "$AC
 jq -e '.data.status == "registered" and .data.session.authStrength == "phishing-resistant" and (.data.accessToken | type == "string")' <<<"$PASSKEY_COMPLETE" >/dev/null
 ACCESS_TOKEN="$(jq -er '.data.accessToken' <<<"$PASSKEY_COMPLETE")"
 
-json_post "$API/api/v1/install/first-project" "$ACCESS_TOKEN" "{\"projectId\":\"e2e-project\",\"profileId\":\"$PROFILE_ID\",\"channel\":\"stable\",\"version\":\"0.0.1-bootstrap\",\"actor\":\"github-actions\"}" > "$RUNTIME_DIR/first-project.json"
+json_post "$API/api/v1/install/first-project" "$ACCESS_TOKEN" "{\"projectId\":\"e2e-project\",\"profileId\":\"$PROFILE_ID\",\"channel\":\"$E2E_CHANNEL\",\"version\":\"0.0.1-bootstrap\",\"actor\":\"github-actions\"}" > "$RUNTIME_DIR/first-project.json"
 
 PAPER_NODE_KEY="$RUNTIME_DIR/node-keys/paper.pem"
 VELOCITY_NODE_KEY="$RUNTIME_DIR/node-keys/velocity.pem"
@@ -681,7 +690,7 @@ PACKAGE_ARGS=(
   --client-dir "$RUNTIME_DIR/materialized-client"
   --project e2e-project
   --profile "$PROFILE_ID"
-  --channel stable
+  --channel "$E2E_CHANNEL"
   --version "$RELEASE_VERSION"
   --output "$CLIENT_PACKAGE"
 )
@@ -773,10 +782,11 @@ python3 "$ROOT/e2e/scripts/publish-client-package.py" \
   > "$RUNTIME_DIR/published-client-package.stdout.json"
 ACCESS_TOKEN="$(cat "$RUNTIME_DIR/auth-token-after-base.private")"
 rm -f "$RUNTIME_DIR/auth-token-after-base.private"
+jq -e --arg channel "$E2E_CHANNEL" '.status == "published" and .channel == $channel' "$RUNTIME_DIR/published-client-package.json" >/dev/null
 MANIFEST_URL="$(jq -er '.manifestUrl' "$RUNTIME_DIR/published-client-package.json")"
 curl -fsS "$MANIFEST_URL" > "$RUNTIME_DIR/manifest.json"
-jq -e --arg key "$PINNED_PUBLIC_KEY" --arg version "$RELEASE_VERSION" --arg mc "$MINECRAFT_VERSION" --arg loader "$LOADER" --arg resolved "$RESOLVED_LOADER_VERSION" \
-  '.version == $version and .minecraft.version == $mc and .minecraft.loader == $loader and ((($loader == "vanilla") and ((.minecraft.loaderVersion // "") == "")) or (($loader != "vanilla") and .minecraft.loaderVersion == $resolved)) and .runtime.launch.classpathStrategy == "compatibility" and .signature.algorithm == "Ed25519" and .signature.publicKey == $key and (.signature.signature|length == 128)' \
+jq -e --arg channel "$E2E_CHANNEL" --arg key "$PINNED_PUBLIC_KEY" --arg version "$RELEASE_VERSION" --arg mc "$MINECRAFT_VERSION" --arg loader "$LOADER" --arg resolved "$RESOLVED_LOADER_VERSION" \
+  '.channel == $channel and .version == $version and .minecraft.version == $mc and .minecraft.loader == $loader and ((($loader == "vanilla") and ((.minecraft.loaderVersion // "") == "")) or (($loader != "vanilla") and .minecraft.loaderVersion == $resolved)) and .runtime.launch.classpathStrategy == "compatibility" and .signature.algorithm == "Ed25519" and .signature.publicKey == $key and (.signature.signature|length == 128)' \
   "$RUNTIME_DIR/manifest.json" >/dev/null
 
 printf '[e2e] проверка закреплённого ключа Ed25519 в Runtime → чистая синхронизация с Backend → запуск реального клиента Minecraft\n'
@@ -855,7 +865,7 @@ jq -e --arg v "$VERSION" --arg gh "$GUARD_SHA" --arg lh "$LAUNCHER_SHA" '.data.i
 ACCESS_TOKEN="$HW_ACCESS_ATTESTED"
 build_join_body() {
   local server_id="$1"
-  jq -cn --arg username "$PLAYER_USERNAME" --arg server "$server_id" --arg profile "$PROFILE_ID" --arg token "$MINECRAFT_ACCESS_TOKEN" '{username:$username,serverId:$server,projectId:"e2e-project",profileId:$profile,channel:"stable",minecraftAccessToken:$token}'
+  jq -cn --arg username "$PLAYER_USERNAME" --arg server "$server_id" --arg profile "$PROFILE_ID" --arg token "$MINECRAFT_ACCESS_TOKEN" --arg channel "$E2E_CHANNEL" '{username:$username,serverId:$server,projectId:"e2e-project",profileId:$profile,channel:$channel,minecraftAccessToken:$token}'
 }
 
 printf '[e2e] создание реального сеанса Launcher и подключение клиента Minecraft к Paper 1.21.1\n'
@@ -864,7 +874,7 @@ jq -e '.data.oneTime == true and .data.ticketVersion == 2 and (.data.ticketId | 
 validate_join() {
   local id="$1" key="$2" plugin_sha="$3" expect="$4"
   local out="$RUNTIME_DIR/validate-${id}-${expect}.json" code body
-  body="$(jq -cn --arg id "$id" --arg username "$PLAYER_USERNAME" --arg project "e2e-project" --arg profile "$PROFILE_ID" --arg version "$VERSION" --arg sha "$plugin_sha" '{protocolVersion:2,serverId:$id,username:$username,projectId:$project,profileId:$profile,channel:"stable",pluginVersion:$version,pluginSha256:$sha}')"
+  body="$(jq -cn --arg id "$id" --arg username "$PLAYER_USERNAME" --arg project "e2e-project" --arg profile "$PROFILE_ID" --arg version "$VERSION" --arg sha "$plugin_sha" --arg channel "$E2E_CHANNEL" '{protocolVersion:2,serverId:$id,username:$username,projectId:$project,profileId:$profile,channel:$channel,pluginVersion:$version,pluginSha256:$sha}')"
   code="$(serverbridge_node_signed_request "$key" "$id" POST "$API/api/v1/server-bridge/validate-join" "$body" "$out")"
   if [[ "$expect" == allow ]]; then
     [[ "$code" == 200 ]] && jq -e '.data.allowed == true and (.data.nodeKeyFingerprint|length)==64 and .data.identityEpoch >= 1' "$out" >/dev/null
@@ -901,13 +911,13 @@ if not re.fullmatch(r'[0-9a-f]{32}',value): raise SystemExit('Некоррект
 print(('0' if value[0]!='0' else '1')+value[1:])
 PYUUID
 )"
-player_negative_0398 uuid-mismatch "$PLAYER_WRONG_UUID" "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" stable paper-e2e-p3 serverbridge_player_uuid_mismatch
-player_negative_0398 invalid-uuid 'not-a-minecraft-uuid' "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" stable paper-e2e-p3 serverbridge_player_uuid_invalid
-player_negative_0398 project-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" foreign-project "$PROFILE_ID" stable paper-e2e-p3 project_mismatch
-player_negative_0398 profile-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" e2e-project wrong-profile stable paper-e2e-p3 profile_mismatch
-player_negative_0398 channel-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" beta paper-e2e-p3 channel_mismatch
-player_negative_0398 server-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" stable velocity-e2e-p3 serverbridge_node_server_id_mismatch
-player_negative_0398 unissued-player "$PLAYER_AUTHORIZED_UUID" NotIssued0398 e2e-project "$PROFILE_ID" stable paper-e2e-p3 launcher_session_or_handoff_missing_or_expired
+player_negative_0398 uuid-mismatch "$PLAYER_WRONG_UUID" "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" "$E2E_CHANNEL" paper-e2e-p3 serverbridge_player_uuid_mismatch
+player_negative_0398 invalid-uuid 'not-a-minecraft-uuid' "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" "$E2E_CHANNEL" paper-e2e-p3 serverbridge_player_uuid_invalid
+player_negative_0398 project-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" foreign-project "$PROFILE_ID" "$E2E_CHANNEL" paper-e2e-p3 project_mismatch
+player_negative_0398 profile-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" e2e-project wrong-profile "$E2E_CHANNEL" paper-e2e-p3 profile_mismatch
+player_negative_0398 channel-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" stable paper-e2e-p3 channel_mismatch
+player_negative_0398 server-mismatch "$PLAYER_AUTHORIZED_UUID" "$PLAYER_USERNAME" e2e-project "$PROFILE_ID" "$E2E_CHANNEL" velocity-e2e-p3 serverbridge_node_server_id_mismatch
+player_negative_0398 unissued-player "$PLAYER_AUTHORIZED_UUID" NotIssued0398 e2e-project "$PROFILE_ID" "$E2E_CHANNEL" paper-e2e-p3 launcher_session_or_handoff_missing_or_expired
 validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" allow
 # Тот же билет должен отклоняться при повторном погашении.
 validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" deny
@@ -962,10 +972,11 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
     > "$RUNTIME_DIR/cycle-published-update.stdout.json"
   ACCESS_TOKEN="$(cat "$RUNTIME_DIR/auth-token-after-update.private")"
   rm -f "$RUNTIME_DIR/auth-token-after-update.private"
+  jq -e --arg channel "$E2E_CHANNEL" '.status == "published" and .channel == $channel' "$RUNTIME_DIR/cycle-published-update.json" >/dev/null
   UPDATE_URL="$(jq -er '.manifestUrl' "$RUNTIME_DIR/cycle-published-update.json")"
   curl -fsS "$UPDATE_URL" > "$RUNTIME_DIR/cycle-manifest-update.json"
-  jq -e --arg version "${RELEASE_VERSION}-update" --arg key "$PINNED_PUBLIC_KEY" \
-    '.version == $version and .signature.algorithm == "Ed25519" and .signature.publicKey == $key' \
+  jq -e --arg channel "$E2E_CHANNEL" --arg version "${RELEASE_VERSION}-update" --arg key "$PINNED_PUBLIC_KEY" \
+    '.channel == $channel and .version == $version and .signature.algorithm == "Ed25519" and .signature.publicKey == $key' \
     "$RUNTIME_DIR/cycle-manifest-update.json" >/dev/null
   (
     cd "$ROOT"
@@ -1188,6 +1199,7 @@ if [[ "$MODE" == "full" ]]; then VELOCITY_HEALTH="healthy"; BUNGEECORD_HEALTH="h
 jq -n \
   --arg version "$VERSION" \
   --arg mode "$MODE" \
+  --arg channel "$E2E_CHANNEL" \
   --arg mc "$MINECRAFT_VERSION" \
   --arg loader "$LOADER" \
   --arg loaderSelector "$LOADER_VERSION_SELECTOR" \
@@ -1206,7 +1218,7 @@ jq -n \
   --arg forge "$FORGE_HEALTH" \
   --arg neoforge "$NEOFORGE_HEALTH" \
   --arg loaderNative "$LOADER_NATIVE_HEALTH" \
-  '{version:$version,status:"passed",mode:$mode,minecraft:{version:$mc,loader:$loader,loaderSelector:$loaderSelector,resolvedLoaderVersion:$resolvedLoaderVersion,profileId:$profile,client:"actual-mojang-client",paperJoin:"passed",loaderNativeE2E:(if $loader == "vanilla" then "not-applicable" else "passed" end),loaderResolution:{lockSha256:$resolutionLockSha256,reproducibilitySha256:$resolutionReproSha256,sourceSha256:$resolutionSourceSha256,pinned:($loader != "vanilla")}},health:{velocity:$velocity,bungeecord:$bungeecord,waterfall:$waterfall,spigot:$spigot,paper:"healthy",purpur:$purpur,folia:$folia,fabric:$fabric,forge:$forge,neoforge:$neoforge,loaderNative:$loaderNative},checks:{packageVerified:true,signedManifest:true,cleanSync:true,actualClient:true,paperJoin:true,loaderNativeServer:($loader == "vanilla" or $loaderNative == "healthy"),loaderNativeClientJoin:($loader == "vanilla" or $loaderNative == "healthy"),loaderVersionMatched:($loader == "vanilla" or $loaderNative == "healthy"),bukkitFamilyRuntime:($mode == "full"),proxyFamilyRuntime:($mode == "full"),fabricServerBridge:($mode == "full"),forgeNeoForgeServerBridge:($mode == "full"),sessionRevokeDeny:true,foliaPinnedRuntime:($mode == "full"),foliaPinnedBuildDependency:($mode == "full"),bytesocksPinnedBuildDependency:($mode == "full")},evidence:(["folia-runtime.json","spark-paper-build.json","bytesocks-build.json","materialized-client-verify.json","published-client-package.json","manifest.json","runtime-verify.json","runtime-sync.json","runtime-launch-minecraft.json","health-paper.json","health-velocity.json","health-bungeecord.json","health-waterfall.json","health-spigot.json","health-purpur.json","health-folia.json","health-fabric.json","health-forge.json","health-neoforge.json","bridge-diagnostics.json"] + (if $loader == "vanilla" then [] else ["loader-native-server.json","loader-native-client.json","loader-native-witness.json","loader-native-server.log","loader-native-server-artifacts.txt","loader-native-server-process.txt","health-loader-native.json"] end))}' \
+  '{version:$version,status:"passed",mode:$mode,releaseChannel:$channel,stablePublicationVerified:false,minecraft:{version:$mc,loader:$loader,loaderSelector:$loaderSelector,resolvedLoaderVersion:$resolvedLoaderVersion,profileId:$profile,client:"actual-mojang-client",paperJoin:"passed",loaderNativeE2E:(if $loader == "vanilla" then "not-applicable" else "passed" end),loaderResolution:{lockSha256:$resolutionLockSha256,reproducibilitySha256:$resolutionReproSha256,sourceSha256:$resolutionSourceSha256,pinned:($loader != "vanilla")}},health:{velocity:$velocity,bungeecord:$bungeecord,waterfall:$waterfall,spigot:$spigot,paper:"healthy",purpur:$purpur,folia:$folia,fabric:$fabric,forge:$forge,neoforge:$neoforge,loaderNative:$loaderNative},checks:{packageVerified:true,signedManifest:true,cleanSync:true,actualClient:true,paperJoin:true,loaderNativeServer:($loader == "vanilla" or $loaderNative == "healthy"),loaderNativeClientJoin:($loader == "vanilla" or $loaderNative == "healthy"),loaderVersionMatched:($loader == "vanilla" or $loaderNative == "healthy"),bukkitFamilyRuntime:($mode == "full"),proxyFamilyRuntime:($mode == "full"),fabricServerBridge:($mode == "full"),forgeNeoForgeServerBridge:($mode == "full"),sessionRevokeDeny:true,foliaPinnedRuntime:($mode == "full"),foliaPinnedBuildDependency:($mode == "full"),bytesocksPinnedBuildDependency:($mode == "full")},evidence:(["folia-runtime.json","spark-paper-build.json","bytesocks-build.json","materialized-client-verify.json","published-client-package.json","manifest.json","runtime-verify.json","runtime-sync.json","runtime-launch-minecraft.json","health-paper.json","health-velocity.json","health-bungeecord.json","health-waterfall.json","health-spigot.json","health-purpur.json","health-folia.json","health-fabric.json","health-forge.json","health-neoforge.json","bridge-diagnostics.json"] + (if $loader == "vanilla" then [] else ["loader-native-server.json","loader-native-client.json","loader-native-witness.json","loader-native-server.log","loader-native-server-artifacts.txt","loader-native-server-process.txt","health-loader-native.json"] end))}' \
   > "$RUNTIME_DIR/result.json"
 if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head -1)" == "0.36.4" ]]; then
   jq -e --arg version "$VERSION" --arg sha "$GITHUB_SHA" \

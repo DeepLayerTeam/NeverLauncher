@@ -90,6 +90,7 @@ class MatrixToolTests(unittest.TestCase):
                 "signedManifest": True,
                 "cleanSync": True,
                 "paperJoin": True,
+                "integrationChannelVerified": True,
                 "sessionRevokeDeny": True,
                 "paperHealthy": True,
                 "javaMatched": True,
@@ -462,6 +463,21 @@ class MatrixToolTests(unittest.TestCase):
             )
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("неожиданно предоставила доказательства сертификации", proc.stderr)
+
+    def test_integration_requires_explicit_dev_channel_evidence(self) -> None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("matrix_channel_regression", TOOL)
+        matrix = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(matrix)
+        target = next(row for row in self.target_doc()["targets"]
+                      if row["required"] and row["scope"] == "integration" and row["loader"] == "vanilla")
+        result = self.passing_result(target)
+        self.assertEqual(matrix.verify_result(target, result, commit="abc123", run_id="77"), [])
+        for value in (False, None):
+            with self.subTest(value=value):
+                result["checks"]["integrationChannelVerified"] = value
+                self.assertTrue(any("integrationChannelVerified" in error for error in
+                                    matrix.verify_result(target, result, commit="abc123", run_id="77")))
 
     def test_validate_0178_requires_loader_native_integration_anchor(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

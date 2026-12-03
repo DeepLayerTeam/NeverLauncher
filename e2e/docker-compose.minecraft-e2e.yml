@@ -97,7 +97,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /server/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -130,7 +130,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /server/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -163,7 +163,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /server/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -201,7 +201,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /data/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -243,7 +243,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /data/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -281,7 +281,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /data/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -320,7 +320,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /data/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -362,7 +362,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /data/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -401,7 +401,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /data/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"
@@ -440,7 +440,7 @@ services:
       LAUNCHER_NODE_IDENTITY_FILE: /data/.launcher-identity/node-identity.properties
       LAUNCHER_PROJECT_ID: e2e-project
       LAUNCHER_PROFILE_ID: ${LAUNCHER_E2E_PROFILE_ID:-vanilla}
-      LAUNCHER_CHANNEL: stable
+      LAUNCHER_CHANNEL: ${LAUNCHER_E2E_CHANNEL:-stable}
       LAUNCHER_FAIL_MODE: closed
       LAUNCHER_REQUIRE_SESSION: "true"
       LAUNCHER_TIMEOUT_MS: "5000"

@@ -953,8 +953,8 @@
       "size": 3439
     },
     "e2e/docker-compose.minecraft-e2e.yml": {
-      "sha256": "5a165203e62794d230a71bbd17ab2f8c379ff960a545475c6b592bc997b4c7a0",
-      "size": 18768
+      "sha256": "a94c672c3d71e3aa4ddc22146da8471c3a26b88402ed15c05407c83bbbe28f41",
+      "size": 19018
     },
     "e2e/scripts/bridge_heartbeat.py": {
       "sha256": "ca62979c11fba73a273761e1cdc1be1d26884a190df04ef0800a967b5265d28d",
@@ -967,6 +967,10 @@
     "e2e/scripts/fetch_server_bundle.py": {
       "sha256": "07551b03eb34badf8175ca3b8362f952a9e9bd63ba83b1ab849b11ca0b779780",
       "size": 3870
+    },
+    "e2e/scripts/game_cycle.py": {
+      "sha256": "700bbab6ce000b357b282ac0b5a080157856a547b064014993c6075d19abf50b",
+      "size": 21634
     },
     "e2e/scripts/lib/certification-platform.sh": {
       "sha256": "0ffe15a1c470d3c5b5e58463b41e8ddfe2a29dd591ee24101b5b969746110499",
@@ -996,21 +1000,25 @@
       "sha256": "cc887e9ae1cda5fd480f7a37a4529888083d350cc6560d0e00dd399eb053f9aa",
       "size": 6918
     },
+    "e2e/scripts/publish-client-package.py": {
+      "sha256": "b312baa298ff26f294e12b8c08574505cc88e47462de3dab958df743a893fc3c",
+      "size": 26200
+    },
     "e2e/scripts/record-serverbridge-runtime.py": {
       "sha256": "3087fe46b82dffc5ff1465b433968a49062a3b0067f72bdbbd8ec8ddf44f3810",
       "size": 9179
     },
     "e2e/scripts/run-compatibility-case.sh": {
-      "sha256": "e78a2d6e3d03a5e24b927eadf5a56e97479ddfaf5767b991c90eaa5e9bcb9ca0",
-      "size": 29488
+      "sha256": "0dccade44c03cde4aae1516426e81403aff3fc68118c9c9d17715f34c1aba917",
+      "size": 29665
     },
     "e2e/scripts/run-loader-native-e2e.sh": {
       "sha256": "a4a8109c2be075c52101cc23b6ceb060615db6eb5be855663bc8c0c5ee78b024",
       "size": 12791
     },
     "e2e/scripts/run-minecraft-e2e.sh": {
-      "sha256": "51cff9213866b0b5bee887f773b5fdd05468c41ff4ff7546d7d1c915dd8a1a88",
-      "size": 87326
+      "sha256": "499fbe965f7d51a39ed67095d50351aac8bb4dae4cfb086ff66c7b451a8d5e4b",
+      "size": 88556
     },
     "e2e/scripts/staged_matching.py": {
       "sha256": "6c6106e0689ed8dd02534d66de897e02193a7350612a26185652ba26424b962d",
@@ -1023,6 +1031,10 @@
     "e2e/scripts/test_build_server_candidates.py": {
       "sha256": "0379191320e16e5642e6295e9209a038452489801d95bd5a0fa3336b5039c971",
       "size": 3051
+    },
+    "e2e/scripts/test_game_cycle.py": {
+      "sha256": "d47e1660280b2b047920d6b0ac60e6da7de129b6e587f103f5e6b0f4aee41dad",
+      "size": 8562
     },
     "e2e/scripts/test_live_join.py": {
       "sha256": "a7e828914628114d631e76f35e44a2e10fa9856862d643d916772faa66db1d6a",
@@ -1181,12 +1193,12 @@
       "size": 714660
     },
     "scripts/acceptance/inventory.py": {
-      "sha256": "31a19c29ffb0b69ff29c2f2740ef7e07b3bf1300106391a6eabcf62082b05f5a",
-      "size": 32344
+      "sha256": "d23824f0480ab0370f0b5c9a6591a4feaca136abd8e46d764dbaff775dbbf532",
+      "size": 32576
     },
     "scripts/acceptance/test_inventory.py": {
-      "sha256": "48179fafcc768745733d06c3cd2fc45646dd6f3dcc6660e725d4fe8d53a33821",
-      "size": 21899
+      "sha256": "be46484c7b8d278d7785b0fc1bb28bfb47af34fcb4fcc4df6f0300416e8f9a6d",
+      "size": 22556
     },
     "scripts/build/bridge-plugins.sh": {
       "sha256": "12ca55ca36c83f0247d01f76dc62b1ad756333040637e67f65780460c0e8ef89",
@@ -1205,16 +1217,16 @@
       "size": 8075
     },
     "scripts/compatibility/matrix.py": {
-      "sha256": "a66f9999b09468abdf8545e0f27726ddf47c0743ef174c55baae2a833d77861c",
-      "size": 75598
+      "sha256": "9a9411aab4437b5e2699fce34d4d9c168390b5db6ba3ab5b9c0862df4618aeff",
+      "size": 75861
     },
     "scripts/compatibility/retry-macos-sdl3.py": {
       "sha256": "a91bcc655629ec77198de6e6d5468468e5189f24a6558cae9e4ee50e54754170",
       "size": 2441
     },
     "scripts/compatibility/test_matrix.py": {
-      "sha256": "d86ec239c670d1ad60472e037f22bb1f27cf93a94f99a94d22ff13bbfeffe2e0",
-      "size": 63835
+      "sha256": "25841aff5aecea41529bb9cbf667d57e4472dd1f9595f68475557d7ae7622fe7",
+      "size": 64839
     },
     "scripts/compatibility/test_retry_macos_sdl3.py": {
       "sha256": "6d09f89720ee24e95ed11adac73b3732efb674c6f5aa1392ba7885daa4c94112",
@@ -1223,6 +1235,22 @@
     "scripts/compatibility/test_vanilla_sdl3_retry_wiring.py": {
       "sha256": "923ddd9acd66162be28f28ac4eb5bf7b460d9612aeb475bcc01c4f3ebe7938c3",
       "size": 6168
+    },
+    "scripts/ga/test_verify_game_cycle.py": {
+      "sha256": "7cbbab819b28e6e2711ce40addccfb83ab5e67ff2c4a95cfba9868b6065c2083",
+      "size": 3799
+    },
+    "scripts/ga/test_verify_player_cycle.py": {
+      "sha256": "be26b0159464da700b03c51faf091efaf5435a8a791e0c1589c77e1c7615bc3a",
+      "size": 7268
+    },
+    "scripts/ga/verify_game_cycle.py": {
+      "sha256": "27dfc52a2f8fa04098dac58b2268bf2ea4375919a2b28e4244b3e7052e5781da",
+      "size": 11626
+    },
+    "scripts/ga/verify_player_cycle.py": {
+      "sha256": "0d34f910f8c74f74e0b10efe8fab2d57b8f4f7b63eca732ffac17c67383f2a6c",
+      "size": 9794
     },
     "scripts/operations/operations_ga.py": {
       "sha256": "0affd3fa358acae3a4011e5ed4de737c10c1131048d56a2817f4e989ff1f1c90",
@@ -1337,8 +1365,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "bbbac4c76cea15ceacb86d609c7ef9a0cc5fe873229b82066fe97e4e4abea880",
-      "size": 9607
+      "sha256": "7e5f666e11cec3e6b5707837c6b6d96ec739d02e6c38686c1ec4065ac0c0c9e7",
+      "size": 9893
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

@@ -22,6 +22,8 @@ class GameCycleVerifierFailClosed(unittest.TestCase):
                     "status": "passed",
                     "version": "0.36.4",
                     "mode": "full",
+                    "releaseChannel": "dev",
+                    "stablePublicationVerified": False,
                     "checks": {"realGameUpdateRollback": True},
                     "evidence": ["game-cycle-0364-result.json"],
                 }
@@ -32,6 +34,8 @@ class GameCycleVerifierFailClosed(unittest.TestCase):
             "status": "passed",
             "version": "0.36.4",
             "sourceCommit": COMMIT,
+            "releaseChannel": "dev",
+            "stablePublicationVerified": False,
             "githubRunId": "1234",
             "githubRunAttempt": "1",
             "checks": {
@@ -60,6 +64,12 @@ class GameCycleVerifierFailClosed(unittest.TestCase):
 
     def save(self):
         (self.root / "game-cycle-0364-result.json").write_text(json.dumps(self.proof))
+
+    def test_local_report_cannot_claim_stable_publication(self):
+        self.proof["stablePublicationVerified"] = True
+        self.save()
+        with self.assertRaises(ValueError):
+            verify(self.root, "0.36.4", COMMIT)
 
     def test_missing_actual_files_is_blocked(self):
         with self.assertRaisesRegex(ValueError, "Неполный индекс"):

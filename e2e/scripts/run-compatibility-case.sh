@@ -400,6 +400,8 @@ else:
         "cleanSync": sync.get("status") == "ready" and (sync.get("download") or {}).get("failed") == 0,
         "actualClient": (base.get("minecraft") or {}).get("client") == "actual-mojang-client" and (launch.get("timedOut") is True or launch.get("success") is True),
         "paperJoin": (base.get("minecraft") or {}).get("paperJoin") == "passed",
+        "integrationChannelVerified": (base.get("releaseChannel") == "dev"
+            and base.get("stablePublicationVerified") is False and manifest.get("channel") == "dev"),
         "sessionRevokeDeny": (base.get("checks") or {}).get("sessionRevokeDeny") is True,
         "paperHealthy": health.get("Status") == "healthy" and health.get("FailingStreak") == 0,
         "javaMatched": java_matched,
