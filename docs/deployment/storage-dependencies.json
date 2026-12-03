@@ -1107,12 +1107,12 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 141,
+          "line": 151,
           "evidence": "jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 391,
+          "line": 410,
           "evidence": "jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         }
       ]
@@ -9112,202 +9112,202 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 168,
+          "line": 184,
           "evidence": "local url=\"$1\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 178,
+          "line": 194,
           "evidence": "local service=\"$1\" id status state"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 217,
+          "line": 233,
           "evidence": "local service=\"$1\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 231,
+          "line": 247,
           "evidence": "# Дожидайтесь условий готовности PostgreSQL, применяемых бэкендом."
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 233,
+          "line": 249,
           "evidence": "local service=\"$1\" node_id=\"$2\" elapsed state"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 257,
+          "line": 273,
           "evidence": "local service=\"$1\" id out"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 271,
+          "line": 287,
           "evidence": "local service=\"$1\" node=\"$2\" port=\"$3\" cid"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 283,
+          "line": 299,
           "evidence": "local service=\"$1\" pattern=\"$2\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 293,
+          "line": 309,
           "evidence": "local url=\"$1\" token=\"$2\" body=\"$3\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 307,
+          "line": 323,
           "evidence": "local algorithm=\"$1\" key=\"$2\" payload=\"$3\" file=\"$RUNTIME_DIR/device-proof-$RANDOM-$RANDOM.txt\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 382,
+          "line": 398,
           "evidence": "artifact_sha=\"$(sha256sum \"$installed_jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 466,
+          "line": 482,
           "evidence": "artifact_sha=\"$(sha256sum \"$installed_jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 548,
+          "line": 564,
           "evidence": "runtime_sha=\"$(sha256sum \"$output_jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 581,
+          "line": 597,
           "evidence": "printf '[e2e] запуск PostgreSQL и явное применение промышленных миграций\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 582,
+          "line": 598,
           "evidence": "compose up -d postgres"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 583,
+          "line": 599,
           "evidence": "wait_healthy postgres"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 667,
+          "line": 683,
           "evidence": "PAPER_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-paper-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 678,
+          "line": 694,
           "evidence": "VELOCITY_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-velocity-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 679,
+          "line": 695,
           "evidence": "BUNGEECORD_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-bungeecord-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 680,
+          "line": 696,
           "evidence": "WATERFALL_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-waterfall-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 681,
+          "line": 697,
           "evidence": "SPIGOT_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-spigot-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 682,
+          "line": 698,
           "evidence": "PURPUR_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-purpur-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 683,
+          "line": 699,
           "evidence": "FOLIA_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-folia-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 684,
+          "line": 700,
           "evidence": "FABRIC_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-fabric-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 685,
+          "line": 701,
           "evidence": "FORGE_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-forge-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 686,
+          "line": 702,
           "evidence": "NEOFORGE_BRIDGE_SHA=\"$(sha256sum \"$ROOT/artifacts/plugins/launcher-neoforge-bridge-${VERSION}.jar\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 689,
+          "line": 705,
           "evidence": "local id=\"$1\" kind=\"$2\" key=\"$3\" public_key body"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 907,
+          "line": 923,
           "evidence": "local server_id=\"$1\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 915,
+          "line": 931,
           "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" expect=\"$4\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 926,
+          "line": 942,
           "evidence": "# PostgreSQL, подписанные зарегистрированным узлом Paper. Все должны отклоняться ДО"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 929,
+          "line": 945,
           "evidence": "local case_id=\"$1\" reported_uuid=\"$2\" reported_username=\"$3\" reported_project=\"$4\" reported_profile=\"$5\" reported_channel=\"$6\" reported_server=\"$7\" expected_reason=\"$8\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 967,
+          "line": 983,
           "evidence": "redemption_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT ticket_version,issued_identity_epoch,(issued_key_fingerprint=redeemed_key_fingerprint)::text,redeemed_identity_epoch,length("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1032,
+          "line": 1048,
           "evidence": "local kind=\"$1\" log"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1041,
+          "line": 1057,
           "evidence": "local stage=\"$1\" manifest=\"$2\" before_allowed before_joined after_allowed after_joined"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1107,
+          "line": 1123,
           "evidence": "handoff_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT status,(source_node_id='velocity-e2e-p3')::text,(target_node_id='paper-e2e-p3')::text,length(redeemed_nonce_hash),(consumed_at "
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1112,
+          "line": 1128,
           "evidence": "jq -e '.data.sourceOfTruth == \"postgresql\" and .data.mode == \"runtime-learned-zero-patch\" and ([.data.items[] | select(.sourceNodeId == \"velocity-e2e-p3\" and .targetNodeId == \"pape"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1116,
+          "line": 1132,
           "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" service=\"$4\" port=\"$5\" join_body revoke_body"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1179,
+          "line": 1195,
           "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" service=\"$4\" port=\"$5\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1222,
+          "line": 1238,
           "evidence": "jq -e '.data.protocolVersion == 3 and .data.summary.protocolVersion == 3 and .data.supportedProtocolVersions == [3,2] and .data.summary.supportedProtocolVersions == [3,2] and .data"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1226,
+          "line": 1242,
           "evidence": "(( serverbridge_nodes \u003e= required_nodes )) || { echo \"[e2e] не найдены ожидаемые узлы PostgreSQL ServerBridge\" \u003e\u00262; exit 1; }"
         }
       ]
@@ -9702,12 +9702,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 59,
+          "line": 45,
+          "evidence": "result = shell('''ROOT=\"$1\"; mode=\"$2\""
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 87,
           "evidence": "result = shell('YGGDRASIL_RSA_KEY=\"$1\"\\n' + generation +"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 99,
+          "line": 127,
           "evidence": "body = 'API=\"$1\"; VERSION=\"$2\"; YGGDRASIL_PUBLIC_KEY=\"$3\"; E2E_USER_AGENT=regression\\n' + preflight"
         }
       ]

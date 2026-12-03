@@ -85,6 +85,8 @@ SOURCES = (
     'e2e/scripts/run-compatibility-case.sh',
     'scripts/compatibility/matrix.py',
     'scripts/compatibility/test_matrix.py',
+    'scripts/compatibility/certify-jre.py',
+    'scripts/compatibility/test_certify_jre.py',
     'e2e/scripts/bridge_heartbeat.py',
     'e2e/scripts/test_bridge_heartbeat.py',
     'e2e/scripts/run-minecraft-e2e.sh',

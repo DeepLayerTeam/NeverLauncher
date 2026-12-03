@@ -31,6 +31,34 @@ def policy(script):
 
 
 class MinecraftE2ETrustTests(unittest.TestCase):
+    def test_native_build_requires_both_sibling_executables_before_upload(self):
+        start = SCRIPT.index('RUNTIME_TARGET_DIR=')
+        end = SCRIPT.index('readonly RUNTIME_BIN GUARD_BIN', start) + len('readonly RUNTIME_BIN GUARD_BIN')
+        build = SCRIPT[start:end]
+        self.assertLess(end, SCRIPT.index('publish-client-package.py'))
+        self.assertEqual(SCRIPT.count('"$RUNTIME_BIN" launch'), 2)
+        self.assertNotIn('cargo run --quiet --manifest-path runtime/runtime/Cargo.toml --bin runtime', SCRIPT)
+        # Stub cargo only to exercise the shell's build/validation contract.
+        # This is not a native Guard binary or a proof of native launch.
+        for mode, expected in [('both', 0), ('runtime-only', 1), ('symlink', 1), ('build-fails', 7)]:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                result = shell('''ROOT="$1"; mode="$2"
+                cargo() {
+                  [[ "$*" == *'--bin runtime --bin guard' ]] || return 9
+                  [[ "$mode" != build-fails ]] || return 7
+                  mkdir -p "$ROOT/runtime/runtime/target/debug"
+                  local bin="$ROOT/runtime/runtime/target/debug"
+                  printf '#!/bin/sh\nexit 0\n' > "$bin/runtime"
+                  chmod +x "$bin/runtime"
+                  if [[ "$mode" == both ]]; then
+                    cp "$bin/runtime" "$bin/guard"
+                  elif [[ "$mode" == symlink ]]; then
+                    ln -s runtime "$bin/guard"
+                  fi
+                }
+                ''' + build, tmp, mode)
+                self.assertEqual(result.returncode, expected, result.stderr)
+
     def test_policy_matches_device_trust_and_requires_windows_runtime_profile(self):
         generated = policy(SCRIPT)
         self.assertEqual(generated, policy(DEVICE))

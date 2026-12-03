@@ -101,6 +101,22 @@ fi
 [[ -n "$JAVA_BIN" && -x "$JAVA_BIN" ]] || { echo "[e2e] исполняемый файл Java недоступен; задайте LAUNCHER_E2E_JAVA или JAVA_HOME" >&2; exit 1; }
 "$JAVA_BIN" -version >/dev/null 2>&1 || { echo "[e2e] ошибка запуска исполняемого файла Java: $JAVA_BIN" >&2; exit 1; }
 
+# Runtime launch requires a real sibling Guard even for a debug build.
+# Build both binaries before provisioning the API or uploading client files.
+# Use one explicit target directory and the same executable for every phase.
+RUNTIME_TARGET_DIR="$ROOT/runtime/runtime/target"
+RUNTIME_BIN="$RUNTIME_TARGET_DIR/debug/runtime"
+GUARD_BIN="$RUNTIME_TARGET_DIR/debug/guard"
+printf '[e2e] сборка Runtime и обязательного нативного Guard\n'
+cargo build --quiet --manifest-path "$ROOT/runtime/runtime/Cargo.toml" \
+  --target-dir "$RUNTIME_TARGET_DIR" --bin runtime --bin guard
+for binary in "$RUNTIME_BIN" "$GUARD_BIN"; do
+  [[ -f "$binary" && ! -L "$binary" && -x "$binary" ]] || {
+    echo "[e2e] отсутствует обязательный исполняемый файл: $binary" >&2; exit 1;
+  }
+done
+readonly RUNTIME_BIN GUARD_BIN
+
 rm -rf "$RUNTIME_DIR"
 GUARD_SHA="$(printf 'a%.0s' {1..64})"
 LAUNCHER_SHA="$(printf 'b%.0s' {1..64})"
@@ -832,11 +848,11 @@ jq -e --arg channel "$E2E_CHANNEL" --arg key "$PINNED_PUBLIC_KEY" --arg version 
 printf '[e2e] проверка закреплённого ключа Ed25519 в Runtime → чистая синхронизация с Backend → запуск реального клиента Minecraft\n'
 (
   cd "$ROOT"
-  cargo run --quiet --manifest-path runtime/runtime/Cargo.toml --bin runtime -- verify \
+  "$RUNTIME_BIN" verify \
     --manifest "$RUNTIME_DIR/manifest.json" --pinned-public-key "$PINNED_PUBLIC_KEY" > "$RUNTIME_DIR/runtime-verify.json"
   rm -rf "$RUNTIME_DIR/client"
   mkdir -p "$RUNTIME_DIR/client"
-  cargo run --quiet --manifest-path runtime/runtime/Cargo.toml --bin runtime -- sync \
+  "$RUNTIME_BIN" sync \
     --manifest-url "$MANIFEST_URL" --pinned-public-key "$PINNED_PUBLIC_KEY" --root "$RUNTIME_DIR/client" > "$RUNTIME_DIR/runtime-sync.json"
 )
 jq -e '.status == "ready" and .signature.valid == true' "$RUNTIME_DIR/runtime-verify.json" >/dev/null
@@ -978,7 +994,7 @@ jq -e '.data.oneTime == true and .data.ticketVersion == 2 and (.data.ticketId | 
   export LAUNCHER_RESOLUTION_WIDTH=854
   export LAUNCHER_RESOLUTION_HEIGHT=480
   xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
-    cargo run --quiet --manifest-path runtime/runtime/Cargo.toml --bin runtime -- launch \
+    "$RUNTIME_BIN" launch \
       --manifest "$RUNTIME_DIR/manifest.json" \
       --pinned-public-key "$PINNED_PUBLIC_KEY" \
       --root "$RUNTIME_DIR/client" \
@@ -1020,7 +1036,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
     "$RUNTIME_DIR/cycle-manifest-update.json" >/dev/null
   (
     cd "$ROOT"
-    cargo run --quiet --manifest-path runtime/runtime/Cargo.toml --bin runtime -- verify \
+    "$RUNTIME_BIN" verify \
       --manifest "$RUNTIME_DIR/cycle-manifest-update.json" \
       --pinned-public-key "$PINNED_PUBLIC_KEY" > "$RUNTIME_DIR/cycle-runtime-verify-update.json"
   )
@@ -1051,7 +1067,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
       export LAUNCHER_RESOLUTION_WIDTH=854
       export LAUNCHER_RESOLUTION_HEIGHT=480
       xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
-        cargo run --quiet --manifest-path runtime/runtime/Cargo.toml --bin runtime -- launch \
+        "$RUNTIME_BIN" launch \
           --manifest "$manifest" --pinned-public-key "$PINNED_PUBLIC_KEY" \
           --root "$RUNTIME_DIR/cycle-client" --java "$JAVA_BIN" \
           --username "$PLAYER_USERNAME" \
@@ -1081,7 +1097,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
   python3 "$ROOT/e2e/scripts/game_cycle.py" finalize \
     --root "$ROOT" --work "$RUNTIME_DIR" --version "$VERSION" \
     --profile "$PROFILE_ID" --player "$PLAYER_USERNAME" \
-    --java "$JAVA_BIN" --runtime "$ROOT/runtime/runtime/target/debug/runtime" \
+    --java "$JAVA_BIN" --runtime "$RUNTIME_BIN" \
     --bridge "$ROOT/artifacts/plugins/launcher-paper-bridge-${VERSION}.jar"
 fi
 

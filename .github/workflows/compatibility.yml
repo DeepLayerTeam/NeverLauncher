@@ -37,6 +37,7 @@ jobs:
           python3 e2e/scripts/test_vanilla_1171_resource_ready_proxy.py
           python3 e2e/scripts/test_bridge_heartbeat.py
           python3 e2e/scripts/test_minecraft_e2e_trust.py
+          python3 scripts/compatibility/test_certify_jre.py
           python3 e2e/scripts/test_record_serverbridge_runtime.py
           python3 e2e/scripts/test_live_join.py
           python3 e2e/scripts/test_observe_loader_native.py
@@ -88,11 +89,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          java_path="$(command -v java)"
+          # setup-java exports JAVA_HOME for the selected distribution. On macOS
+          # command -v can instead select /usr/bin/java (the system launcher).
+          : "${JAVA_HOME:?setup-java did not provide JAVA_HOME}"
           if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
-            java_path="$(cygpath -m "$java_path")"
-            [[ "${java_path,,}" == *.exe ]] || java_path="${java_path}.exe"
+            java_path="$(cygpath -m "$JAVA_HOME")/bin/java.exe"
+          else
+            java_path="$JAVA_HOME/bin/java"
           fi
+          # Resolve symlinks and validate the installed JVM before saving its path.
+          java_path="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve(strict=True).as_posix())' "$java_path")"
+          python3 scripts/compatibility/certify-jre.py \
+            --java "$java_path" --major '${{ matrix.javaMajor }}' \
+            --os '${{ matrix.os }}' --arch '${{ matrix.arch }}' \
+            --output "$RUNNER_TEMP/target-java-preflight.json"
           printf 'LAUNCHER_E2E_JAVA=%s\n' "$java_path" >> "$GITHUB_ENV"
       - name: Восстановление Java 21 для инструментов загрузчика и Gradle
         # Сертификация Vanilla запускает только Go, Rust и уже закреплённую целевую
@@ -338,11 +348,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          java_path="$(command -v java)"
+          # setup-java exports JAVA_HOME for the selected distribution. On macOS
+          # command -v can instead select /usr/bin/java (the system launcher).
+          : "${JAVA_HOME:?setup-java did not provide JAVA_HOME}"
           if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
-            java_path="$(cygpath -m "$java_path")"
-            [[ "${java_path,,}" == *.exe ]] || java_path="${java_path}.exe"
+            java_path="$(cygpath -m "$JAVA_HOME")/bin/java.exe"
+          else
+            java_path="$JAVA_HOME/bin/java"
           fi
+          # Resolve symlinks and validate the installed JVM before saving its path.
+          java_path="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve(strict=True).as_posix())' "$java_path")"
+          python3 scripts/compatibility/certify-jre.py \
+            --java "$java_path" --major '${{ matrix.javaMajor }}' \
+            --os '${{ matrix.os }}' --arch '${{ matrix.arch }}' \
+            --output "$RUNNER_TEMP/target-java-preflight.json"
           printf 'LAUNCHER_E2E_JAVA=%s\n' "$java_path" >> "$GITHUB_ENV"
       - name: Восстановление Java 21 для инструментов загрузчика и Gradle
         # Сертификация Vanilla запускает только Go, Rust и уже закреплённую целевую
