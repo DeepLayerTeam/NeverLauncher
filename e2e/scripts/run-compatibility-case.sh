@@ -413,17 +413,41 @@ else:
         native_server = read("loader-native-server.json") or {}
         native_client = read("loader-native-client.json") or {}
         native_health = read("health-loader-native.json") or {}
+        witness_path = runtime / "loader-native-witness.json"
+        native_client_path = runtime / "loader-native-client.json"
+        # Revalidate the original evidence rather than converting Runtime's
+        # inconclusive GUI result into a synthetic pass.
+        sys.path.insert(0, str(root / "e2e/scripts"))
+        from observe_loader_native import verify as verify_native_witness
+        try:
+            native_witness = verify_native_witness(
+                native_client_path, witness_path, native_server.get("clientProfileId"),
+                java_major, native_server.get("serverPort"))
+            native_witness_valid = (
+                native_witness.get("containerId") == native_server.get("containerId")
+                and native_server.get("witnessSha256") == file_sha256(witness_path)
+                and native_server.get("clientEvidenceSha256") == file_sha256(native_client_path)
+            )
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError):
+            native_witness_valid = False
         checks.update({
             "loaderNativeServer": native_server.get("status") == "passed" and native_server.get("loader") == loader and native_server.get("minecraftVersion") == minecraft,
             "loaderVersionMatched": native_server.get("resolvedLoaderVersion") == resolved and native_server.get("resolvedLoaderVersion") not in ("", "latest", "latest-stable", "stable", "recommended"),
             "loaderServerHealthy": native_server.get("serverHealthy") is True and native_health.get("Status") == "healthy" and native_health.get("FailingStreak") == 0,
-            "loaderNativeClientJoin": native_server.get("clientJoined") is True and native_client.get("status") == "passed" and native_client.get("matchingServer") == "127.0.0.1" and int(native_client.get("matchingServerPort") or 0) > 0 and native_client.get("mainClass") == native_server.get("clientMainClass"),
+            "loaderNativeClientJoin": (
+                native_witness_valid and native_server.get("clientJoined") is True
+                and native_server.get("playerOnlineViaRcon") is True
+                and native_server.get("worldTicksAdvanced") is True
+                and native_client.get("matchingServer") == "127.0.0.1"
+                and native_client.get("matchingServerPort") == native_server.get("serverPort")
+                and native_client.get("mainClass") == native_server.get("clientMainClass")
+            ),
         })
     manifest_loader = str((manifest.get("minecraft") or {}).get("loader", ""))
     evidence_files = [name for name in [
         "result.json", "materialized-client-verify.json", "manifest.json", "runtime-verify.json",
         "runtime-sync.json", "runtime-launch-minecraft.json", "health-paper.json", "bridge-diagnostics.json",
-        f"{loader}-resolution-lock.json", "loader-native-server.json", "loader-native-client.json",
+        f"{loader}-resolution-lock.json", "loader-native-server.json", "loader-native-client.json", "loader-native-witness.json",
         "loader-native-server.log", "loader-native-server-artifacts.txt", "loader-native-server-process.txt", "health-loader-native.json"
     ] if (runtime / name).is_file()]
 

@@ -4476,7 +4476,7 @@ if tuple(int(p) for p in VERSION.split("-")[0].split("+")[0].split(".")[:3]) >= 
         "QUILT_LOADER_VERSION",
         "FORGE_VERSION",
         "NEOFORGE_VERSION",
-        '"25580:25565"',
+        '"127.0.0.1:25580:25565"',
     ]:
         if required not in native_compose_0178:
             fail(f"Неполная реализация «0.17.8 нативный выделенный сервер загрузчика»: {required}")

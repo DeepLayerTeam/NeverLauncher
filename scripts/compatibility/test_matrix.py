@@ -124,6 +124,7 @@ class MatrixToolTests(unittest.TestCase):
                 [
                     "loader-native-server.json",
                     "loader-native-client.json",
+                    "loader-native-witness.json",
                     "loader-native-server.log",
                     "loader-native-server-artifacts.txt",
                     "loader-native-server-process.txt",
@@ -1295,6 +1296,19 @@ class MatrixToolTests(unittest.TestCase):
                         for item in result["evidence"]["files"]
                         if item != "loader-native-server.json"
                     ]
+
+            proc = self.aggregate(path, doc, mutate)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("Неполный набор файлов доказательств", proc.stderr)
+
+    def test_aggregate_rejects_missing_loader_native_witness(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            doc = self.target_doc()
+
+            def mutate(target: dict, result: dict) -> None:
+                if target["id"] == "fabric-1.21.1-linux-x64":
+                    result["evidence"]["files"].remove("loader-native-witness.json")
 
             proc = self.aggregate(path, doc, mutate)
             self.assertNotEqual(proc.returncode, 0)

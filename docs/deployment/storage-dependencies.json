@@ -1107,12 +1107,12 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 139,
+          "line": 140,
           "evidence": "jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 388,
+          "line": 390,
           "evidence": "jq postgresql-client xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         }
       ]
@@ -8287,7 +8287,7 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 494,
+          "line": 495,
           "evidence": "e2e-postgres: {}"
         }
       ]

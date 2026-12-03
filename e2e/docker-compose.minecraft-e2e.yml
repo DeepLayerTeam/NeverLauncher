@@ -472,7 +472,8 @@ services:
       NEOFORGE_VERSION: ${LAUNCHER_E2E_NATIVE_LOADER_VERSION:-}
       ONLINE_MODE: "FALSE"
       MEMORY: 768M
-      ENABLE_RCON: "false"
+      ENABLE_RCON: "true"
+      RCON_PASSWORD: ${LAUNCHER_E2E_RCON_PASSWORD:?для сквозной E2E-проверки требуется закрытый пароль RCON}
       SPAWN_PROTECTION: "0"
       ENABLE_AUTOPAUSE: "false"
       ENABLE_AUTOSTOP: "false"
@@ -486,7 +487,7 @@ services:
       retries: 90
       start_period: 150s
     ports:
-      - "25580:25565"
+      - "127.0.0.1:25580:25565"
     volumes:
       - ./runtime/loader-native-server:/data
 

@@ -104,7 +104,10 @@ printf '[loader-native] Запуск реального клиента %s с п�
 export LAUNCHER_RESOLUTION_WIDTH=854
 export LAUNCHER_RESOLUTION_HEIGHT=480
 export LIBGL_ALWAYS_SOFTWARE=1
-xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+python3 "$ROOT/e2e/scripts/observe_loader_native.py" \
+  --container "$CONTAINER_ID" --profile "$CLIENT_PROFILE_ID" --seconds "$MAX_RUNTIME_SECONDS" \
+  --client "$RUNTIME_DIR/loader-native-client.json" --witness "$RUNTIME_DIR/loader-native-witness.json" -- \
+  xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
   cargo run --quiet --manifest-path "$ROOT/runtime/runtime/Cargo.toml" --bin runtime -- certify-vanilla \
     --root "$RUNTIME_DIR/materialized-client" \
     --version "$CLIENT_PROFILE_ID" \
@@ -112,8 +115,7 @@ xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
     --required-java-major "$JAVA_MAJOR" \
     --max-runtime-seconds "$MAX_RUNTIME_SECONDS" \
     --server 127.0.0.1 \
-    --server-port "$SERVER_PORT" \
-    > "$RUNTIME_DIR/loader-native-client.json"
+    --server-port "$SERVER_PORT"
 
 JOINED=false
 for _ in $(seq 1 30); do
@@ -123,22 +125,30 @@ for _ in $(seq 1 30); do
 done
 [[ "$JOINED" == true ]] || { echo "[loader-native] настоящий клиент не подключился к серверу загрузчика" >&2; tail -200 "$RUNTIME_DIR/loader-native-server.log" >&2; exit 1; }
 
+# Recheck the same container after client shutdown, not merely its startup health.
+[[ "$(compose ps -q loader-native)" == "$CONTAINER_ID" ]] || { echo '[loader-native] контейнер сервера изменился' >&2; exit 1; }
+docker inspect --format '{{json .State.Health}}' "$CONTAINER_ID" > "$RUNTIME_DIR/health-loader-native.json"
+jq -e '.Status == "healthy" and .FailingStreak == 0' "$RUNTIME_DIR/health-loader-native.json" >/dev/null
 IMAGE_REF="$(docker inspect --format '{{.Config.Image}}' "$CONTAINER_ID")"
 IMAGE_ID="$(docker inspect --format '{{.Image}}' "$CONTAINER_ID")"
 PROCESS_ARGS="$(docker top "$CONTAINER_ID" -eo args 2>/dev/null | tail -n +2 || true)"
 printf '%s\n' "$PROCESS_ARGS" > "$RUNTIME_DIR/loader-native-server-process.txt"
 
-python3 - "$RUNTIME_DIR/loader-native-client.json" "$RUNTIME_DIR/loader-native-server.log" "$RUNTIME_DIR/loader-native-server-artifacts.txt" "$RUNTIME_DIR/health-loader-native.json" "$RUNTIME_DIR/loader-native-server.json" "$LOADER" "$MINECRAFT_VERSION" "$LOADER_VERSION" "$CLIENT_PROFILE_ID" "$JAVA_MAJOR" "$SERVER_PORT" "$IMAGE_REF" "$IMAGE_ID" <<'PY'
+PYTHONPATH="$ROOT/e2e/scripts" python3 - "$RUNTIME_DIR/loader-native-witness.json" "$CONTAINER_ID" "$RUNTIME_DIR/loader-native-client.json" "$RUNTIME_DIR/loader-native-server.log" "$RUNTIME_DIR/loader-native-server-artifacts.txt" "$RUNTIME_DIR/health-loader-native.json" "$RUNTIME_DIR/loader-native-server.json" "$LOADER" "$MINECRAFT_VERSION" "$LOADER_VERSION" "$CLIENT_PROFILE_ID" "$JAVA_MAJOR" "$SERVER_PORT" "$IMAGE_REF" "$IMAGE_ID" <<'PY'
 import hashlib,json,re,sys
-client_p,log_p,art_p,health_p,out_p,loader,mc,loader_ver,profile,java,port,image_ref,image_id=sys.argv[1:]
+from pathlib import Path
+from observe_loader_native import verify
+from staged_matching import CRASH
+witness_p,container_id,client_p,log_p,art_p,health_p,out_p,loader,mc,loader_ver,profile,java,port,image_ref,image_id=sys.argv[1:]
 java=int(java); port=int(port)
 client=json.load(open(client_p,encoding='utf-8'))
 health=json.load(open(health_p,encoding='utf-8'))
 log_raw=open(log_p,'rb').read(); art_raw=open(art_p,'rb').read()
 log=log_raw.decode('utf-8','replace')
 paths=[x for x in art_raw.decode('utf-8','replace').splitlines() if x]
-if client.get('status')!='passed' or client.get('minecraftVersion')!=profile:
-    raise SystemExit('Сертификация нативного клиента загрузчика не пройдена')
+witness=verify(Path(client_p), Path(witness_p), profile, java, port)
+if witness.get('containerId') != container_id or CRASH.search(log):
+    raise SystemExit('Нативный сервер завершился ошибкой или не совпадает с наблюдением')
 if client.get('requiredJavaMajor')!=java or client.get('detectedJavaMajor')!=java:
     raise SystemExit('Версия Java нативного клиента загрузчика не совпадает')
 if client.get('matchingServer')!='127.0.0.1' or client.get('matchingServerPort')!=port:
@@ -164,7 +174,9 @@ payload={
  'serverPort':port,'serverImage':image_ref,'serverImageId':image_id,
  'loaderArtifactCount':len(paths),'loaderArtifactsSha256':hashlib.sha256(art_raw).hexdigest(),
  'serverLogSha256':hashlib.sha256(log_raw).hexdigest(),'clientEvidenceSha256':hashlib.sha256(open(client_p,'rb').read()).hexdigest(),
- 'nativeHandshake':'actual-client-joined-dedicated-loader-server'
+ 'nativeHandshake':'actual-client-joined-dedicated-loader-server',
+ 'containerId':container_id,'playerOnlineViaRcon':True,'worldTicksAdvanced':True,
+ 'witnessSha256':hashlib.sha256(open(witness_p,'rb').read()).hexdigest()
 }
 open(out_p,'w',encoding='utf-8').write(json.dumps(payload,indent=2,ensure_ascii=False)+'\n')
 PY

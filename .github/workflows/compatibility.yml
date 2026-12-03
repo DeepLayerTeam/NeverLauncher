@@ -38,6 +38,7 @@ jobs:
           python3 e2e/scripts/test_bridge_heartbeat.py
           python3 e2e/scripts/test_record_serverbridge_runtime.py
           python3 e2e/scripts/test_live_join.py
+          python3 e2e/scripts/test_observe_loader_native.py
           python3 e2e/scripts/test_fetch_server_bundle.py
           python3 e2e/scripts/test_prepare_server_bundle.py
           python3 e2e/scripts/test_build_server_candidates.py
@@ -268,6 +269,7 @@ jobs:
             e2e/runtime/neoforge-resolution-lock.json
             e2e/runtime/loader-native-server.json
             e2e/runtime/loader-native-client.json
+            e2e/runtime/loader-native-witness.json
             e2e/runtime/loader-native-server.log
             e2e/runtime/loader-native-server-artifacts.txt
             e2e/runtime/loader-native-server-process.txt
@@ -516,6 +518,7 @@ jobs:
             e2e/runtime/neoforge-resolution-lock.json
             e2e/runtime/loader-native-server.json
             e2e/runtime/loader-native-client.json
+            e2e/runtime/loader-native-witness.json
             e2e/runtime/loader-native-server.log
             e2e/runtime/loader-native-server-artifacts.txt
             e2e/runtime/loader-native-server-process.txt

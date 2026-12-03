@@ -32,7 +32,7 @@ require(
         "QUILT_LOADER_VERSION",
         "FORGE_VERSION",
         "NEOFORGE_VERSION",
-        '"25580:25565"',
+        '"127.0.0.1:25580:25565"',
         "mc-health",
         "./runtime/loader-native-server:/data",
     ],

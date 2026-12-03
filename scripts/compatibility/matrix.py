@@ -1447,6 +1447,7 @@ def verify_result(
             mandatory_files = set(mandatory_files) | {
                 "loader-native-server.json",
                 "loader-native-client.json",
+                "loader-native-witness.json",
                 "loader-native-server.log",
                 "loader-native-server-artifacts.txt",
                 "loader-native-server-process.txt",
