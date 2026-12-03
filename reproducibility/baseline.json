@@ -105,8 +105,8 @@
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "18489f110a740f283fef4b02285d8e4e1a50dec6462ad284b9fa4fa1663aa5ea",
-      "size": 99037
+      "sha256": "3e0c9ccf0346be422d3f600fb6b1409f860d54a8e776584473a69e78992fd627",
+      "size": 99127
     },
     ".github/workflows/client-factory.yml": {
       "sha256": "247fc31042e1a2bd180e5fdf9a37798924285a5d402b9381f20d0684d5d99635",
@@ -121,8 +121,8 @@
       "size": 4617
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "76e7321e900a130aaf89e7e28b68a0f60876a3586a7f092e13fb2ae96a28e230",
-      "size": 37532
+      "sha256": "f1020699ad3c8e8979f16bbf036d0ae7524e6d3e7cf120b30c36b36e551ea355",
+      "size": 37590
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",
@@ -977,12 +977,12 @@
       "size": 5472
     },
     "e2e/scripts/lib/live-join.sh": {
-      "sha256": "fca3bef7a37d237ef2b98ab1e5033650c774d751aba2f1fb1923663c92a83285",
-      "size": 7113
+      "sha256": "dec828a804ae843c2fb4f70fc4a912344956cf9357bced67a6e49e3312ef3e95",
+      "size": 7263
     },
     "e2e/scripts/live_join.py": {
-      "sha256": "281e67796dd94764b6363b991caa59573fa91cf3603fcf3403d20247bdaed21e",
-      "size": 21847
+      "sha256": "c9b43021b603008f01833cea6dc0fedc07701c5a92ac38932f0fd2d3c328ffa3",
+      "size": 21340
     },
     "e2e/scripts/merge_server_candidates.py": {
       "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
@@ -1017,12 +1017,12 @@
       "size": 12791
     },
     "e2e/scripts/run-minecraft-e2e.sh": {
-      "sha256": "499fbe965f7d51a39ed67095d50351aac8bb4dae4cfb086ff66c7b451a8d5e4b",
-      "size": 88556
+      "sha256": "e66f91d21a1a2410bcf53286c0dce01bc82840b9cf25edca407970c9d03a4d64",
+      "size": 90643
     },
     "e2e/scripts/staged_matching.py": {
-      "sha256": "6c6106e0689ed8dd02534d66de897e02193a7350612a26185652ba26424b962d",
-      "size": 34795
+      "sha256": "a8b68882a8e436cc679859c8e2985bbb80f340065aac2c48371b093d2381d765",
+      "size": 36164
     },
     "e2e/scripts/test_bridge_heartbeat.py": {
       "sha256": "bf8ced6fffb92359f8912293feec88c1ff9ddbb65512b358a54ae63e0bcf2911",
@@ -1037,12 +1037,16 @@
       "size": 8562
     },
     "e2e/scripts/test_live_join.py": {
-      "sha256": "a7e828914628114d631e76f35e44a2e10fa9856862d643d916772faa66db1d6a",
-      "size": 13909
+      "sha256": "178763553b40bf558e1eee0af50ef7fea9d92f375f175dbc20f6e9c250f83aa5",
+      "size": 15409
     },
     "e2e/scripts/test_merge_server_candidates.py": {
       "sha256": "be767a789cfc1b94ab3d530144c8d6967b8f500380a743337205c124adb03fbf",
       "size": 3137
+    },
+    "e2e/scripts/test_minecraft_e2e_trust.py": {
+      "sha256": "3624c25e1f67e158b50b4a8a4476a0d45c01735ee289fe031f6088e682c9c3d2",
+      "size": 5806
     },
     "e2e/scripts/test_observe_loader_native.py": {
       "sha256": "33e9b70f2392ac560388d62a0664cb6a225982d5bb3489a72b12354217ab2a4a",
@@ -1365,8 +1369,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "7e5f666e11cec3e6b5707837c6b6d96ec739d02e6c38686c1ec4065ac0c0c9e7",
-      "size": 9893
+      "sha256": "141b6373d7b57ed3c360c7bb8cd0f97fe5a66fe6ff0a120889c1c35106bf385e",
+      "size": 9940
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

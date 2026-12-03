@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Exercise the actual Minecraft E2E fixture setup; no game/hardware certification."""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import unittest
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+SCRIPT = (HERE / 'run-minecraft-e2e.sh').read_text(encoding='utf-8')
+DEVICE = (HERE / 'run-device-trust-e2e.sh').read_text(encoding='utf-8')
+VERSION = (ROOT / 'VERSION').read_text().strip()
+
+
+def shell(body, *args):
+    return subprocess.run(['bash', '-euo', 'pipefail', '-c', body, 'test', *args],
+                          capture_output=True, text=True, timeout=15)
+
+
+def policy(script):
+    line = next(s for s in script.splitlines() if s.startswith('GUARD_RELEASE_ALLOWLIST_JSON='))
+    result = shell('VERSION="$1"; GUARD_SHA=$(printf "a%.0s" {1..64}); '
+                   'LAUNCHER_SHA=$(printf "b%.0s" {1..64});\n' + line +
+                   '\nprintf "%s" "$GUARD_RELEASE_ALLOWLIST_JSON"', VERSION)
+    if result.returncode:
+        raise RuntimeError(result.stderr)
+    return json.loads(result.stdout)
+
+
+class MinecraftE2ETrustTests(unittest.TestCase):
+    def test_policy_matches_device_trust_and_requires_windows_runtime_profile(self):
+        generated = policy(SCRIPT)
+        self.assertEqual(generated, policy(DEVICE))
+        self.assertEqual(generated['schemaVersion'], '2.0')
+        self.assertEqual(set(generated['releases']), {VERSION})
+        release = generated['releases'][VERSION]
+        self.assertEqual(release['protocolVersion'], 4)
+        platforms = release['platforms']
+        self.assertEqual(set(platforms), {'windows', 'linux', 'macos'})
+        self.assertEqual(platforms['windows']['runtimeProfiles'],
+                         [{'javaMajor': 21, 'moduleSetSha256': 'd' * 64}])
+        self.assertTrue(platforms['windows']['artifacts'][0]['requireAuthenticode'])
+        self.assertEqual(platforms['linux']['artifacts'],
+                         [{'guardSha256': 'a' * 64, 'launcherSha256': 'b' * 64}])
+
+    def test_distinct_private_rsa_fixture_and_readonly_mount(self):
+        # Exercise the actual generation commands without privileged chown in
+        # the unit test. The complete setup chowns to the API's 10001 UID.
+        start = SCRIPT.index('(umask 077; openssl genpkey')
+        end = SCRIPT.index('if [[ "$(id -u)"', start)
+        generation = SCRIPT[start:end]
+        with tempfile.TemporaryDirectory() as tmp:
+            keys = []
+            for i in range(2):
+                key = Path(tmp) / f'key-{i}.pem'
+                result = shell('YGGDRASIL_RSA_KEY="$1"\n' + generation +
+                               '\nprintf "%s" "$YGGDRASIL_PUBLIC_KEY"', str(key))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(key.stat().st_mode & 0o777, 0o400)
+                self.assertIn('BEGIN PUBLIC KEY', result.stdout)
+                self.assertNotIn('PRIVATE KEY', result.stdout)
+                keys.append(result.stdout)
+            self.assertNotEqual(*keys)
+        self.assertIn('chown 10001:10001 "$YGGDRASIL_RSA_KEY"', SCRIPT)
+        self.assertIn("'$YGGDRASIL_RSA_KEY:/run/launcher-e2e/yggdrasil-signing.pem:ro'", SCRIPT)
+        self.assertIn("LAUNCHER_YGGDRASIL_RSA_KEY_FILE: '/run/launcher-e2e/yggdrasil-signing.pem'", SCRIPT)
+        self.assertIn('mktemp -d /tmp/launcher-minecraft-e2e-rsa.', SCRIPT)
+
+    def test_public_signer_preflight_accepts_only_expected_key_and_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = Path(tmp) / 'signing.pem'
+            subprocess.run(['openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt',
+                            'rsa_keygen_bits:2048', '-out', str(key)],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            public = subprocess.check_output(['openssl', 'pkey', '-in', str(key), '-pubout'], text=True).rstrip('\n')
+            start = SCRIPT.index('YGGDRASIL_METADATA="$(curl')
+            end = SCRIPT.index("printf '[e2e] однократная", start)
+            preflight = SCRIPT[start:end]
+            response = {'meta': {'implementationVersion': VERSION}, 'signaturePublickey': public + '\n'}
+
+            class Handler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps(response).encode())
+
+                def log_message(self, *_):
+                    pass
+
+            with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    url = f'http://127.0.0.1:{server.server_port}'
+                    body = 'API="$1"; VERSION="$2"; YGGDRASIL_PUBLIC_KEY="$3"; E2E_USER_AGENT=regression\n' + preflight
+                    self.assertEqual(shell(body, url, VERSION, public).returncode, 0)
+                    response['signaturePublickey'] = 'another-key'
+                    self.assertNotEqual(shell(body, url, VERSION, public).returncode, 0)
+                    response['signaturePublickey'] = public
+                    response['meta']['implementationVersion'] = '0.0.0'
+                    self.assertNotEqual(shell(body, url, VERSION, public).returncode, 0)
+                finally:
+                    server.shutdown()
+                    thread.join(timeout=3)
+        self.assertLess(SCRIPT.index('YGGDRASIL_METADATA='), SCRIPT.index('publish-client-package.py'))
+
+
+if __name__ == '__main__':
+    unittest.main()

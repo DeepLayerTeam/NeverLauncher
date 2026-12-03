@@ -14,7 +14,9 @@ certification_live_cleanup() {
     # и в Windows Git Bash, где SIGTERM может обойти блоки finally Python.
     : > "$ROOT/e2e/runtime/live-server-stop.request"
     local attempt
-    for ((attempt=0;attempt<120;attempt++)); do
+    # The coordinator can spend 60 s waiting for a clean JVM exit, plus
+    # RCON/cleanup and final log hashing. Do not interrupt its receipt write.
+    for ((attempt=0;attempt<400;attempt++)); do
       kill -0 "$LIVE_JOIN_DAEMON_PID" 2>/dev/null || break
       sleep 0.25
     done

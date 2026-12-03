@@ -183,16 +183,10 @@ def serve(args):
                            and server.process.poll() is None
                            and (runtime / 'live-server-witness.json').is_file())
         if healthy_at_stop:
-            # Попросите НАСТОЯЩУЮ серверную JVM сохранить данные и завершиться через аутентифицированный
-            # RCON; убитый процесс или аварийно завершившийся сервер не должны получать PASS.
-            try:
-                server.rcon.query('stop')
-            except (OSError, ValueError, RuntimeError, PermissionError, ConnectionError):
-                pass  # При штатной остановке сервера сокет RCON может закрыться.
-            try:
-                healthy_at_stop = server.process.wait(timeout=30) == 0
-            except __import__('subprocess').TimeoutExpired:
-                healthy_at_stop = False
+            # The private JVM console avoids old Minecraft RCON shutdown
+            # deadlocks; wrappers retain authenticated RCON shutdown. Only a
+            # normal exit of this same process can produce a stopped receipt.
+            healthy_at_stop = server.stop_gracefully(timeout=60)
         server.close()
         if healthy_at_stop:
             atomically_write(runtime / 'live-server-stopped.json', {

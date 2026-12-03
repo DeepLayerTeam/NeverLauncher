@@ -666,6 +666,7 @@ jobs:
         run: |
           python3 -m unittest discover -s serverbridge/tests -p 'test_live_matrix.py' -v
           python3 -m unittest discover -s e2e/scripts -p 'test_record_serverbridge_runtime.py' -v
+          python3 -m unittest discover -s e2e/scripts -p 'test_minecraft_e2e_trust.py' -v
           python3 -m unittest discover -s scripts/ga -p 'test_accept_network_release.py' -v
 
   containers:

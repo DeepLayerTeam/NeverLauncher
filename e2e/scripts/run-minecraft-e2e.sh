@@ -104,15 +104,32 @@ fi
 rm -rf "$RUNTIME_DIR"
 GUARD_SHA="$(printf 'a%.0s' {1..64})"
 LAUNCHER_SHA="$(printf 'b%.0s' {1..64})"
-GUARD_RELEASE_ALLOWLIST_JSON="$(jq -cn --arg version "$VERSION" --arg guard "$GUARD_SHA" --arg launcher "$LAUNCHER_SHA" '{schemaVersion:"2.0",releases:{($version):{protocolVersion:4,platforms:{windows:{signingMode:"authenticode",artifacts:[{guardSha256:$guard,launcherSha256:$launcher,requireAuthenticode:true}]},linux:{signingMode:"integrity-only",artifacts:[{guardSha256:$guard,launcherSha256:$launcher}]},macos:{signingMode:"developer-id-notarized",artifacts:[{guardSha256:$guard,launcherSha256:$launcher}]}}}}}')"
+GUARD_RELEASE_ALLOWLIST_JSON="$(jq -cn --arg version "$VERSION" --arg guard "$GUARD_SHA" --arg launcher "$LAUNCHER_SHA" '{schemaVersion:"2.0",releases:{($version):{protocolVersion:4,platforms:{windows:{signingMode:"authenticode",artifacts:[{guardSha256:$guard,launcherSha256:$launcher,requireAuthenticode:true}],runtimeProfiles:[{javaMajor:21,moduleSetSha256:("d" * 64)}]},linux:{signingMode:"integrity-only",artifacts:[{guardSha256:$guard,launcherSha256:$launcher}]},macos:{signingMode:"developer-id-notarized",artifacts:[{guardSha256:$guard,launcherSha256:$launcher}]}}}}}')"
 mkdir -p "$RUNTIME_DIR/plugins/velocity" "$RUNTIME_DIR/plugins/bungeecord" "$RUNTIME_DIR/plugins/waterfall" "$RUNTIME_DIR/plugins/spigot" "$RUNTIME_DIR/plugins/paper" "$RUNTIME_DIR/plugins/purpur" "$RUNTIME_DIR/plugins/folia" "$RUNTIME_DIR/plugins/fabric" "$RUNTIME_DIR/plugins/forge" "$RUNTIME_DIR/plugins/neoforge" \
   "$RUNTIME_DIR/node-identities/velocity" "$RUNTIME_DIR/node-identities/bungeecord" "$RUNTIME_DIR/node-identities/waterfall" "$RUNTIME_DIR/node-identities/spigot" "$RUNTIME_DIR/node-identities/paper" "$RUNTIME_DIR/node-identities/purpur" "$RUNTIME_DIR/node-identities/folia" "$RUNTIME_DIR/node-identities/fabric" "$RUNTIME_DIR/node-identities/forge" "$RUNTIME_DIR/node-identities/neoforge" "$RUNTIME_DIR/node-keys" \
   "$RUNTIME_DIR/client" "$RUNTIME_DIR/materialized-client" "$RUNTIME_DIR/folia-runtime"
+# Fixture only: the API runs with production rules, including a separate RSA
+# signer for Yggdrasil. Keep its private key outside the Docker build context.
+YGGDRASIL_KEY_DIR="$(mktemp -d /tmp/launcher-minecraft-e2e-rsa.XXXXXXXX)"
+trap 'rm -rf -- "$YGGDRASIL_KEY_DIR"' EXIT
+YGGDRASIL_RSA_KEY="$YGGDRASIL_KEY_DIR/signing.pem"
+(umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$YGGDRASIL_RSA_KEY" >/dev/null 2>&1)
+YGGDRASIL_PUBLIC_KEY="$(openssl pkey -in "$YGGDRASIL_RSA_KEY" -pubout)"
+chmod 0400 "$YGGDRASIL_RSA_KEY"
+if [[ "$(id -u)" -eq 0 ]]; then
+  chown 10001:10001 "$YGGDRASIL_RSA_KEY"
+else
+  need sudo
+  sudo chown 10001:10001 "$YGGDRASIL_RSA_KEY"
+fi
 GUARD_POLICY_OVERRIDE="$RUNTIME_DIR/guard-policy.override.yml"
 cat > "$GUARD_POLICY_OVERRIDE" <<YAML
 services:
   launcher-api:
+    volumes:
+      - '$YGGDRASIL_RSA_KEY:/run/launcher-e2e/yggdrasil-signing.pem:ro'
     environment:
+      LAUNCHER_YGGDRASIL_RSA_KEY_FILE: '/run/launcher-e2e/yggdrasil-signing.pem'
       LAUNCHER_GUARD_RELEASE_ALLOWLIST_JSON: '$GUARD_RELEASE_ALLOWLIST_JSON'
 YAML
 write_env_file() {
@@ -136,7 +153,13 @@ write_env_file
 compose() { docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" -f "$GUARD_POLICY_OVERRIDE" "$@"; }
 cleanup() {
   if [[ "${LAUNCHER_E2E_KEEP:-0}" != "1" ]]; then
-    compose down -v --remove-orphans >/dev/null 2>&1 || true
+    if compose down -v --remove-orphans >/dev/null 2>&1; then
+      rm -rf -- "$YGGDRASIL_KEY_DIR"
+    else
+      printf '[e2e] Не удалось остановить Compose; сохранён каталог ключа %s\n' "$YGGDRASIL_KEY_DIR" >&2
+    fi
+  else
+    printf '[e2e] LAUNCHER_E2E_KEEP=1; сохранён каталог ключа %s\n' "$YGGDRASIL_KEY_DIR" >&2
   fi
 }
 trap cleanup EXIT
@@ -268,7 +291,17 @@ wait_log() {
 }
 json_post() {
   local url="$1" token="$2" body="$3"
-  curl -fsS -H "User-Agent: $E2E_USER_AGENT" -H 'Content-Type: application/json' ${token:+-H "Authorization: Bearer $token"} -d "$body" "$url"
+  local -a headers=(-H "User-Agent: $E2E_USER_AGENT" -H 'Content-Type: application/json')
+  [[ -z "$token" ]] || headers+=(-H "Authorization: Bearer $token")
+  # Do not retry one-time challenge completions and do not dump bodies/tokens.
+  local rc
+  if curl -fsS "${headers[@]}" -d "$body" "$url"; then
+    return 0
+  else
+    rc=$?
+    printf '[e2e] POST failed: %s (curl %s)\n' "${url%%\?*}" "$rc" >&2
+    return "$rc"
+  fi
 }
 sign_payload() {
   local algorithm="$1" key="$2" payload="$3" file="$RUNTIME_DIR/device-proof-$RANDOM-$RANDOM.txt"
@@ -557,6 +590,13 @@ wait_healthy postgres
 printf '[e2e] запуск API с промышленной конфигурацией и отключённой автоматической миграцией\n'
 compose up -d --build launcher-api
 wait_http "$API/health"
+# Verify the actual public signer before uploading the complete game package.
+# PEM is public, never print the private key or session credentials.
+YGGDRASIL_METADATA="$(curl -fsS -H "User-Agent: $E2E_USER_AGENT" "$API/")"
+jq -e --arg version "$VERSION" '.meta.implementationVersion == $version and (.signaturePublickey | type == "string")' <<<"$YGGDRASIL_METADATA" >/dev/null
+[[ "$(jq -er '.signaturePublickey' <<<"$YGGDRASIL_METADATA")" == "$YGGDRASIL_PUBLIC_KEY" ]] || {
+  echo '[e2e] Yggdrasil API не использует выделенный ключ подписи RSA' >&2; exit 1;
+}
 
 printf '[e2e] однократная начальная настройка и вход через канонический /api/v1\n'
 curl -fsS -H "User-Agent: $E2E_USER_AGENT" -H 'Content-Type: application/json' -H "X-Launcher-Bootstrap-Token: $BOOTSTRAP_TOKEN" \
@@ -812,7 +852,7 @@ joinedFirstServer:true
 pauseOnLostFocus:false
 OPTIONS
 
-printf '[e2e] создание аппаратно аттестованного сеанса Minecraft с привязкой к Guard для входа с проверкой целостности\n'
+printf '[e2e] протокольная проверка сеанса Minecraft с P-256 и Guard (фикстура, не нативная аппаратная аттестация)\n'
 HW_LOGIN="$(json_post "$API/api/v1/auth/login" '' "$(jq -cn --arg email "$ADMIN_EMAIL" --arg password "$ADMIN_PASSWORD" '{email:$email,password:$password,deviceId:"minecraft-compat-guard"}')")"
 HW_ACCESS_PRE="$(jq -er '.data.tokens.accessToken' <<<"$HW_LOGIN")"
 HW_USER_ID="$(jq -er '.data.session.userId' <<<"$HW_LOGIN")"

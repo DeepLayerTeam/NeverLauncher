@@ -3,6 +3,7 @@
 import hashlib
 import gzip
 import struct
+import subprocess
 import json
 from pathlib import Path
 import sys
@@ -64,6 +65,34 @@ class LiveJoinNegativeTests(unittest.TestCase):
         path.write_bytes(gzip.compress(data(99)[:-1]))
         with self.assertRaises(ValueError):
             read_legacy_world_time(path)
+
+    def test_private_console_shutdown_requires_clean_exit(self):
+        # Real subprocess lifecycle regression, not a Minecraft certificate.
+        for exit_code in (0, 7):
+            with self.subTest(exit_code=exit_code):
+                server = MatchingServer(self.root, 'java', 'cli', '1.14.4', 'vanilla', '')
+                server.process = subprocess.Popen(
+                    [sys.executable, '-c',
+                     'import sys; sys.exit(int(sys.argv[1]) if sys.stdin.readline() == "stop\\n" else 9)',
+                     str(exit_code)], stdin=subprocess.PIPE)
+                try:
+                    self.assertEqual(server.stop_gracefully(timeout=5), exit_code == 0)
+                    self.assertEqual(server.process.returncode, exit_code)
+                    self.assertFalse(server.stop_gracefully(timeout=1))  # no stale process
+                finally:
+                    server.close()
+
+    def test_hung_console_shutdown_does_not_certify_forced_kill(self):
+        from process_group import group_flags
+        server = MatchingServer(self.root, 'java', 'cli', '1.14.4', 'vanilla', '')
+        server.process = subprocess.Popen(
+            [sys.executable, '-c', 'import sys,time; sys.stdin.readline(); time.sleep(20)'],
+            stdin=subprocess.PIPE, **group_flags())
+        try:
+            self.assertFalse(server.stop_gracefully(timeout=0.2))
+            self.assertIsNone(server.process.poll())
+        finally:
+            server.close()
 
     def test_exact_server_bundle_pin_is_enforced(self):
         self.assertEqual(gate.load_pinned_bundle(self.args)[1], self.sha)

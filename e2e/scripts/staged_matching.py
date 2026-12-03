@@ -510,7 +510,9 @@ class MatchingServer:
         self.process = subprocess.Popen(
             command_line,
             cwd=self.root,
-            stdin=subprocess.DEVNULL,
+            # For a direct JVM retain its private console. Older servers can
+            # deadlock when an RCON handler itself initiates shutdown.
+            stdin=subprocess.DEVNULL if self.entry.endswith((".sh", ".bat")) else subprocess.PIPE,
             stdout=self.log_stream,
             stderr=subprocess.STDOUT,
             **group_flags(),
@@ -557,6 +559,31 @@ class MatchingServer:
             stream.seek(max(0, self.log_file.stat().st_size - 2 * 1024 * 1024))
             return stream.read().decode("utf-8", "replace")
 
+    def stop_gracefully(self, timeout=60):
+        """Request a normal shutdown of this exact server; never credit a kill."""
+        proc = self.process
+        if proc is None or proc.poll() is not None:
+            return False
+        if proc.stdin is not None:
+            # The direct JVM's console command is independent of the RCON
+            # listener being shut down. RCON is still required for live witness.
+            try:
+                proc.stdin.write(b"stop\n")
+                proc.stdin.flush()
+            except (OSError, ValueError):
+                return False
+        else:
+            try:
+                self.rcon.query("stop")
+            except (OSError, ValueError, RuntimeError, PermissionError, ConnectionError):
+                # Some server wrappers close the authenticated RCON connection
+                # as part of normal shutdown; the process must still exit zero.
+                pass
+        try:
+            return proc.wait(timeout=timeout) == 0
+        except subprocess.TimeoutExpired:
+            return False
+
     def close(self):
         import signal
 
@@ -575,6 +602,8 @@ class MatchingServer:
 
                     kill_tree(self.process)
                     self.process.wait(timeout=10)
+        if self.process and self.process.stdin is not None:
+            self.process.stdin.close()
         if self.log_stream:
             self.log_stream.close()
 
