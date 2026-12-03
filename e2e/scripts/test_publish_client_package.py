@@ -16,6 +16,26 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+class X11EnvironmentTests(unittest.TestCase):
+    def test_explicit_environment_survives_signed_settings_and_is_idempotent(self):
+        settings = {"runtime": {"launch": {"environmentAllowlist": ["LANG", "DISPLAY"]}}}
+        module.configure_x11_environment(settings)
+        module.configure_x11_environment(settings)
+        self.assertEqual(settings["runtime"]["launch"]["environmentAllowlist"],
+                         ["LANG", "DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "LIBGL_ALWAYS_SOFTWARE"])
+        self.assertNotIn("LD_PRELOAD", module.X11_E2E_ENV)
+        self.assertNotIn("JAVA_TOOL_OPTIONS", module.X11_E2E_ENV)
+
+    def test_invalid_existing_allowlist_is_rejected(self):
+        with self.assertRaises(RuntimeError):
+            module.configure_x11_environment({"runtime": {"launch": {"environmentAllowlist": "DISPLAY"}}})
+
+    def test_both_e2e_publications_request_x11_environment(self):
+        script = MODULE_PATH.with_name("run-minecraft-e2e.sh").read_text()
+        self.assertEqual(script.count('--quick-play "127.0.0.1:25571" --x11-e2e'), 2)
+        self.assertEqual(script.count('contains(["DISPLAY","XAUTHORITY","XDG_RUNTIME_DIR","LIBGL_ALWAYS_SOFTWARE"])'), 2)
+
+
 class SafeLocalTests(unittest.TestCase):
     def test_regular_file_inside_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

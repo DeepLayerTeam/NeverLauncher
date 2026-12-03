@@ -916,6 +916,14 @@
       "sha256": "57d23222708a39fd4a0a5c2394588d436ede2832d735987daec6420fe68a6782",
       "size": 58675
     },
+    "cli/cmd/launcher/jna_native.go": {
+      "sha256": "99169978db7ba9b54b475b004325eced7a45a5b1f027526de6ba104fa57a0c53",
+      "size": 3380
+    },
+    "cli/cmd/launcher/jna_native_test.go": {
+      "sha256": "064efc5b3dafb60672a0dcdafd14ced2cce690aafb743a67fbcdc1602012d3ed",
+      "size": 2895
+    },
     "cli/cmd/launcher/release_commands.go": {
       "sha256": "aa778af633040bc550ad2a16da126b4b3ea2f40728b61eabcb74c157e00ff2ff",
       "size": 85537
@@ -931,6 +939,14 @@
     "cli/cmd/launcher/templates/production.zip": {
       "sha256": "28ad298abb96b25f57e2503c6c13d48e8b14b85de50eb4350d47220b0112fab0",
       "size": 21316
+    },
+    "cli/cmd/launcher/vanilla_runtime.go": {
+      "sha256": "2b4675b3fa4f1962248ba96918b890a8d570585f0383ee7cda43fc9ef388ec57",
+      "size": 92997
+    },
+    "cli/cmd/launcher/vanilla_runtime_test.go": {
+      "sha256": "c4e680fef142bd1b50321f7be78758470db46291920d1e59b302922c0725ad91",
+      "size": 56804
     },
     "cli/go.mod": {
       "sha256": "b424cc4ce08130d52788bda84a843b32801676069e7aadea6b8d571bc8f110b2",
@@ -1001,8 +1017,8 @@
       "size": 6918
     },
     "e2e/scripts/publish-client-package.py": {
-      "sha256": "b312baa298ff26f294e12b8c08574505cc88e47462de3dab958df743a893fc3c",
-      "size": 26200
+      "sha256": "2e23cb59fc1f24b52f45b8c9755cc2aa3e06ad75a5d0590fb9a25a247fa0198e",
+      "size": 27328
     },
     "e2e/scripts/record-serverbridge-runtime.py": {
       "sha256": "3087fe46b82dffc5ff1465b433968a49062a3b0067f72bdbbd8ec8ddf44f3810",
@@ -1017,8 +1033,8 @@
       "size": 12791
     },
     "e2e/scripts/run-minecraft-e2e.sh": {
-      "sha256": "5ff2ef65e9bea42eb33d6cb79b0d24f7ce966b6a065836f37bf9f36120d0f48a",
-      "size": 91160
+      "sha256": "1506de320bf8d2236367255f07c96dc9a9c91c4d515189e1f8a45359088846e0",
+      "size": 91440
     },
     "e2e/scripts/staged_matching.py": {
       "sha256": "a8b68882a8e436cc679859c8e2985bbb80f340065aac2c48371b093d2381d765",
@@ -1059,6 +1075,10 @@
     "e2e/scripts/test_prepare_server_bundle.py": {
       "sha256": "e1fd2213435cc5c36e8db4eccc82de19cfb95682b9e133bee0873ef5e49c155a",
       "size": 2303
+    },
+    "e2e/scripts/test_publish_client_package.py": {
+      "sha256": "3f1826d1da64df5115036922434f931abf7cadd337b399108cf41004465d0087",
+      "size": 14543
     },
     "e2e/scripts/test_record_serverbridge_runtime.py": {
       "sha256": "40975bf79cdcc2a623453eedb0c76277ea1acd02f76f14767bd8c98bc1b8b07c",
@@ -1191,6 +1211,10 @@
     "runtime/runtime/Cargo.toml": {
       "sha256": "c1c980c0952775ef70597ec9c136301510b5bb1c27ff6716e863723b720ae7fe",
       "size": 1472
+    },
+    "runtime/runtime/src/lib.rs": {
+      "sha256": "f9464b4711bc66278e17a37038ce66b882bf42699a10e2032d178a3cb198c153",
+      "size": 149691
     },
     "schemas/openapi.yaml": {
       "sha256": "09da32e95857882b938711b5c16e4c757fac50023cd8ea57a5d07d45450492bc",
@@ -1377,8 +1401,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "78c426872948fe22535fa213ad46707ba1f5c55a343d97433065f55cccda1307",
-      "size": 10033
+      "sha256": "605b2076f37b48ab3b1cf492f1eb0fea23c34b05420c42133e5f9138f37f3885",
+      "size": 10289
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

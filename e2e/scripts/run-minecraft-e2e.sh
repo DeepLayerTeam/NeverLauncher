@@ -829,7 +829,7 @@ python3 "$ROOT/e2e/scripts/publish-client-package.py" \
   --token "$ACCESS_TOKEN" \
   --package "$CLIENT_PACKAGE" \
   --client-dir "$RUNTIME_DIR/materialized-client" \
-  --quick-play "127.0.0.1:25571" \
+  --quick-play "127.0.0.1:25571" --x11-e2e \
   --webauthn-helper "$WEBAUTHN" \
   --webauthn-state "$PASSKEY_STATE" \
   --passkey-counter-file "$RUNTIME_DIR/publish-passkey-sign-count.json" \
@@ -842,7 +842,7 @@ jq -e --arg channel "$E2E_CHANNEL" '.status == "published" and .channel == $chan
 MANIFEST_URL="$(jq -er '.manifestUrl' "$RUNTIME_DIR/published-client-package.json")"
 curl -fsS "$MANIFEST_URL" > "$RUNTIME_DIR/manifest.json"
 jq -e --arg channel "$E2E_CHANNEL" --arg key "$PINNED_PUBLIC_KEY" --arg version "$RELEASE_VERSION" --arg mc "$MINECRAFT_VERSION" --arg loader "$LOADER" --arg resolved "$RESOLVED_LOADER_VERSION" \
-  '.channel == $channel and .version == $version and .minecraft.version == $mc and .minecraft.loader == $loader and ((($loader == "vanilla") and ((.minecraft.loaderVersion // "") == "")) or (($loader != "vanilla") and .minecraft.loaderVersion == $resolved)) and .runtime.launch.classpathStrategy == "compatibility" and .signature.algorithm == "Ed25519" and .signature.publicKey == $key and (.signature.signature|length == 128)' \
+  '.channel == $channel and .version == $version and .minecraft.version == $mc and .minecraft.loader == $loader and ((($loader == "vanilla") and ((.minecraft.loaderVersion // "") == "")) or (($loader != "vanilla") and .minecraft.loaderVersion == $resolved)) and .runtime.launch.classpathStrategy == "compatibility" and ((.runtime.launch.environmentAllowlist // []) | contains(["DISPLAY","XAUTHORITY","XDG_RUNTIME_DIR","LIBGL_ALWAYS_SOFTWARE"])) and .signature.algorithm == "Ed25519" and .signature.publicKey == $key and (.signature.signature|length == 128)' \
   "$RUNTIME_DIR/manifest.json" >/dev/null
 
 printf '[e2e] проверка закреплённого ключа Ed25519 в Runtime → чистая синхронизация с Backend → запуск реального клиента Minecraft\n'
@@ -1020,7 +1020,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
     --api "$API" --token "$ACCESS_TOKEN" \
     --package "$RUNTIME_DIR/cycle-package-update.json" \
     --client-dir "$RUNTIME_DIR/materialized-client" \
-    --quick-play "127.0.0.1:25571" \
+    --quick-play "127.0.0.1:25571" --x11-e2e \
     --webauthn-helper "$WEBAUTHN" --webauthn-state "$PASSKEY_STATE" \
     --passkey-counter-file "$RUNTIME_DIR/publish-passkey-sign-count.json" \
     --refreshed-token-output "$RUNTIME_DIR/auth-token-after-update.private" \
@@ -1032,7 +1032,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
   UPDATE_URL="$(jq -er '.manifestUrl' "$RUNTIME_DIR/cycle-published-update.json")"
   curl -fsS "$UPDATE_URL" > "$RUNTIME_DIR/cycle-manifest-update.json"
   jq -e --arg channel "$E2E_CHANNEL" --arg version "${RELEASE_VERSION}-update" --arg key "$PINNED_PUBLIC_KEY" \
-    '.channel == $channel and .version == $version and .signature.algorithm == "Ed25519" and .signature.publicKey == $key' \
+    '.channel == $channel and .version == $version and ((.runtime.launch.environmentAllowlist // []) | contains(["DISPLAY","XAUTHORITY","XDG_RUNTIME_DIR","LIBGL_ALWAYS_SOFTWARE"])) and .signature.algorithm == "Ed25519" and .signature.publicKey == $key' \
     "$RUNTIME_DIR/cycle-manifest-update.json" >/dev/null
   (
     cd "$ROOT"

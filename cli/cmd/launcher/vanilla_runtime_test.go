@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha1"
+	"crypto/sha256"
+	"debug/elf"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -117,6 +119,23 @@ func TestInstallVanillaMaterializesVerifiedClient(t *testing.T) {
 		},
 		"logging": map[string]any{"client": map[string]any{"argument": "-Dlog4j.configurationFile=${path}", "file": map[string]any{"id": "client-test.xml", "url": base + "/logging.xml", "sha1": sha1hex(logging), "size": len(logging)}}},
 	}
+	// Exercise actual installVanilla -> buildClientPackage, not only extraction.
+	var jnaExpected []byte
+	if target.OS == "linux" && (target.Arch == "x86_64" || target.Arch == "aarch64") {
+		prefix, machine := "linux-x86-64", elf.EM_X86_64
+		if target.Arch == "aarch64" {
+			prefix, machine = "linux-aarch64", elf.EM_AARCH64
+		}
+		jnaExpected = jnaELF(machine)
+		jnaJar := testNamedNativeZip(t, "com/sun/jna/"+prefix+"/libjnidispatch.so", jnaExpected)
+		version["libraries"] = append(version["libraries"].([]any), map[string]any{
+			"name": "net.java.dev.jna:jna:5.14.0",
+			"downloads": map[string]any{"artifact": map[string]any{
+				"path": "net/java/dev/jna/jna/5.14.0/jna-5.14.0.jar", "url": base + "/jna.jar", "sha1": sha1hex(jnaJar), "size": len(jnaJar),
+			}},
+		})
+		mux.HandleFunc("/jna.jar", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(jnaJar) })
+	}
 	versionBytes, _ := json.Marshal(version)
 	manifest := MojangVersionManifest{
 		Latest:   map[string]string{"release": "test-vanilla", "snapshot": "test-vanilla"},
@@ -223,6 +242,19 @@ func TestInstallVanillaMaterializesVerifiedClient(t *testing.T) {
 	}
 	if packageManifest.ProjectID != "test-project" || packageManifest.Version != "1.0.0" {
 		t.Fatalf("Неожиданный состав созданного пакета: %+v", packageManifest)
+	}
+	if jnaExpected != nil {
+		jnaPath := "natives/" + target.OS + "/" + target.Arch + "/jna/5.14.0/libjnidispatch.so"
+		want := fmt.Sprintf("%x", sha256.Sum256(jnaExpected))
+		found := false
+		for _, f := range packageManifest.Files {
+			if f.Path == jnaPath {
+				found = f.Required && f.SHA256 == want && f.Size == int64(len(jnaExpected))
+			}
+		}
+		if !found {
+			t.Fatal("Подписываемый пакет не содержит проверенный обязательный модуль JNA")
+		}
 	}
 	seenLogging, seenNative := false, false
 	for _, file := range packageManifest.Files {

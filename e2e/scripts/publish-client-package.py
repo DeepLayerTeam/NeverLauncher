@@ -371,6 +371,19 @@ def safe_local(root: Path, relative: str) -> Path:
     return candidate
 
 
+# Только подписанный E2E-манифест определяет окружение X11. Не наследуйте
+# произвольные переменные процесса и не отключайте env_clear в Runtime.
+X11_E2E_ENV = ("DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "LIBGL_ALWAYS_SOFTWARE")
+
+def configure_x11_environment(settings: dict) -> None:
+    launch = settings.setdefault("runtime", {}).setdefault("launch", {})
+    existing = launch.get("environmentAllowlist", [])
+    if not isinstance(existing, list) or any(not isinstance(key, str) for key in existing):
+        raise RuntimeError("Некорректный environmentAllowlist пакета E2E")
+    # Сохранить явно настроенные переменные, не добавляя дубликаты.
+    launch["environmentAllowlist"] = list(dict.fromkeys([*existing, *X11_E2E_ENV]))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--api", required=True)
@@ -378,6 +391,7 @@ def main() -> int:
     parser.add_argument("--package", required=True, type=Path)
     parser.add_argument("--client-dir", required=True, type=Path)
     parser.add_argument("--quick-play", default="")
+    parser.add_argument("--x11-e2e", action="store_true", help="Закрепить окружение Xvfb в подписанном E2E-манифесте")
     parser.add_argument("--webauthn-helper", type=Path)
     parser.add_argument("--webauthn-state", type=Path)
     parser.add_argument("--passkey-counter-file", type=Path)
@@ -398,6 +412,8 @@ def main() -> int:
         game_args = list(minecraft.get("gameArgs") or [])
         game_args += ["--quickPlayMultiplayer", args.quick_play]
         minecraft["gameArgs"] = game_args
+    if args.x11_e2e:
+        configure_x11_environment(settings)
     runtime = settings.setdefault("runtime", {})
     runtime.setdefault(
         "memory", {"minimumMb": 512, "recommendedMb": 1024, "maximumMb": 1536}

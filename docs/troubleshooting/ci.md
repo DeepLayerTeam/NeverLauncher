@@ -358,3 +358,30 @@ stable. Для промышленной публикации настройте 
 `java.exe`), разрешают путь и проверяют major, ОС и архитектуру до экспорта
 `LAUNCHER_E2E_JAVA`. Сертификация повторяется непосредственно перед игровым
 сценарием. Смена Java для Gradle не меняет закреплённый путь клиента.
+
+
+### Linux: GLFW/Xvfb и подписанная JNA 5
+
+Если проверка Vanilla 1.21.1 завершилась `Failed to initialize GLFW`,
+сначала проверьте `runtime.launch.environmentAllowlist` **полученного подписанного**
+манифеста E2E: Xvfb требует `DISPLAY`, `XAUTHORITY`, а программный рендеринг —
+`LIBGL_ALWAYS_SOFTWARE`. Публикатор игрового E2E закрепляет их вместе с
+`XDG_RUNTIME_DIR` при `--x11-e2e` для обоих релизов. Наследование всех переменных
+окружения и отключение `env_clear` не требуются.
+
+При ошибке Linux Guard об удалённом исполняемом отображении `jna*.tmp` не
+разрешайте удалённые отображения памяти. CLI извлекает точный ELF
+`libjnidispatch.so` для Linux x86_64/aarch64 из проверенного JAR JNA 5,
+публикуя его в `natives/linux/<arch>/jna/<version>/` с SHA-256 в клиентском пакете.
+Для подписанного compatibility/mojang-манифеста Runtime выбирает версию из
+фактического classpath, проверяет обязательный файл и его SHA-256 до запуска,
+фиксирует `jna.boot.library.path`, `jna.nounpack` и `jna.nosys`. Существующие
+подписанные пакеты с JNA 5, где этого файла нет, требуют повторной материализации
+и подписи; добавление неподписанного файла вручную не является исправлением.
+Сторонние загрузчики с иной версией JNA, чем базовая Mojang, требуют отдельного
+проверяемого нативного артефакта для выбранной версии.
+
+Регрессии: `cd cli && go test ./cmd/launcher -run 'TestLinuxJNA|TestInstallVanillaMaterializesVerifiedClient'`;
+`python3 e2e/scripts/test_publish_client_package.py`; Linux Runtime: `cargo test
+--manifest-path runtime/runtime/Cargo.toml linux_jna_uses_only_required_signed_architecture_module`.
+Проверка настоящего клиента и непрерывной защиты остаётся обязательной в CI.

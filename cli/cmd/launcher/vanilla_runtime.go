@@ -750,6 +750,39 @@ func installVanilla(ctx context.Context, opts vanillaInstallOptions) (vanillaIns
 				break
 			}
 		}
+		// JNA обычно извлекает libjnidispatch во временный файл и удаляет
+		// его после dlopen. Guard запрещает удалённые исполняемые отображения.
+		// Сохраняем точный модуль из уже проверенного JAR в подписываемом дереве.
+		if !failed && target.OS == "linux" && (target.Arch == "x86_64" || target.Arch == "aarch64") {
+			for _, task := range taskList {
+				version := linuxJNAVersion(task.Path)
+				if task.Kind != "library" || version == "" || !containsString(task.TargetOS, target.OS) {
+					continue
+				}
+				archivePath := filepath.Join(opts.ClientDir, filepath.FromSlash(task.Path))
+				if ok, _, _ := existingFileMatchesSHA1(archivePath, task.SHA1, task.Size); !ok {
+					_ = os.RemoveAll(stagingDir)
+					return vanillaInstallResult{}, fmt.Errorf("JNA: исходный JAR не соответствует метаданным: %s", task.Path)
+				}
+				rel, err := materializeLinuxJNA(archivePath, stagingDir, version, target.Arch)
+				if err != nil {
+					_ = os.RemoveAll(stagingDir)
+					return vanillaInstallResult{}, fmt.Errorf("JNA %s (%s): %w", version, key, err)
+				}
+				sum, size, err := hashFile(filepath.Join(stagingDir, filepath.FromSlash(rel)))
+				if err != nil {
+					_ = os.RemoveAll(stagingDir)
+					return vanillaInstallResult{}, err
+				}
+				file := vanillaDownloadedFile{Path: filepath.ToSlash(filepath.Join("natives", target.OS, target.Arch, rel)), Kind: "native", Size: size, SHA256: sum, TargetOS: []string{target.OS}}
+				if _, exists := publishedNative[file.Path]; exists {
+					_ = os.RemoveAll(stagingDir)
+					return vanillaInstallResult{}, fmt.Errorf("Коллизия подписываемого модуля JNA: %s", file.Path)
+				}
+				publishedNative[file.Path] = file
+				publishFiles = append(publishFiles, file)
+			}
+		}
 		if failed {
 			_ = os.RemoveAll(stagingDir)
 			return vanillaInstallResult{}, fmt.Errorf("Ошибка: проверка хеша нативного тестового окружения %s", key)

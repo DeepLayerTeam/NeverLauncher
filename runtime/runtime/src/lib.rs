@@ -1420,6 +1420,26 @@ pub(crate) async fn create_launch_plan_with_credentials(manifest: &Manifest, roo
     if manifest.schema_version == "2.0" || manifest.schema_version == "3.0" {
         apply_explicit_paths_0223(manifest, root, &mut plan)?;
         component_actions_0245::apply_installed_actions(manifest, root, &mut plan)?;
+        #[cfg(target_os = "linux")]
+        if strategy == "compatibility" || strategy == "mojang" {
+            let natives_name = if !manifest.runtime.launch.natives_directory.trim().is_empty() {
+                manifest.runtime.launch.natives_directory.as_str()
+            } else if !manifest.directories.natives.trim().is_empty() {
+                manifest.directories.natives.as_str()
+            } else { "natives" };
+            let base = manifest_directory(root, natives_name, "natives")?;
+            let natives = signed_platform_natives_directory_0227(manifest, root, &base)?;
+            let canonical_root = root.canonicalize().map_err(|e| e.to_string())?;
+            let classpath = plan.classpath_entries.iter().chain(plan.modulepath_entries.iter())
+                .map(|path| Path::new(path).strip_prefix(root).or_else(|_| Path::new(path).strip_prefix(&canonical_root))
+                    .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+                    .map_err(|_| format!("JAR вне корня клиента: {path}")))
+                .collect::<Result<Vec<_>, _>>()?;
+            if let Some(native) = pin_signed_linux_jna(&mut plan.jvm_args, manifest, root, &natives, &classpath)? {
+                // The same pre-spawn hash/symlink validation as signed metadata.
+                verified_metadata_paths.push(native);
+            }
+        }
         verify_launch_inputs_0227(manifest, root, &plan, &verified_metadata_paths).await?;
         plan.environment_allowlist = manifest.runtime.launch.environment_allowlist.clone();
         plan.restrict_java_environment = true;
@@ -1459,6 +1479,40 @@ pub(crate) async fn create_launch_plan_with_credentials(manifest: &Manifest, roo
     }
     plan.command_preview = redacted_command_preview119(&plan, credentials.map(|c| c.access_token.as_str()));
     Ok(plan)
+}
+
+// JNA 5 extracts an executable temporary file and unlinks it after dlopen.
+// Guard deliberately rejects that mapping. Use the architecture-specific native
+// module from the exact JNA jar, materialized and included in the signed release.
+#[cfg(target_os = "linux")]
+fn pin_signed_linux_jna(args: &mut Vec<String>, manifest: &Manifest, root: &Path,
+                        natives: &Path, classpath: &[String]) -> Result<Option<String>, String> {
+    if !matches!(std::env::consts::ARCH, "x86_64" | "aarch64") { return Ok(None); }
+    let coordinate = regex::Regex::new(r"^libraries/net/java/dev/jna/jna/(5\.[0-9]+\.[0-9]+(?:[-.][A-Za-z0-9]+)*)/jna-[A-Za-z0-9.-]+\.jar$").map_err(|e| e.to_string())?;
+    let mut versions = HashSet::new();
+    for path in classpath {
+        if let Some(captures) = coordinate.captures(path) {
+            let version = captures.get(1).ok_or("Некорректная версия JNA")?.as_str();
+            if path.ends_with(&format!("/jna-{version}.jar")) { versions.insert(version); }
+        }
+    }
+    if versions.is_empty() { return Ok(None); }
+    if versions.len() != 1 { return Err("Несколько версий JNA в classpath Linux".into()); }
+    let version = versions.into_iter().next().ok_or("Не найдена версия JNA")?;
+    let directory = natives.join("jna").join(version);
+    let native = directory.join("libjnidispatch.so");
+    let relative = native.strip_prefix(root).map_err(|_| "JNA вне корня клиента")?
+        .to_str().ok_or("Некорректный путь JNA")?.replace('\\', "/");
+    if !manifest.files.iter().any(|f| f.path == relative && f.required && manifest_file_applies(f)
+        && !matches!(f.ownership.as_str(), "user-owned" | "generated")) {
+        return Err(format!("JNA {version}: отсутствует обязательный подписанный модуль {relative}; пересоберите пакет клиента"));
+    }
+    args.retain(|arg| !["-Djna.boot.library.path", "-Djna.nounpack", "-Djna.nosys"].iter()
+        .any(|key| arg.as_str() == *key || arg.starts_with(&format!("{key}="))));
+    args.push(format!("-Djna.boot.library.path={}", directory.display()));
+    args.push("-Djna.nounpack=true".into());
+    args.push("-Djna.nosys=true".into());
+    Ok(Some(relative))
 }
 
 // В версии v2 выбор каталога нативных файлов платформы зависит только от путей
@@ -2174,6 +2228,29 @@ mod tests {
             component_catalog: None,
             signature: None,
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_jna_uses_only_required_signed_architecture_module() {
+        if !matches!(std::env::consts::ARCH, "x86_64" | "aarch64") { return; }
+        let root = Path::new("/client");
+        let natives = root.join("natives/linux").join(std::env::consts::ARCH);
+        let cp = vec!["libraries/net/java/dev/jna/jna/5.14.0/jna-5.14.0.jar".to_string()];
+        let mut manifest = sample_manifest();
+        let mut args = vec!["-Djna.boot.library.path=/tmp".into(), "-Djna.nounpack=false".into(), "-Xmx128M".into()];
+        assert!(pin_signed_linux_jna(&mut args, &manifest, root, &natives, &cp).is_err());
+        let expected = format!("natives/linux/{}/jna/5.14.0/libjnidispatch.so", std::env::consts::ARCH);
+        let mut file = manifest.files[0].clone();
+        file.path = expected.clone();
+        manifest.files.push(file);
+        assert_eq!(pin_signed_linux_jna(&mut args, &manifest, root, &natives, &cp).unwrap(), Some(expected));
+        assert_eq!(args.iter().filter(|arg| arg.starts_with("-Djna.boot.library.path=")).count(), 1);
+        assert!(args.contains(&"-Djna.nounpack=true".to_string()));
+        assert!(args.contains(&"-Djna.nosys=true".to_string()));
+        assert!(!args.iter().any(|arg| arg.contains("/tmp")));
+        manifest.files[1].required = false;
+        assert!(pin_signed_linux_jna(&mut args, &manifest, root, &natives, &cp).is_err());
     }
 
     #[test]
