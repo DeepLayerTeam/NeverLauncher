@@ -70,7 +70,7 @@ if count == 0:
     print(json.dumps({'status':'failed','success':False,'timedOut':False,'exitCode':None,'detectedJavaMajor':25,'logPath':str(log)}))
     raise SystemExit(1)
 passed = os.environ.get('FAKE_PASS_SECOND') == 'true'
-print(json.dumps({'status':'passed' if passed else 'failed', 'success':passed, 'timedOut':False,'exitCode':0 if passed else 255,'detectedJavaMajor':25,'logPath':str(log)}))
+print(json.dumps({'status':'inconclusive' if passed else 'failed', 'success':False, 'timedOut':passed,'exitCode':None if passed else 255,'detectedJavaMajor':25,'logPath':str(log)}))
 raise SystemExit(0 if passed else 1)
 """)
             fake.chmod(0o755)
@@ -114,10 +114,10 @@ raise SystemExit(0 if passed else 1)
                 self.assertEqual(json.loads(first.read_text())["status"], "failed")
                 final = json.loads(report_path.read_text())
                 self.assertEqual(
-                    final["status"], "passed" if second_succeeds else "failed"
+                    final["status"], "inconclusive" if second_succeeds else "failed"
                 )
                 retry = json.loads((runtime / "certification-retry.json").read_text())
-                self.assertEqual(retry["lastSuccess"], second_succeeds)
+                self.assertEqual(retry["lastObservationAccepted"], second_succeeds)
 
     def test_bash_syntax(self):
         for path in (

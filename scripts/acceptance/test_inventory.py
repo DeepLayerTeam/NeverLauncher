@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -53,7 +54,8 @@ class InventoryTests(unittest.TestCase):
         cert = {'status': 'passed', 'requiredJavaMajor': target['javaMajor'],
                 'detectedJavaMajor': target['javaMajor'], 'timedOut': True,
                 'classpathEntries': 10, 'minecraftVersion': target['minecraft'] if loader == 'vanilla' else install['profileId'],
-                'mainClass': install['mainClass']}
+                'mainClass': install['mainClass'], 'runtimeSeconds': 120,
+                'logPath': f"/tmp/runtime-vanilla-certification-{target['minecraft'] if loader == 'vanilla' else install['profileId']}-1700000000.log"}
         actual = {'status': 'passed', 'targetId': target['id']}
         if target['scope'] == 'integration':
             actual['mode'] = 'compatibility'
@@ -62,18 +64,24 @@ class InventoryTests(unittest.TestCase):
                    'targetId': target['id'], 'serverPid': 54321,
                    'serverArtifactSha256': 'f' * 64,
                    'username': 'NL_Cert_Client', 'joinedFromServerLog': True,
-                   'playerOnlineViaRcon': True, 'tickBefore': 5, 'tickAfter': 10}
-        ready = {'targetId': target['id'], 'port': 25565, 'serverPid': 54321,
+                   'playerOnlineViaRcon': True, 'tickBefore': 5, 'tickAfter': 10, 'joinedAtUnix': 1700000010, 'port': 25565}
+        ready = {'schema': 'launcher.compatibility-server-ready/0.52.4', 'targetId': target['id'], 'port': 25565, 'serverPid': 54321,
                  'serverArtifactSha256': 'f' * 64}
         stopped = {'schema': 'launcher.compatibility-server-stopped/0.52.4',
-                   'stoppedAfterLiveWitness': True, 'serverPid': 54321,
+                   'stoppedAfterLiveWitness': True, 'serverPid': 54321, 'serverPort': 25565, 'serverArtifactSha256': 'f' * 64,
                    'serverLogSha256': hashlib.sha256(b'[Server thread/INFO]: NL_Cert_Client joined the game\n').hexdigest()}
         stopped_file = runtime / 'live-server-stopped.json'
         for binding in (ready, witness, stopped):
             binding.update({'sourceCommit': COMMIT, 'ciRunId': RUN_ID, 'ciRunAttempt': 1})
         write_json(stopped_file, stopped)
         cert['matchingServer'] = '127.0.0.1'
-        cert['matchingServerPort'] = 25565
+        proxy = None
+        if loader == 'vanilla' and target['os'] == 'linux' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft']):
+            proxy = {'schemaVersion': '1.0', 'status': 'released', 'minecraftVersion': target['minecraft'],
+                     'atlasReady': True, 'backendConnected': True, 'backendHost': '127.0.0.1',
+                     'listenHost': '127.0.0.1', 'listenPort': 4444, 'backendPort': 25565}
+            write_json(runtime / 'resource-ready-proxy.json', proxy)
+        cert['matchingServerPort'] = 4444 if proxy else 25565
         log_bytes = b'[Server thread/INFO]: NL_Cert_Client joined the game\n'
         log_path = runtime / 'matching-server.log'
         log_path.write_bytes(log_bytes)
@@ -92,13 +100,20 @@ class InventoryTests(unittest.TestCase):
                 'witnessSha256': hashlib.sha256(witness_file.read_bytes()).hexdigest(),
                 'serverStoppedSha256': hashlib.sha256(stopped_file.read_bytes()).hexdigest(),
                 'playerJoined': True, 'playerOnlineViaRcon': True, 'worldTicksAdvanced': True}
+        live['serverProcessId'] = 54321
+        if proxy:
+            live.update(clientConnectPort=4444, resourceGateSha256=inv.digest(runtime / 'resource-ready-proxy.json'))
+        write_json(runtime / 'live-join.json', live)
         named = {'live-join.json': live, 'live-server-ready.json': ready,
                  'live-server-witness.json': witness, 'live-server-stopped.json': stopped, 'result.json': actual, f'{loader}-install.json': install,
                  f'{loader}-certification.json': cert,
                  'materialized-client-verify.json': {'status': 'valid', 'verify': {'valid': True}},
                  'runtime-launch-minecraft.json': {'success': True},
-                 'matching-server.json': {'status': 'passed', 'clientJoinedServer': True}}
-        log = ('[compat] actual client execution target=' + target['id'] + '\n'
+                 'matching-server.json': {'status': 'passed', 'clientJoinedServer': True,
+                                          'liveJoinSha256': inv.digest(runtime / 'live-join.json')}}
+        if proxy:
+            named['resource-ready-proxy.json'] = proxy
+        log = (f"[compat] реальный запуск клиента: платформа={target['id']} версия={inv.VERSION}\n"
                '[fixture] synthesized proof for negative security regression only\n').encode()
         (report / 'compatibility-execution.log').write_bytes(log)
         if 'compatibility-execution.log' not in doc['evidence']['files']:
@@ -142,6 +157,61 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(matching['status'], 'observed')
         self.assertEqual(data['counts']['observed'], 1)
         self.assertEqual(data['status'], 'BLOCKED')
+
+    def test_inconclusive_probe_requires_verified_proxy_and_fresh_witness(self):
+        target = next(row for row in self.targets if row['id'] == 'vanilla-1.16.3-linux-x64')
+        path = self.make(target)
+        runtime = path.parent.parent / 'runtime'
+        doc = json.loads(path.read_text())
+        cert_path = runtime / 'vanilla-certification.json'
+        cert = json.loads(cert_path.read_text())
+        cert.update(status='inconclusive', timedOut=True, success=False, exitCode=None)
+        write_json(cert_path, cert)
+        live_path = runtime / 'live-join.json'
+        live = json.loads(live_path.read_text())
+        live['clientCertificationSha256'] = inv.digest(cert_path)
+        write_json(live_path, live)
+        for file in (cert_path, live_path):
+            doc['evidence']['sha256'][file.name] = inv.digest(file)
+        write_json(path, doc)
+        self.assertEqual(self.run_inventory()['counts']['observed'], 1)
+        proxy_path = runtime / 'resource-ready-proxy.json'
+        proxy = json.loads(proxy_path.read_text())
+        proxy['backendPort'] = 12345
+        write_json(proxy_path, proxy)
+        live['resourceGateSha256'] = inv.digest(proxy_path)
+        write_json(live_path, live)
+        for file in (proxy_path, live_path):
+            doc['evidence']['sha256'][file.name] = inv.digest(file)
+        write_json(path, doc)
+        self.assertEqual(self.run_inventory()['counts']['observed'], 0)
+
+    def test_retry_receipts_are_hash_bound_and_do_not_replace_live_witness(self):
+        target = next(row for row in self.targets if row['id'] == 'vanilla-26.3-macos-x64')
+        path = self.make(target)
+        runtime = path.parent.parent / 'runtime'
+        doc = json.loads(path.read_text())
+        final_path = runtime / 'vanilla-certification.json'
+        final = json.loads(final_path.read_text())
+        first_path = runtime / 'vanilla-certification.first-attempt.json'
+        first = dict(final, status='failed', exitCode=None, success=False, timedOut=False,
+                     logPath='/tmp/runtime-vanilla-certification-26.3-1699999900.log')
+        write_json(first_path, first)
+        retry_path = runtime / 'certification-retry.json'
+        retry = {'schemaVersion':'1.0', 'reason':'macos-26.3-sdl3-sigabrt', 'attempts':2,
+                 'lastObservationAccepted':True, 'lastStatus':final['status'],
+                 'firstEvidenceSha256':inv.digest(first_path), 'lastEvidenceSha256':inv.digest(final_path)}
+        write_json(retry_path, retry)
+        for file in (first_path, retry_path):
+            doc['evidence']['files'].append(file.name)
+            doc['evidence']['sha256'][file.name] = inv.digest(file)
+        write_json(path, doc)
+        self.assertEqual(self.run_inventory()['counts']['observed'], 1)
+        retry['firstEvidenceSha256'] = '0' * 64
+        write_json(retry_path, retry)
+        doc['evidence']['sha256'][retry_path.name] = inv.digest(retry_path)
+        write_json(path, doc)
+        self.assertEqual(self.run_inventory()['counts']['observed'], 0)
 
     def test_replayed_server_receipt_blocked_despite_rehashed_result(self):
         target = self.one()

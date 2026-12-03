@@ -209,6 +209,26 @@ def serve(args):
     return 0
 
 
+def witness_during_probe(cert, witness):
+    """The Unix timestamp in the Runtime log name is written before launching the JVM.
+
+    This prevents a witness from an earlier failed/retried JVM from being reused.
+    Use the basename rather than resolving the path from an artifact on another OS.
+    """
+    profile = cert.get('minecraftVersion')
+    log_path = cert.get('logPath')
+    duration = cert.get('runtimeSeconds')
+    joined = witness.get('joinedAtUnix')
+    if not isinstance(profile, str) or not isinstance(log_path, str):
+        return False
+    match = re.fullmatch(r'runtime-vanilla-certification-' + re.escape(profile) + r'-(\d+)\.log',
+                         log_path.replace('\\', '/').rsplit('/', 1)[-1])
+    if not match or type(duration) is not int or duration < 1 or type(joined) is not int:
+        return False
+    start = int(match.group(1))
+    return start > 0 and start <= joined <= start + duration
+
+
 def verify(args):
     runtime = Path(args.runtime).resolve(strict=True)
     ready = read_json(runtime / 'live-server-ready.json')
@@ -266,6 +286,7 @@ def verify(args):
             cert.get('matchingServerPort') == client_port and
             (cert.get('success') is True or cert.get('timedOut') is True),
             'Проверенный клиент не был направлен на фактический выделенный сервер')
+    require(witness_during_probe(cert, witness), 'Свидетельство RCON относится к другому запуску клиента')
     require(args.profile == cert.get('minecraftVersion'), 'Профиль клиента не соответствует установленному профилю загрузчика')
     require(cert.get('requiredJavaMajor') == args.java_major and
             cert.get('detectedJavaMajor') == args.java_major and

@@ -170,7 +170,7 @@ def verify_runtime_bytes(target, result_path: Path):
         cert = read_json(runtime / (loader + '-certification.json'))
         install = read_json(runtime / (loader + '-install.json'))
         verify = read_json(runtime / 'materialized-client-verify.json')
-        require(cert.get('status') == 'passed' and
+        require(cert.get('status') in ('passed', 'inconclusive') and
                 cert.get('requiredJavaMajor') == target['javaMajor'] and
                 cert.get('detectedJavaMajor') == target['javaMajor'] and
                 (cert.get('timedOut') is True or cert.get('success') is True) and
@@ -188,42 +188,84 @@ def verify_runtime_bytes(target, result_path: Path):
                     cert.get('mainClass') == install.get('mainClass') and
                     install.get('loader') == loader,
                     target['id'] + ': неверная идентификация окружения загрузчика')
-        if not target.get('matchingServer'):
-            live = read_json(runtime / 'live-join.json')
-            witness = read_json(runtime / 'live-server-witness.json')
-            ready = read_json(runtime / 'live-server-ready.json')
-            stopped = read_json(runtime / 'live-server-stopped.json')
-            server_log = safe_file(runtime / 'matching-server.log', MAX_LOG).read_bytes()
-            cert_file = runtime / (loader + '-certification.json')
-            require(live.get('schema') == 'launcher.compatibility-live-join/0.52.4' and
-                    live.get('status') == 'passed' and live.get('targetId') == target['id'] and
-                    live.get('minecraftVersion') == target['minecraft'] and
-                    live.get('loader') == loader and live.get('javaMajor') == target['javaMajor'] and
-                    live.get('profileId') == cert.get('minecraftVersion') and
-                    live.get('serverLogSha256') == hashlib.sha256(server_log).hexdigest() and
-                    live.get('clientCertificationSha256') == digest(cert_file) and
-                    live.get('witnessSha256') == digest(runtime / 'live-server-witness.json') and
-                    live.get('serverStoppedSha256') == digest(runtime / 'live-server-stopped.json') and
-                    stopped.get('schema') == 'launcher.compatibility-server-stopped/0.52.4' and
-                    stopped.get('stoppedAfterLiveWitness') is True and
-                    stopped.get('serverLogSha256') == hashlib.sha256(server_log).hexdigest() and
-                    stopped.get('serverPid') == ready.get('serverPid') and
-                    all(live.get(k) is True for k in ('playerJoined', 'playerOnlineViaRcon', 'worldTicksAdvanced')) and
-                    ready.get('targetId') == target['id'] and ready.get('port') == live.get('serverPort') and
-                    ready.get('serverArtifactSha256') == live.get('serverArtifactSha256') and
-                    witness.get('targetId') == target['id'] and witness.get('serverPid') == ready.get('serverPid') and
-                    witness.get('serverArtifactSha256') == ready.get('serverArtifactSha256') and
-                    witness.get('username') == 'NL_Cert_Client' and
-                    witness.get('joinedFromServerLog') is True and witness.get('playerOnlineViaRcon') is True and
-                    type(witness.get('tickBefore')) is int and type(witness.get('tickAfter')) is int and
-                    witness['tickAfter'] > witness['tickBefore'] and
-                    cert.get('matchingServer') == '127.0.0.1' and
-                    cert.get('matchingServerPort') == live.get('serverPort') and
-                    re.search(rb'(?im)\bNL_Cert_Client\b.*(?:joined the game|logged in with entity id)', server_log),
-                    target['id'] + ': доказательство реального многопользовательского входа недопустимо или изменено')
+        # Both ordinary and matching-server clients require independently verified live joins.
+        live = read_json(runtime / 'live-join.json')
+        witness = read_json(runtime / 'live-server-witness.json')
+        ready = read_json(runtime / 'live-server-ready.json')
+        stopped = read_json(runtime / 'live-server-stopped.json')
+        server_log = safe_file(runtime / 'matching-server.log', MAX_LOG).read_bytes()
+        cert_file = runtime / (loader + '-certification.json')
+        # The proxy endpoint is a different TCP port, but must be hash-bound to the
+        # same server that RCON observed. Never accept a direct connection as a substitute
+        # for the mandatory resource gate on the affected Linux versions.
+        client_port = live.get('serverPort')
+        proxy_required = (loader == 'vanilla' and target['os'] == 'linux' and
+                          re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft']))
+        proxy_path = runtime / 'resource-ready-proxy.json'
+        if proxy_required or live.get('resourceGateSha256') is not None or proxy_path.exists():
+            proxy = read_json(proxy_path)
+            require(loader == 'vanilla' and proxy.get('schemaVersion') == '1.0' and
+                    proxy.get('minecraftVersion') == target['minecraft'] and
+                    proxy.get('status') == 'released' and proxy.get('atlasReady') is True and
+                    proxy.get('backendConnected') is True and
+                    proxy.get('backendHost') == proxy.get('listenHost') == '127.0.0.1' and
+                    proxy.get('backendPort') == ready.get('port') and
+                    type(proxy.get('listenPort')) is int and 1 <= proxy['listenPort'] <= 65535 and
+                    proxy['listenPort'] != ready.get('port') and
+                    live.get('clientConnectPort') == proxy['listenPort'] and
+                    live.get('resourceGateSha256') == digest(proxy_path),
+                    target['id'] + ': доказательство барьера ресурсов недопустимо')
+            client_port = proxy['listenPort']
+        else:
+            require('clientConnectPort' not in live, target['id'] + ': неподтверждённый порт прокси')
+        # A retry cannot use the player witness from a previous failed JVM. The Runtime
+        # records its start in its log basename, and RCON records a Unix timestamp.
+        profile = cert.get('minecraftVersion')
+        log_path = cert.get('logPath')
+        match = (re.fullmatch(r'runtime-vanilla-certification-' + re.escape(profile) + r'-(\d+)\.log',
+                              log_path.replace('\\', '/').rsplit('/', 1)[-1])
+                 if isinstance(profile, str) and isinstance(log_path, str) else None)
+        duration, joined = cert.get('runtimeSeconds'), witness.get('joinedAtUnix')
+        require(match is not None and type(duration) is int and duration > 0 and
+                type(joined) is int and 0 < int(match.group(1)) <= joined <= int(match.group(1)) + duration,
+                target['id'] + ': свидетельство RCON относится к другому запуску клиента')
+        require(live.get('schema') == 'launcher.compatibility-live-join/0.52.4' and
+                live.get('status') == 'passed' and live.get('targetId') == target['id'] and
+                live.get('minecraftVersion') == target['minecraft'] and
+                live.get('loader') == loader and live.get('javaMajor') == target['javaMajor'] and
+                live.get('profileId') == cert.get('minecraftVersion') and
+                live.get('serverLogSha256') == hashlib.sha256(server_log).hexdigest() and
+                live.get('clientCertificationSha256') == digest(cert_file) and
+                live.get('witnessSha256') == digest(runtime / 'live-server-witness.json') and
+                live.get('serverStoppedSha256') == digest(runtime / 'live-server-stopped.json') and
+                stopped.get('schema') == 'launcher.compatibility-server-stopped/0.52.4' and
+                stopped.get('stoppedAfterLiveWitness') is True and
+                stopped.get('serverLogSha256') == hashlib.sha256(server_log).hexdigest() and
+                stopped.get('serverPid') == ready.get('serverPid') and
+                all(live.get(k) is True for k in ('playerJoined', 'playerOnlineViaRcon', 'worldTicksAdvanced')) and
+                ready.get('schema') == 'launcher.compatibility-server-ready/0.52.4' and
+                ready.get('targetId') == target['id'] and type(ready.get('port')) is int and
+                1 <= ready['port'] <= 65535 and ready.get('port') == live.get('serverPort') and
+                witness.get('schema') == 'launcher.compatibility-join-witness/0.52.4' and
+                witness.get('port') == ready.get('port') and
+                stopped.get('serverPort') == ready.get('port') and
+                live.get('serverProcessId') == ready.get('serverPid') and
+                stopped.get('serverArtifactSha256') == ready.get('serverArtifactSha256') and
+                ready.get('serverArtifactSha256') == live.get('serverArtifactSha256') and
+                witness.get('targetId') == target['id'] and witness.get('serverPid') == ready.get('serverPid') and
+                witness.get('serverArtifactSha256') == ready.get('serverArtifactSha256') and
+                witness.get('username') == 'NL_Cert_Client' and
+                witness.get('joinedFromServerLog') is True and witness.get('playerOnlineViaRcon') is True and
+                type(witness.get('tickBefore')) is int and type(witness.get('tickAfter')) is int and
+                witness['tickAfter'] > witness['tickBefore'] and
+                cert.get('matchingServer') == '127.0.0.1' and
+                cert.get('matchingServerPort') == client_port and
+                re.search(rb'(?im)\bNL_Cert_Client\b.*(?:joined the game|logged in with entity id)', server_log),
+                target['id'] + ': доказательство реального многопользовательского входа недопустимо или изменено')
         if target.get('matchingServer'):
             match = read_json(runtime / 'matching-server.json')
-            require(match.get('status') == 'passed' and match.get('clientJoinedServer') is True,
+            require(match.get('status') == 'passed' and match.get('clientJoinedServer') is True and
+                    match.get('liveJoinSha256') == digest(runtime / 'live-join.json'),
                     target['id'] + ': отсутствует подтверждённый реальный вход на соответствующий сервер')
     else:
         launch = read_json(runtime / 'runtime-launch-minecraft.json')
@@ -241,7 +283,33 @@ def verify_compatibility(target, record, commit, run_id, attempt):
     problems += compatibility.verify_evidence_files(path, doc)
     require(not problems, target['id'] + ': ' + '; '.join(problems[:5]))
     runtime_dir = verify_runtime_bytes(target, path)
-    if target['scope'] == 'client' and not target.get('matchingServer'):
+    if target['scope'] == 'client':
+        # If a native SDL retry took place, require both original reports and the
+        # retry decision to be bound by the runner's evidence hashes. The retry
+        # itself never substitutes for the independently validated live join.
+        first_name = target['loader'] + '-certification.first-attempt.json'
+        retry_name = 'certification-retry.json'
+        first_path, retry_path = runtime_dir / first_name, runtime_dir / retry_name
+        if first_path.exists() or retry_path.exists():
+            hashes = doc['evidence']['sha256']
+            first = read_json(first_path)
+            retry = read_json(retry_path)
+            final_path = runtime_dir / (target['loader'] + '-certification.json')
+            final = read_json(final_path)
+            require(target['os'] == 'macos' and target['minecraft'] == '26.3' and
+                    target['loader'] in ('vanilla', 'fabric', 'forge') and
+                    hashes.get(first_name) == digest(first_path) and
+                    hashes.get(retry_name) == digest(retry_path) and
+                    retry.get('schemaVersion') == '1.0' and retry.get('reason') == 'macos-26.3-sdl3-sigabrt' and
+                    retry.get('attempts') == 2 and retry.get('lastObservationAccepted') is True and
+                    first.get('status') == 'failed' and first.get('exitCode') is None and
+                    first.get('success') is False and first.get('timedOut') is False and
+                    first.get('detectedJavaMajor') == 25 and
+                    first.get('logPath') != final.get('logPath') and
+                    retry.get('firstEvidenceSha256') == digest(first_path) and
+                    retry.get('lastEvidenceSha256') == digest(final_path) and
+                    retry.get('lastStatus') == final.get('status'),
+                    target['id'] + ': доказательства повторного запуска SDL изменены или неполны')
         live = read_json(runtime_dir / 'live-join.json')
         for receipt in ('live-server-ready.json', 'live-server-witness.json', 'live-server-stopped.json'):
             binding = read_json(runtime_dir / receipt)
@@ -258,8 +326,9 @@ def verify_compatibility(target, record, commit, run_id, attempt):
             SHA.fullmatch(hashes.get('compatibility-execution.log', '')) is not None,
             target['id'] + ': отсутствует настоящий журнал выполнения с хешем')
     log = safe_file(path.parent / 'compatibility-execution.log', MAX_LOG).read_bytes()
+    header = f"[compat] реальный запуск клиента: платформа={target['id']} версия={VERSION}".encode('utf-8')
     require(b'\x00' not in log and len(log) >= 32 and
-            b'[compat]' in log and b'actual' in log.lower(),
+            log.splitlines()[0] == header and len(log.splitlines()) > 1,
             target['id'] + ': отсутствует содержательный журнал выполнения реального клиента')
     # Журналы могут содержать сведения учётных записей; никогда не публикуйте bearer-токены авторизации.
     require(not re.search(rb'(?i)(authorization:\s*bearer\s+\S+|refresh[_ -]?token\s*[=:]\s*\S+)', log),

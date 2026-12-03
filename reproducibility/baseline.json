@@ -121,8 +121,8 @@
       "size": 4617
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "0f3100a8036cb2434c7af0f433e5e6ede1a525cbcd03b73da36e7197b0b94fc3",
-      "size": 37467
+      "sha256": "76e7321e900a130aaf89e7e28b68a0f60876a3586a7f092e13fb2ae96a28e230",
+      "size": 37532
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",
@@ -968,13 +968,17 @@
       "sha256": "07551b03eb34badf8175ca3b8362f952a9e9bd63ba83b1ab849b11ca0b779780",
       "size": 3870
     },
+    "e2e/scripts/lib/certification-platform.sh": {
+      "sha256": "0ffe15a1c470d3c5b5e58463b41e8ddfe2a29dd591ee24101b5b969746110499",
+      "size": 5472
+    },
     "e2e/scripts/lib/live-join.sh": {
       "sha256": "fca3bef7a37d237ef2b98ab1e5033650c774d751aba2f1fb1923663c92a83285",
       "size": 7113
     },
     "e2e/scripts/live_join.py": {
-      "sha256": "4602c0e5132265b00ca05ba492976a087718841d2b8e0c6d67871634d8af155d",
-      "size": 20764
+      "sha256": "281e67796dd94764b6363b991caa59573fa91cf3603fcf3403d20247bdaed21e",
+      "size": 21847
     },
     "e2e/scripts/merge_server_candidates.py": {
       "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
@@ -997,8 +1001,8 @@
       "size": 9179
     },
     "e2e/scripts/run-compatibility-case.sh": {
-      "sha256": "f07541491395f6f024c721411f1727d2c27cfe129859d0b51a53b17c40ae215c",
-      "size": 29402
+      "sha256": "e78a2d6e3d03a5e24b927eadf5a56e97479ddfaf5767b991c90eaa5e9bcb9ca0",
+      "size": 29488
     },
     "e2e/scripts/run-loader-native-e2e.sh": {
       "sha256": "a4a8109c2be075c52101cc23b6ceb060615db6eb5be855663bc8c0c5ee78b024",
@@ -1021,8 +1025,8 @@
       "size": 3051
     },
     "e2e/scripts/test_live_join.py": {
-      "sha256": "0de0609e6ef66aba0888c21547125e339be22f30bbe86bfa0bc1d90f01bdb7ae",
-      "size": 12872
+      "sha256": "a7e828914628114d631e76f35e44a2e10fa9856862d643d916772faa66db1d6a",
+      "size": 13909
     },
     "e2e/scripts/test_merge_server_candidates.py": {
       "sha256": "be767a789cfc1b94ab3d530144c8d6967b8f500380a743337205c124adb03fbf",
@@ -1176,6 +1180,14 @@
       "sha256": "09da32e95857882b938711b5c16e4c757fac50023cd8ea57a5d07d45450492bc",
       "size": 714660
     },
+    "scripts/acceptance/inventory.py": {
+      "sha256": "31a19c29ffb0b69ff29c2f2740ef7e07b3bf1300106391a6eabcf62082b05f5a",
+      "size": 32344
+    },
+    "scripts/acceptance/test_inventory.py": {
+      "sha256": "48179fafcc768745733d06c3cd2fc45646dd6f3dcc6660e725d4fe8d53a33821",
+      "size": 21899
+    },
     "scripts/build/bridge-plugins.sh": {
       "sha256": "12ca55ca36c83f0247d01f76dc62b1ad756333040637e67f65780460c0e8ef89",
       "size": 15001
@@ -1196,9 +1208,21 @@
       "sha256": "a66f9999b09468abdf8545e0f27726ddf47c0743ef174c55baae2a833d77861c",
       "size": 75598
     },
+    "scripts/compatibility/retry-macos-sdl3.py": {
+      "sha256": "a91bcc655629ec77198de6e6d5468468e5189f24a6558cae9e4ee50e54754170",
+      "size": 2441
+    },
     "scripts/compatibility/test_matrix.py": {
       "sha256": "d86ec239c670d1ad60472e037f22bb1f27cf93a94f99a94d22ff13bbfeffe2e0",
       "size": 63835
+    },
+    "scripts/compatibility/test_retry_macos_sdl3.py": {
+      "sha256": "6d09f89720ee24e95ed11adac73b3732efb674c6f5aa1392ba7885daa4c94112",
+      "size": 4060
+    },
+    "scripts/compatibility/test_vanilla_sdl3_retry_wiring.py": {
+      "sha256": "923ddd9acd66162be28f28ac4eb5bf7b460d9612aeb475bcc01c4f3ebe7938c3",
+      "size": 6168
     },
     "scripts/operations/operations_ga.py": {
       "sha256": "0affd3fa358acae3a4011e5ed4de737c10c1131048d56a2817f4e989ff1f1c90",
@@ -1313,8 +1337,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "0ca8e98504123665fd702a81f78d263d45c41ef45e8537f0514a9108f36b1ec6",
-      "size": 9309
+      "sha256": "bbbac4c76cea15ceacb86d609c7ef9a0cc5fe873229b82066fe97e4e4abea880",
+      "size": 9607
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

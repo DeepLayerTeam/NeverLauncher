@@ -117,11 +117,13 @@ class LiveJoinNegativeTests(unittest.TestCase):
                    'port': 3333, 'serverPid': 1457,
                    'serverArtifactSha256': self.sha, 'username': 'NL_Cert_Client',
                    'joinedFromServerLog': True, 'playerOnlineViaRcon': True,
-                   'tickBefore': 7, 'tickAfter': 8}
+                   'tickBefore': 7, 'tickAfter': 8, 'joinedAtUnix': 1700000010}
         cert = {'status': 'passed', 'minecraftVersion': 'fabric-profile',
                 'requiredJavaMajor': 17, 'detectedJavaMajor': 17,
                 'matchingServer': '127.0.0.1', 'matchingServerPort': 3333,
-                'success': True, 'classpathEntries': 8}
+                'success': True, 'classpathEntries': 8,
+                'logPath': '/tmp/logs/runtime-vanilla-certification-fabric-profile-1700000000.log',
+                'runtimeSeconds': 120}
         put(runtime / 'live-server-ready.json', ready)
         put(runtime / 'live-server-witness.json', witness)
         stopped = {'schema': 'launcher.compatibility-server-stopped/0.52.4',
@@ -172,7 +174,8 @@ class LiveJoinNegativeTests(unittest.TestCase):
             doc.update(loader='vanilla', loaderVersion='', minecraftVersion=args.minecraft)
             put(runtime / name, doc)
         cert = gate.read_json(runtime / 'fabric-certification.json')
-        cert.update(matchingServerPort=4444, minecraftVersion=args.minecraft)
+        cert.update(matchingServerPort=4444, minecraftVersion=args.minecraft,
+                    logPath=f"/tmp/logs/runtime-vanilla-certification-{args.minecraft}-1700000000.log")
         args.profile = args.minecraft
         put(runtime / 'vanilla-certification.json', cert)
         proxy = {'schemaVersion':'1.0', 'status':'released', 'minecraftVersion':args.minecraft,
@@ -196,6 +199,21 @@ class LiveJoinNegativeTests(unittest.TestCase):
         put(runtime / 'fabric-certification.json', cert)
         with self.assertRaisesRegex(RuntimeError, 'не был направлен'):
             gate.verify(args)
+
+    def test_witness_from_first_failed_attempt_cannot_certify_retry(self):
+        runtime, args = self.construct_fake_negative_fixture()
+        cert_path = runtime / 'fabric-certification.json'
+        cert = gate.read_json(cert_path)
+        cert['status'] = 'inconclusive'
+        cert['logPath'] = 'C:/logs/runtime-vanilla-certification-fabric-profile-1700000060.log'
+        put(cert_path, cert)
+        with self.assertRaisesRegex(RuntimeError, 'другому запуску клиента'):
+            gate.verify(args)
+        witness_path = runtime / 'live-server-witness.json'
+        witness = gate.read_json(witness_path)
+        witness['joinedAtUnix'] = 1700000070
+        put(witness_path, witness)
+        self.assertEqual(gate.verify(args), 0)
 
     def test_false_online_witness_blocked(self):
         runtime, args = self.construct_fake_negative_fixture()

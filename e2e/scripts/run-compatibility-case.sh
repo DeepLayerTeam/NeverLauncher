@@ -371,7 +371,8 @@ if scope == "client":
     if scope == "client":
         evidence_files += [name for name in (
             "live-join.json", "live-server-ready.json", "live-server-witness.json", "live-server-stopped.json",
-            "live-server-execution.log", "matching-server.log", "matching-server-install.json", "resource-ready-proxy.json"
+            "live-server-execution.log", "matching-server.log", "matching-server-install.json", "resource-ready-proxy.json",
+            "certification-retry.json", f"{loader}-certification.first-attempt.json"
         ) if (runtime / name).is_file() and name not in evidence_files]
 else:
     base = read("result.json") or {}

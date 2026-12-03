@@ -54,9 +54,9 @@ certification_run_client() {
       "$runtime_bin" "$@" > "$output" || second_rc=$?
       # Сохраняйте второй отчёт, даже если нативный процесс снова завершился с ошибкой;
       # никогда не оставляйте старый успешный retry.json как свидетельство неудачного запуска.
-      python3 - "$output" "${output%.json}.first-attempt.json" "$(dirname "$output")/certification-retry.json" <<'PYRETRY'
+      python3 - "$output" "${output%.json}.first-attempt.json" "$(dirname "$output")/certification-retry.json" "$second_rc" <<'PYRETRY' || return 1
 import hashlib, json, sys
-last, first, output = sys.argv[1:]
+last, first, output, second_rc = sys.argv[1:]
 with open(first, 'rb') as f:
     first_bytes = f.read()
 with open(last, 'rb') as f:
@@ -69,13 +69,15 @@ payload = {
   'firstEvidenceSha256': hashlib.sha256(first_bytes).hexdigest(),
   'lastEvidenceSha256': hashlib.sha256(final_bytes).hexdigest(),
   'lastStatus': final.get('status'),
-  'lastSuccess': final.get('status') == 'passed' and (
-      final.get('success') is True or final.get('timedOut') is True),
+  # This is only permission to proceed to the independent live-join verifier.
+  'lastObservationAccepted': second_rc == '0' and final.get('status') in ('passed', 'inconclusive') and (
+      (final.get('success') is True and final.get('exitCode') == 0) or
+      (final.get('timedOut') is True and final.get('exitCode') is None and final.get('success') is False)),
 }
 with open(output, 'w', encoding='utf-8') as f:
     json.dump(payload, f, sort_keys=True, indent=2)
     f.write('\n')
-if not payload['lastSuccess']:
+if not payload['lastObservationAccepted']:
     raise SystemExit('Повторная сертификация macOS SDL 3 не пройдена')
 PYRETRY
       return "$second_rc"
