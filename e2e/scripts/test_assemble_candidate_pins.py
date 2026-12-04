@@ -31,6 +31,20 @@ class AssemblePinsTests(unittest.TestCase):
         self.assertEqual(digest, file_sha256(self.out))
         self.assertEqual(json.loads(self.out.read_text())['targets'], {self.target: self.entry})
 
+    def test_automatic_entry_must_resolve_to_recognized_concrete_launcher(self):
+        spec = json.loads(self.spec.read_text())
+        spec[self.target]['serverEntry'] = 'auto'
+        self.spec.write_text(json.dumps(spec))
+        for invalid in ('auto', 'server.jar', '../fabric-server-launch.jar'):
+            self.entry['serverEntry'] = invalid
+            self.write_pin()
+            with self.assertRaisesRegex(RuntimeError, 'does not match acquisition plan'):
+                assemble(self.targets, self.spec, self.pins, self.out)
+        self.entry['serverEntry'] = 'fabric-server-launch.jar'
+        self.write_pin()
+        assemble(self.targets, self.spec, self.pins, self.out)
+        self.assertEqual(json.loads(self.out.read_text())['targets'][self.target]['serverEntry'], 'fabric-server-launch.jar')
+
     def test_missing_and_unexpected_artifacts(self):
         self.folder.rmdir()
         with self.assertRaisesRegex(RuntimeError, 'exact acquisition plan'):

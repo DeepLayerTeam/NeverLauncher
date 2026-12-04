@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       spec_json:
-        description: 'JSON: overrides target ID -> image digest, exact loaderVersion, serverEntry'
+        description: 'JSON: overrides target ID -> image digest, exact loaderVersion, serverEntry (file name or auto)'
         type: string
         required: false
         default: '{}'
@@ -12,7 +12,7 @@ on:
         type: string
         required: false
       image_map_json:
-        description: 'JSON: Java major -> image digest and serverEntries by loader (string for Linux or explicit OS -> entry map; operator reviewed)'
+        description: 'JSON: Java major -> image digest and serverEntries by loader (file name or auto; string for Linux or explicit OS -> entry map; operator reviewed)'
         type: string
         required: false
         default: '{}'

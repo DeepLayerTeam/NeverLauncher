@@ -490,6 +490,26 @@ class MatchingServer:
             return read_legacy_world_time(self.root / "world" / "level.dat")
         return parse_gametime(self.rcon.query("time query gametime"))
 
+    def server_environment(self):
+        """Wrapper scripts must use the same selected Java as direct JARs.
+
+        Compatibility CI restores Java 21 for build tooling after selecting
+        the actual target JDK. Forge/NeoForge scripts commonly invoke `java`
+        or `$JAVA_HOME/bin/java`; inheriting tooling Java is incorrect.
+        """
+        env = os.environ.copy()
+        selected = shutil.which(self.java)
+        if selected is None:
+            raise RuntimeError("Исполняемый файл целевой Java сервера недоступен")
+        java = Path(selected).resolve(strict=True)
+        if java.name.lower() not in ('java', 'java.exe') or java.parent.name.lower() != 'bin':
+            raise RuntimeError("Не удалось определить JAVA_HOME целевой Java сервера")
+        # Older JDK 8 executables may be in jre/bin. That home is valid for
+        # starting the JVM; do not silently substitute the build-tool JDK.
+        env['JAVA_HOME'] = str(java.parent.parent)
+        env['PATH'] = str(java.parent) + os.pathsep + env.get('PATH', '')
+        return env
+
     def start(self, timeout=180):
         if sys.platform == "win32" and self.entry.endswith(".sh"):
             raise RuntimeError(
@@ -504,12 +524,14 @@ class MatchingServer:
             if self.entry.endswith(".sh")
             else [self.java, "-Xms256M", "-Xmx1536M", "-jar", self.entry, "nogui"]
         )
+        env = self.server_environment() if self.entry.endswith((".sh", ".bat")) else None
         self.log_stream = open(self.log_file, "xb")
         from process_group import group_flags
 
         self.process = subprocess.Popen(
             command_line,
             cwd=self.root,
+            env=env,
             # For a direct JVM retain its private console. Older servers can
             # deadlock when an RCON handler itself initiates shutdown.
             stdin=subprocess.DEVNULL if self.entry.endswith((".sh", ".bat")) else subprocess.PIPE,

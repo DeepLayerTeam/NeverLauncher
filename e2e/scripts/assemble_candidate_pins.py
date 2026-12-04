@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from build_server_candidates import validated_specs
+from build_server_candidates import automatic_entry_allowed, validated_specs
 from fetch_server_bundle import ASSET
 from live_join import SHA, file_sha256, read_json, require
 
@@ -29,7 +29,8 @@ def assemble(targets, spec, pins_dir, output):
         row = rows[target]
         require(type(entry) is dict and set(entry) == {'loader', 'minecraft', 'loaderVersion', 'file', 'sha256', 'serverEntry'}, 'Invalid pin entry: ' + target)
         require(entry['loader'] == row['loader'] and entry['minecraft'] == row['minecraft'] and
-                entry['loaderVersion'] == candidate['loaderVersion'] and entry['serverEntry'] == candidate['serverEntry'] and
+                entry['loaderVersion'] == candidate['loaderVersion'] and
+                (automatic_entry_allowed(row, candidate['loaderVersion'], entry['serverEntry']) if candidate['serverEntry'] == 'auto' else entry['serverEntry'] == candidate['serverEntry']) and
                 entry['file'] == target + '.zip' and type(entry['sha256']) is str and SHA.fullmatch(entry['sha256']),
                 'Candidate pin does not match acquisition plan: ' + target)
         merged[target] = entry

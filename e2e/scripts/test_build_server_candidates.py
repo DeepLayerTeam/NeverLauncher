@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 
-from build_server_candidates import build, candidate_command, validated_specs
+from build_server_candidates import build, candidate_command, resolve_server_entry, validated_specs
 
 
 class CandidateTests(unittest.TestCase):
@@ -43,21 +43,65 @@ class CandidateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Invalid target'):
                 validated_specs(targets, spec)
 
+    def test_automatic_entry_selects_only_recognized_actual_launcher(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            auto = {**self.spec, 'serverEntry': 'auto'}
+            def jar(name):
+                with zipfile.ZipFile(root / name, 'w') as archive:
+                    archive.writestr('fixture', 'packaging fixture')
+            jar('server.jar')  # the underlying Vanilla server is not Fabric
+            jar('fabric-installer.jar')
+            with self.assertRaisesRegex(RuntimeError, 'Expected one recognized'):
+                resolve_server_entry(self.row, auto, root)
+            jar('fabric-server-launch.jar')
+            self.assertEqual(resolve_server_entry(self.row, auto, root), 'fabric-server-launch.jar')
+            jar('fabric-server-mc.1.21-loader.0.20.1-launcher.1.0.0.jar')
+            with self.assertRaisesRegex(RuntimeError, 'Expected one recognized'):
+                resolve_server_entry(self.row, auto, root)
+
+    def test_automatic_entry_uses_target_os_and_exact_forge_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            row = {**self.row, 'loader': 'forge', 'minecraft': '1.12.2'}
+            auto = {**self.spec, 'serverEntry': 'auto', 'loaderVersion': '1.12.2-14.23.5.2864'}
+            self.assertIn('FORGE_VERSION=14.23.5.2864', candidate_command(row, auto, root))
+            with zipfile.ZipFile(root / 'forge-1.12.2-14.23.5.2864-universal.jar', 'w') as archive:
+                archive.writestr('fixture', 'packaging fixture')
+            (root/'run.bat').write_text('fixture')
+            self.assertEqual(resolve_server_entry(row, auto, root), 'forge-1.12.2-14.23.5.2864-universal.jar')
+            self.assertEqual(resolve_server_entry({**row, 'os': 'windows'}, auto, root), 'run.bat')
+            (root/'run.sh').write_text('fixture')
+            self.assertEqual(resolve_server_entry(row, auto, root), 'run.sh')
+
+    def test_automatic_entry_rejects_empty_or_invalid_jar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root/'fabric-server-launch.jar'
+            auto = {**self.spec, 'serverEntry': 'auto'}
+            path.touch()
+            with self.assertRaisesRegex(RuntimeError, 'Unsafe or empty'):
+                resolve_server_entry(self.row, auto, root)
+            path.write_text('not a JAR')
+            with self.assertRaisesRegex(RuntimeError, 'not a JAR'):
+                resolve_server_entry(self.row, auto, root)
+
     def test_acquisition_and_packaging_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [self.row]}))
-            spec = root/'spec.json'; spec.write_text(json.dumps({self.row['id']: self.spec}))
+            spec = root/'spec.json'; spec.write_text(json.dumps({self.row['id']: {**self.spec, 'serverEntry': 'auto'}}))
             def installer(cmd, **kwargs):
                 path = Path(next(x for x in cmd if x.startswith('type=bind,source=')).split('source=')[1].split(',target=')[0])
-                with zipfile.ZipFile(path/'server.jar', 'w') as jar:
+                with zipfile.ZipFile(path/'fabric-server-launch.jar', 'w') as jar:
                     jar.writestr('fixture', 'not a real server; packaging unit test')
                 (path/'server.properties').write_text('test only')
             out = root/'out'
             digest = build(targets, spec, out, run=installer, target=self.row['id'])
             self.assertEqual(len(digest), 64)
             with zipfile.ZipFile(out/(self.row['id']+'.zip')) as archive:
-                self.assertEqual(archive.namelist(), ['server.jar'])
+                self.assertEqual(archive.namelist(), ['fabric-server-launch.jar'])
+            self.assertEqual(json.loads((out/'compatibility-server-pins.json').read_text())['targets'][self.row['id']]['serverEntry'], 'fabric-server-launch.jar')
 
 
 if __name__ == '__main__':

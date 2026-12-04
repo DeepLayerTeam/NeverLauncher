@@ -104,6 +104,7 @@ printf '[loader-native] Запуск реального клиента %s с п�
 export LAUNCHER_RESOLUTION_WIDTH=854
 export LAUNCHER_RESOLUTION_HEIGHT=480
 export LIBGL_ALWAYS_SOFTWARE=1
+observer_rc=0
 python3 "$ROOT/e2e/scripts/observe_loader_native.py" \
   --container "$CONTAINER_ID" --profile "$CLIENT_PROFILE_ID" --seconds "$MAX_RUNTIME_SECONDS" \
   --client "$RUNTIME_DIR/loader-native-client.json" --witness "$RUNTIME_DIR/loader-native-witness.json" -- \
@@ -115,7 +116,13 @@ python3 "$ROOT/e2e/scripts/observe_loader_native.py" \
     --required-java-major "$JAVA_MAJOR" \
     --max-runtime-seconds "$MAX_RUNTIME_SECONDS" \
     --server 127.0.0.1 \
-    --server-port "$SERVER_PORT"
+    --server-port "$SERVER_PORT" || observer_rc=$?
+# On failed observation, preserve post-client logs instead of the startup-only
+# snapshot. The observer failure still fails certification; this is diagnostics.
+compose logs --no-color loader-native > "$RUNTIME_DIR/loader-native-server.log" 2>&1 || true
+if (( observer_rc != 0 )); then
+  exit "$observer_rc"
+fi
 
 JOINED=false
 for _ in $(seq 1 30); do

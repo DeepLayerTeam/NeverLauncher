@@ -4,6 +4,7 @@
 import hashlib
 import io
 import json
+import os
 import socket
 import struct
 import sys
@@ -31,6 +32,24 @@ BOOT = '[Server thread/INFO]: Starting minecraft server version 1.21.1\n[Server 
 
 
 class MatchingValidationTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'POSIX executable fixture')
+    def test_server_wrapper_uses_target_java_instead_of_build_tool_java(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            java = root/'jdk8'/'jre'/'bin'/'java'
+            java.parent.mkdir(parents=True)
+            java.write_text('#!/bin/sh\nexit 0\n')
+            java.chmod(0o700)
+            server = MatchingServer(root, str(java), 'cli', '1.12.2', 'forge', '14.23.5.2864')
+            with patch.dict(os.environ, {'JAVA_HOME': '/tooling/java21', 'PATH': '/tooling/java21/bin'}):
+                env = server.server_environment()
+                self.assertEqual(env['JAVA_HOME'], str(java.parent.parent))
+                self.assertEqual(env['PATH'].split(os.pathsep), [str(java.parent), '/tooling/java21/bin'])
+                self.assertEqual(os.environ['JAVA_HOME'], '/tooling/java21')
+            server.java = str(root/'missing'/'bin'/'java')
+            with self.assertRaisesRegex(RuntimeError, 'Java сервера недоступен'):
+                server.server_environment()
+
     def test_no_tcp_or_join_marker_can_prove_server(self):
         for message in [
             "",

@@ -18,6 +18,10 @@ class InputsGuardTests(unittest.TestCase):
         self.assertIn('cli/internal/dbmigrate/catalog.zip',baseline['files'])
         self.assertIn('services/api/internal/dbmigrate/sql/0115_imported_file_mirrors.sql',baseline['files'])
         self.assertIn('scripts/release/independent_current.py',baseline['files'])
+        for path in ('e2e/scripts/assemble_candidate_pins.py', 'e2e/scripts/test_assemble_candidate_pins.py',
+                     'e2e/scripts/test_fetch_server_bundle.py', 'e2e/scripts/run-vanilla-certification-case.sh',
+                     'e2e/scripts/test_staged_matching.py'):
+            self.assertIn(path, baseline['files'])
     def test_version_change_fails_closed(self):
         baseline=json.loads(guard.BASELINE.read_text())
         current=json.loads(json.dumps(baseline))

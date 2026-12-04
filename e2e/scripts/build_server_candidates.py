@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import zipfile
 
 from prepare_server_bundle import VERSION, ENTRY, FORBIDDEN, prepare
 from live_join import ID, read_json, require
@@ -32,7 +33,7 @@ def candidate_command(row, spec, destination):
     require(type(version) is str and ((row['loader'] == 'vanilla' and version == '') or
             (row['loader'] in LOADER_ENV and VERSION.fullmatch(version) and version not in ('latest', 'latest-stable', 'stable', 'recommended'))),
             'Exact resolved loader version required')
-    require(type(entry) is str and ENTRY.fullmatch(entry) and entry.endswith(('.jar', '.sh', '.bat')), 'Invalid server entry')
+    require(type(entry) is str and (entry == 'auto' or (ENTRY.fullmatch(entry) and entry.endswith(('.jar', '.sh', '.bat')))), 'Invalid server entry')
     require((row['os'] == 'windows' and not entry.endswith('.sh')) or
             (row['os'] != 'windows' and not entry.endswith('.bat')), 'Server entry OS mismatch')
     require(row.get('loaderVersion', '') in ('', 'latest', 'latest-stable', version), 'Loader selector mismatch')
@@ -47,12 +48,64 @@ def candidate_command(row, spec, destination):
         # Legacy loader resolvers can include the Minecraft release in the exact ID.
         # Retain the exact ID in the candidate pin; the upstream installer expects the loader component.
         installer_version = version
-        if row['loader'] == 'forge' and version.endswith('-'+row['minecraft']):
-            installer_version = version.removesuffix('-'+row['minecraft'])
+        if row['loader'] == 'forge':
+            installer_version = version.removeprefix(row['minecraft']+'-').removesuffix('-'+row['minecraft'])
         if row['loader'] == 'neoforge' and version.startswith(row['minecraft']+'-'):
             installer_version = version.removeprefix(row['minecraft']+'-')
         cmd += ['-e', LOADER_ENV[row['loader']]+'='+installer_version]
     return cmd + [image]
+
+
+def automatic_entry_allowed(row, version, name):
+    """Recognize only actual server launchers, never generic modded JARs/installers.
+
+    This is candidate selection, not evidence that the file is trustworthy.
+    The resulting concrete entry and complete bundle still require approval.
+    """
+    if not isinstance(name, str) or not ENTRY.fullmatch(name):
+        return False
+    loader = row['loader']
+    mc = re.escape(row['minecraft'])
+    ver = re.escape(version)
+    if loader in ('forge', 'neoforge') and name == ('run.bat' if row['os'] == 'windows' else 'run.sh'):
+        return True
+    if loader == 'vanilla':
+        return bool(re.fullmatch(r'(?:server|minecraft_server[.-]' + mc + r')\.jar', name))
+    if loader == 'fabric':
+        return bool(re.fullmatch(r'fabric-server-launch\.jar|fabric-server-mc\.' + mc + r'-loader\.' + ver + r'-launcher\.[0-9A-Za-z._+-]+\.jar', name))
+    if loader == 'quilt':
+        return name in ('quilt-server-launch.jar', 'quilt-server.jar')
+    if loader == 'forge':
+        # The verified lock can carry either the pure loader version or an
+        # exact Minecraft-prefixed/suffixed Forge coordinate.
+        resolved = version.removeprefix(row['minecraft'] + '-').removesuffix('-' + row['minecraft'])
+        return bool(re.fullmatch(r'forge-' + mc + '-' + re.escape(resolved) + r'(?:-universal|-server|-shim)?\.jar', name))
+    if loader == 'neoforge':
+        resolved = version.removeprefix(row['minecraft'] + '-')
+        return bool(re.fullmatch(r'neoforge-' + re.escape(resolved) + r'(?:-server|-shim)\.jar', name))
+    return False
+
+
+def resolve_server_entry(row, spec, directory):
+    if spec['serverEntry'] != 'auto':
+        return spec['serverEntry']
+    directory = Path(directory)
+    candidates = []
+    for path in directory.iterdir():
+        if not automatic_entry_allowed(row, spec['loaderVersion'], path.name):
+            continue
+        require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0,
+                'Unsafe or empty automatic server entry: ' + path.name)
+        if path.suffix == '.jar':
+            require(zipfile.is_zipfile(path), 'Automatic server entry is not a JAR: ' + path.name)
+        candidates.append(path.name)
+    wrapper = 'run.bat' if row['os'] == 'windows' else 'run.sh'
+    if wrapper in candidates:
+        # Official Forge/NeoForge launcher scripts select the installed module
+        # path; the legacy JAR is not an equivalent modern launch command.
+        return wrapper
+    require(len(candidates) == 1, 'Expected one recognized server entry; supply explicit serverEntry for ' + row['id'])
+    return candidates[0]
 
 
 def validated_specs(targets_path, spec_path):
@@ -93,7 +146,7 @@ def build(targets_path, spec_path, output, *, run=subprocess.run, target=None):
                 elif path.is_file():
                     path.unlink()
             sources[target] = {'directory': str(destination), 'loaderVersion': spec['loaderVersion'],
-                               'serverEntry': spec['serverEntry']}
+                               'serverEntry': resolve_server_entry(targets[target], spec, destination)}
         source_spec = root / 'sources.json'
         source_spec.write_text(json.dumps(sources), encoding='utf-8')
         return prepare(targets_path, source_spec, output)
