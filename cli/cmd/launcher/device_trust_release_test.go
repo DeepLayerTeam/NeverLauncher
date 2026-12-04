@@ -26,7 +26,7 @@ func writeDeviceTrustEvidenceFixture(t *testing.T, dir, ver, commit string) (str
 		{ID: "postgres-protocol-linux-x64", Kind: "protocol-e2e", Runner: "ubuntu-24.04", OS: "linux", Arch: "x86_64", Required: true, RequiredChecks: protocolChecks},
 		{ID: "native-linux", Kind: "native-tests", Runner: "ubuntu-24.04", OS: "linux", Arch: "runner-native", Required: true, RequiredChecks: nativeChecks},
 		{ID: "native-windows", Kind: "native-tests", Runner: "windows-2022", OS: "windows", Arch: "runner-native", Required: true, RequiredChecks: nativeChecks},
-		{ID: "native-macos", Kind: "native-tests", Runner: "macos-14", OS: "macos", Arch: "runner-native", Required: true, RequiredChecks: nativeChecks},
+		{ID: "native-macos", Kind: "native-tests", Runner: "macos-15", OS: "macos", Arch: "runner-native", Required: true, RequiredChecks: nativeChecks},
 	}}
 	targetsRaw, err := json.MarshalIndent(targets, "", "  ")
 	if err != nil {

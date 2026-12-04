@@ -75,6 +75,7 @@ SOURCES = (
     'e2e/scripts/live_join.py',
     'e2e/scripts/staged_matching.py',
     'e2e/scripts/test_staged_matching.py',
+    'e2e/scripts/test_prepare_vanilla_1171_void_world.py',
     'e2e/scripts/observe_loader_native.py',
     'e2e/scripts/test_observe_loader_native.py',
     'e2e/scripts/run-loader-native-e2e.sh',

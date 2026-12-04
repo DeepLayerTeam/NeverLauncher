@@ -33,7 +33,7 @@ jobs:
           - os: ubuntu-24.04
             label: linux
             cases: java-publication,java-signed-fixtures,java-sdk,jvm-host-e2e,gravit-e2e,java-lifecycle-e2e,java-runtime-e2e,java-supervisor-go,trusted-agent-e2e,devtools-e2e,lan-security,discord-ipc,devtools-security,sentry-backend,asset-integrity,sentry-release,module-parity
-          - os: macos-14
+          - os: macos-15
             label: darwin
             cases: java-publication,java-signed-fixtures,java-sdk,jvm-host-e2e,gravit-e2e,java-lifecycle-e2e,java-runtime-e2e,trusted-agent-e2e,devtools-e2e,lan-security,discord-ipc,devtools-security,sentry-backend,asset-integrity,sentry-release,module-parity
           - os: windows-2022
@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-14, windows-2022]
+        os: [ubuntu-24.04, macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

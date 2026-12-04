@@ -97,7 +97,8 @@ class VoidWorldTests(unittest.TestCase):
             with zipfile.ZipFile(bundle, 'w') as archive:
                 archive.writestr('server.jar', b'fixture only, not a real server')
             digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
-            for version, expected in [('1.17.1', 'default'), ('1.17', 'flat')]:
+            for version, expected in [('1.16.5', 'flat'), ('1.17', 'default'),
+                                      ('1.17.1', 'default'), ('1.18', 'flat')]:
                 work = root / version
                 work.mkdir()
                 server = MatchingServer(work, 'java', 'cli', version, 'vanilla', '',
@@ -109,8 +110,10 @@ class VoidWorldTests(unittest.TestCase):
                 self.assertEqual(props['server-ip'], '127.0.0.1')
                 self.assertEqual(props['enable-rcon'], 'true')
                 self.assertEqual(props['rcon.port'], str(server.rcon_port))
-                if version == '1.17.1':
+                if expected == 'default':
                     self.assertEqual(props['level-seed'], '1')
+                else:
+                    self.assertNotIn('level-seed', props)
         script = Path(__file__).with_name('run-vanilla-matching-e2e.sh').read_text()
         self.assertIn('run-vanilla-certification-case.sh', script)
         self.assertIn('matching_live_report.py', script)

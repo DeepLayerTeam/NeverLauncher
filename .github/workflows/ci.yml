@@ -465,7 +465,7 @@ jobs:
 
   guard-macos:
     name: Guard для macOS — промышленная реализация
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -544,7 +544,7 @@ jobs:
   macos-production:
     name: macOS x64 и ARM64 — проверка поставки
     needs: [go-contracts, web]
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

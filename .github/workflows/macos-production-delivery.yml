@@ -32,7 +32,7 @@ env:
 jobs:
   notarized-macos:
     name: Developer ID и нотариально заверенная сборка macOS x64/ARM64
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4

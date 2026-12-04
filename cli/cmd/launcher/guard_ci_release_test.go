@@ -28,7 +28,7 @@ func writeGuardCIEvidenceFixture(t *testing.T, dir, out, ver, commit string) (st
 	targets := releaseGuardCITargets{SchemaVersion: "1.0", ProductVersion: ver, Targets: []releaseGuardCITarget{
 		{ID: "guard-linux-amd64", Runner: "ubuntu-24.04", OS: "linux", Arch: "x86_64", Required: true, CISigningMode: "none-linux-integrity", RequiredChecks: guardChecks0139("linux", ver)},
 		{ID: "guard-windows-amd64", Runner: "windows-2022", OS: "windows", Arch: "x86_64", Required: true, CISigningMode: "unsigned-development-ci", RequiredChecks: guardChecks0139("windows", ver)},
-		{ID: "guard-macos-universal", Runner: "macos-14", OS: "macos", Arch: "universal", Required: true, CISigningMode: "adhoc-ci", RequiredChecks: guardChecks0139("macos", ver)},
+		{ID: "guard-macos-universal", Runner: "macos-15", OS: "macos", Arch: "universal", Required: true, CISigningMode: "adhoc-ci", RequiredChecks: guardChecks0139("macos", ver)},
 	}}
 	targetsRaw, err := json.MarshalIndent(targets, "", "  ")
 	if err != nil {

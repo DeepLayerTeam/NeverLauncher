@@ -50,7 +50,7 @@
     },
     {
       "id": "guard-macos-universal",
-      "runner": "macos-14",
+      "runner": "macos-15",
       "os": "macos",
       "arch": "universal",
       "required": true,

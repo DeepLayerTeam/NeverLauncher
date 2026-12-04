@@ -120,7 +120,7 @@
     {
       "id": "native-macos-arm64",
       "kind": "native-tests",
-      "runner": "macos-14",
+      "runner": "macos-15",
       "os": "macos",
       "arch": "arm64",
       "required": true,
