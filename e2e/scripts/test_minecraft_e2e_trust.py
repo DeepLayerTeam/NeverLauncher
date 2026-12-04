@@ -163,5 +163,48 @@ class MinecraftE2ETrustTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, ok, result.stderr)
 
 
+    def test_game_evidence_is_scoped_to_executed_mode(self):
+        import re
+        import runpy
+        expression = next(line.strip().split("'", 2)[1] for line in SCRIPT.splitlines()
+                          if line.strip().startswith("'{version:$version,status:"))
+        common = {"materialized-client-verify.json", "published-client-package.json",
+                  "manifest.json", "runtime-verify.json", "runtime-sync.json",
+                  "runtime-launch-minecraft.json", "health-paper.json", "bridge-diagnostics.json"}
+        full_only = {"folia-runtime.json", "spark-paper-build.json", "bytesocks-build.json",
+                     *(f"health-{service}.json" for service in
+                       ("velocity", "bungeecord", "waterfall", "spigot", "purpur", "folia", "fabric", "forge", "neoforge"))}
+        native = {"loader-native-server.json", "loader-native-client.json", "loader-native-witness.json",
+                  "loader-native-server.log", "loader-native-server-artifacts.txt",
+                  "loader-native-server-process.txt", "health-loader-native.json"}
+        verify = runpy.run_path(str(ROOT / 'scripts/guard_ci/adversarial_pilot.py'))
+        for mode in ('full', 'compatibility'):
+            for loader in ('vanilla', 'fabric', 'quilt', 'forge', 'neoforge'):
+                with self.subTest(mode=mode, loader=loader), tempfile.TemporaryDirectory() as tmp:
+                    args = ['jq', '-n']
+                    values = {'mode': mode, 'loader': loader, 'version': VERSION,
+                              'mc': '1.21.1', 'loaderNative': 'healthy'}
+                    for var in sorted(set(re.findall(r'\$([A-Za-z][A-Za-z0-9]*)', expression))):
+                        args += ['--arg', var, values.get(var, '')]
+                    result = json.loads(subprocess.check_output(args + [expression], text=True))
+                    expected = common | (full_only if mode == 'full' else set()) | (native if loader != 'vanilla' else set())
+                    self.assertEqual(set(result['evidence']), expected)
+                    self.assertEqual(len(result['evidence']), len(expected))
+                    self.assertEqual(result['checks']['foliaPinnedRuntime'], mode == 'full')
+                    work = Path(tmp)
+                    (work / 'result.json').write_text(json.dumps(result))
+                    # Fixtures exercise the verifier only; they do not certify a live game.
+                    for name in expected:
+                        (work / name).write_text('{"success":true}')
+                    paper = work / 'paper.log'
+                    paper.write_text('launcher.join.allowed username=Steve\nSteve joined the game\n')
+                    report = verify['verify_game'](work, paper, 'Steve')
+                    self.assertEqual(set(report['evidenceSha256']), expected)
+                    missing = 'folia-runtime.json' if mode == 'full' else 'health-paper.json'
+                    (work / missing).unlink()
+                    with self.assertRaises(verify['EvidenceError']):
+                        verify['verify_game'](work, paper, 'Steve')
+
+
 if __name__ == '__main__':
     unittest.main()

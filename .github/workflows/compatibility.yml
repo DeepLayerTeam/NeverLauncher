@@ -296,6 +296,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with: &compatibility_evidence_a
           name: compatibility-${{ matrix.id }}
+          # Each target owns one artifact. A finalize timeout may have already
+          # reserved this name; replace it with the same local evidence on retry.
+          # Aggregation still verifies the exact commit, run, attempt and hashes.
+          overwrite: true
           path: |
             e2e/compatibility-result/compatibility-result.json
             e2e/compatibility-result/compatibility-execution.log
@@ -562,6 +566,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with: &compatibility_evidence_b
           name: compatibility-${{ matrix.id }}
+          # Each target owns one artifact. A finalize timeout may have already
+          # reserved this name; replace it with the same local evidence on retry.
+          # Aggregation still verifies the exact commit, run, attempt and hashes.
+          overwrite: true
           path: |
             e2e/compatibility-result/compatibility-result.json
             e2e/compatibility-result/compatibility-execution.log
