@@ -374,6 +374,7 @@ def safe_local(root: Path, relative: str) -> Path:
 # Только подписанный E2E-манифест определяет окружение X11. Не наследуйте
 # произвольные переменные процесса и не отключайте env_clear в Runtime.
 X11_E2E_ENV = ("DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "LIBGL_ALWAYS_SOFTWARE")
+NETTY_NIO_E2E_ARG = "-Dio.netty.transport.noNative=true"
 
 def configure_x11_environment(settings: dict) -> None:
     launch = settings.setdefault("runtime", {}).setdefault("launch", {})
@@ -382,6 +383,14 @@ def configure_x11_environment(settings: dict) -> None:
         raise RuntimeError("Некорректный environmentAllowlist пакета E2E")
     # Сохранить явно настроенные переменные, не добавляя дубликаты.
     launch["environmentAllowlist"] = list(dict.fromkeys([*existing, *X11_E2E_ENV]))
+    # Netty epoll unpacks an executable to a random temporary filename and
+    # deletes it after loading. The guarded E2E uses the normal Java NIO
+    # transport instead; the Linux Guard policy remains unchanged.
+    runtime = settings["runtime"]
+    jvm = runtime.get("jvmArgs", [])
+    if not isinstance(jvm, list) or any(not isinstance(arg, str) for arg in jvm):
+        raise RuntimeError("Некорректный jvmArgs пакета E2E")
+    runtime["jvmArgs"] = [arg for arg in jvm if arg.split("=", 1)[0] != "-Dio.netty.transport.noNative"] + [NETTY_NIO_E2E_ARG]
 
 
 def main() -> int:

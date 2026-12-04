@@ -144,6 +144,11 @@ func handleRuntimeLoaderPackage(loader string, args []string) error {
 	if err != nil {
 		return err
 	}
+	if loader == "fabric" {
+		if err := materializeFabricProcessedMods(opts.ClientDir, result.LoaderVersion, result.Files); err != nil {
+			return err
+		}
+	}
 	releaseVersion := flagValue(args, "--version", result.MinecraftVersion+"-"+loader+"-"+result.LoaderVersion)
 	pkg, err := buildClientPackage(opts.ClientDir, flagValue(args, "--project", "demo-project"), flagValue(args, "--profile", loader), flagValue(args, "--channel", "stable"), releaseVersion, flagValue(args, "--base-url", ""))
 	if err != nil {

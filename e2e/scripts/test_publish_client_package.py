@@ -26,6 +26,18 @@ class X11EnvironmentTests(unittest.TestCase):
         self.assertNotIn("LD_PRELOAD", module.X11_E2E_ENV)
         self.assertNotIn("JAVA_TOOL_OPTIONS", module.X11_E2E_ENV)
 
+    def test_signed_nio_transport_is_idempotent_and_overrides_only_netty(self):
+        settings = {"runtime": {"jvmArgs": ["-Xmx1024M", "-Dio.netty.transport.noNative=false", "-Dother=true"]}}
+        module.configure_x11_environment(settings)
+        module.configure_x11_environment(settings)
+        self.assertEqual(settings["runtime"]["jvmArgs"], ["-Xmx1024M", "-Dother=true", module.NETTY_NIO_E2E_ARG])
+        script = MODULE_PATH.with_name("run-minecraft-e2e.sh").read_text()
+        self.assertEqual(script.count('contains(["-Dio.netty.transport.noNative=true"])'), 2)
+
+    def test_invalid_jvm_args_fail_closed(self):
+        with self.assertRaises(RuntimeError):
+            module.configure_x11_environment({"runtime": {"jvmArgs": "-Xmx1G"}})
+
     def test_invalid_existing_allowlist_is_rejected(self):
         with self.assertRaises(RuntimeError):
             module.configure_x11_environment({"runtime": {"launch": {"environmentAllowlist": "DISPLAY"}}})

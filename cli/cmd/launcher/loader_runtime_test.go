@@ -30,6 +30,9 @@ func TestFabricAndQuiltMaterializersProduceConsumableClientTree(t *testing.T) {
 			asset := []byte("minecraft-asset")
 			assetHash := sha1HexLocal(asset)
 			loaderJar := []byte(tc.loader + "-loader-jar")
+			if tc.loader == "fabric" {
+				loaderJar = testFabricLoaderJar(t, tc.loaderVersion, testFabricNestedJar(t))
+			}
 			loaderSHA1 := sha1HexLocal(loaderJar)
 
 			mux := http.NewServeMux()
@@ -150,6 +153,21 @@ func TestFabricAndQuiltMaterializersProduceConsumableClientTree(t *testing.T) {
 			rawPackage, err := os.ReadFile(packageManifest)
 			if err != nil || json.Unmarshal(rawPackage, &wrapperRaw) != nil {
 				t.Fatalf("Ошибка чтения оболочки пакета: %v", err)
+			}
+			if tc.loader == "fabric" {
+				var packaged ClientPackageManifest
+				if err := json.Unmarshal(wrapperRaw["manifest"], &packaged); err != nil {
+					t.Fatal(err)
+				}
+				found := false
+				for _, file := range packaged.Files {
+					if strings.HasPrefix(file.Path, fabricProcessedDir+"/mixinextras-0.5.5-") {
+						found = file.Required && file.SHA256 == sha256HexBytes(testFabricNestedJar(t))
+					}
+				}
+				if !found {
+					t.Fatal("Проверенный вложенный JAR отсутствует в пакете Fabric")
+				}
 			}
 			var replay loaderMaterializeResult
 			if err := json.Unmarshal(wrapperRaw[tc.loader], &replay); err != nil {
