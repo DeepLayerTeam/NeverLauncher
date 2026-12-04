@@ -2,7 +2,7 @@
 """Derive unapproved installer candidates from real client resolution artifacts.
 
 No archive here is a server approval. The image digest and entry points are
-operator inputs; old Vanilla without official metadata needs a separate source.
+operator inputs; old Vanilla without official metadata needs a separately reviewed source.
 """
 from __future__ import annotations
 
@@ -30,13 +30,20 @@ def evidence_file(folder, name):
     return paths[0]
 
 
-def resolved_version(row, folder, run_id, commit, version):
+def verified_result(row, folder, run_id, commit, version, run_attempt=None):
     result = bounded_json(evidence_file(folder, 'compatibility-result.json'))
     expected = dict(targetId=row['id'], minecraftVersion=row['minecraft'], loader=row['loader'],
                     loaderSelector=row['loaderVersion'], os=row['os'], arch=row['arch'],
                     javaMajor=row['javaMajor'], scope='client', matchingServer=False,
                     schemaVersion='1.0', productVersion=version, runId=run_id, commit=commit)
     require(all(result.get(k) == v for k, v in expected.items()), 'Evidence identity mismatch')
+    if run_attempt is not None:
+        require(type(result.get('runAttempt')) is int and result['runAttempt'] == run_attempt, 'Evidence run attempt mismatch')
+    return result
+
+
+def resolved_version(row, folder, run_id, commit, version, run_attempt=None):
+    result = verified_result(row, folder, run_id, commit, version, run_attempt)
     checks = result.get('checks')
     require(type(checks) is dict and all(checks.get(k) is True for k in
             ('materialized', 'packageVerified', 'loaderPinned', 'reproducibleResolution', 'platformMatched', 'jreCertified')),
@@ -57,8 +64,30 @@ def resolved_version(row, folder, run_id, commit, version):
     return resolved
 
 
-def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, version):
+def missing_official_vanilla(row, folder, run_id, commit, version, run_attempt=None):
+    """Use actual failed installation evidence, not a guessed version cutoff."""
+    result = verified_result(row, folder, run_id, commit, version, run_attempt)
+    checks = result.get('checks')
+    require(type(checks) is dict and all(checks.get(k) is True for k in
+            ('materialized', 'packageVerified', 'platformMatched', 'jreCertified')),
+            'Verified Vanilla materialization required')
+    if result.get('status') != 'failed' or checks.get('liveMultiplayerJoin') is not False:
+        return False
+    hashes = (result.get('evidence') or {}).get('sha256', {})
+    name = 'live-server-execution.log'
+    if name not in hashes:
+        return False
+    log = evidence_file(folder, name)
+    require(log.stat().st_size <= 8 * 1024**2 and file_sha256(log) == hashes[name],
+            'Vanilla server log digest mismatch')
+    # Match the CLI's explicit diagnostic. A general timeout, JVM failure or
+    # unrelated download error must not trigger acquisition of a different server.
+    return 'отсутствуют проверяемые сведения downloads.server' in log.read_text(encoding='utf-8', errors='replace')
+
+
+def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, version, run_attempt=None):
     require(re.fullmatch(r'[1-9][0-9]*', run_id) and re.fullmatch(r'[0-9a-f]{40}', commit), 'Invalid source run identity')
+    require(run_attempt is None or (type(run_attempt) is int and run_attempt > 0), 'Invalid source run attempt')
     rows = {r['id']: r for r in bounded_json(Path(targets_path))['targets']}
     images = bounded_json(Path(images_path))
     overrides = bounded_json(Path(overrides_path))
@@ -71,21 +100,39 @@ def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, v
         candidate_command(rows[target], spec, Path('/tmp/nl-plan'))
         specs[target] = spec
     for target, row in sorted(rows.items()):
-        if target in specs or row['scope'] != 'client' or row.get('matchingServer') or row['loader'] == 'vanilla':
+        if target in specs or row['scope'] != 'client' or row.get('matchingServer'):
             continue
-        if row['os'] != 'linux':
-            missing[target] = 'Native server distribution must be prepared separately'
-            continue
+        vanilla = row['loader'] == 'vanilla'
         try:
             folder = Path(artifacts) / ('compatibility-' + target)
-            require(folder.is_dir() and not folder.is_symlink(), 'Missing source artifact')
-            resolved = resolved_version(row, folder, run_id, commit, version)
+            if row['os'] != 'linux' and not folder.is_dir():
+                if not vanilla:
+                    missing[target] = 'Native target requires its own verified source artifact'
+                continue
+            if vanilla:
+                # Only request legacy acquisition when the verified official CLI
+                # explicitly reports missing server metadata. Other Vanilla jobs
+                # continue to use their normal, official server source.
+                if not folder.is_dir() or folder.is_symlink():
+                    continue
+                if not missing_official_vanilla(row, folder, run_id, commit, version, run_attempt):
+                    continue
+                resolved = ''
+            else:
+                require(folder.is_dir() and not folder.is_symlink(), 'Missing source artifact')
+                resolved = resolved_version(row, folder, run_id, commit, version, run_attempt)
             # Select an operator-reviewed digest and entry per Java major and loader.
             image = images.get(str(row['javaMajor']))
             require(type(image) is dict and set(image) == {'image', 'serverEntries'}, 'Missing approved installer image for Java ' + str(row['javaMajor']))
             entries = image['serverEntries']
             require(type(entries) is dict and row['loader'] in entries, 'Missing server entry for loader')
-            spec = dict(image=image['image'], loaderVersion=resolved, serverEntry=entries[row['loader']])
+            entry = entries[row['loader']]
+            if type(entry) is dict:
+                require(row['os'] in entry, 'Missing explicit server entry for '+row['os'])
+                entry = entry[row['os']]
+            else:
+                require(row['os'] == 'linux', 'Native target requires an explicit OS-specific server entry')
+            spec = dict(image=image['image'], loaderVersion=resolved, serverEntry=entry)
             candidate_command(row, spec, Path('/tmp/nl-plan'))
             specs[target] = spec
         except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
@@ -101,13 +148,15 @@ def main():
     parser.add_argument('--overrides', type=Path, required=True)
     parser.add_argument('--run-id', required=True)
     parser.add_argument('--commit', required=True)
+    parser.add_argument('--run-attempt', type=int, help='Exact completed source attempt; recommended for CI')
     parser.add_argument('--version', required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
-    specs, missing = plan(args.targets, args.artifacts, args.images, args.overrides, args.run_id, args.commit, args.version)
-    args.report.write_text(json.dumps({'sourceRunId': args.run_id, 'sourceCommit': args.commit,
-        'candidateCount': len(specs), 'unpreparedModdedTargets': missing,
+    specs, missing = plan(args.targets, args.artifacts, args.images, args.overrides, args.run_id, args.commit, args.version, args.run_attempt)
+    args.report.write_text(json.dumps({'sourceRunId': args.run_id, 'sourceCommit': args.commit, 'sourceRunAttempt': args.run_attempt,
+        'candidateCount': len(specs), 'unpreparedModdedTargets': {k: v for k, v in missing.items() if not k.startswith('vanilla-')},
+        'unpreparedVanillaTargets': {k: v for k, v in missing.items() if k.startswith('vanilla-')},
         'approval': 'required', 'legacyVanilla': 'requires explicitly verified source'}, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     require(specs, 'No candidates could be prepared; inspect the plan report')
     require(len(specs) <= 256, 'Split candidate acquisition into batches of at most 256')

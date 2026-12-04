@@ -6,6 +6,15 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      server_release_tag:
+        description: 'Тег уже утверждённого GitHub Release с серверными ZIP (необязательно)'
+        type: string
+        required: false
+      server_pins_sha256:
+        description: 'Независимо утверждённый SHA-256 манифеста этого release'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -29,9 +38,29 @@ jobs:
       - uses: actions/checkout@v4
       - id: plan
         name: Проверить совместимость и сформировать неизменяемый план CI
+        env:
+          MANUAL_TAG: ${{ inputs.server_release_tag }}
+          MANUAL_SHA: ${{ inputs.server_pins_sha256 }}
+          CONFIG_TAG: ${{ vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
+          CONFIG_SHA: ${{ vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
+          # A manual override is one independently approved pair, never a mix
+          # of an input tag and a repository-variable digest (or vice versa).
+          python3 - <<'PYTHON'
+          import os
+          import re
+          manual = (os.environ['MANUAL_TAG'], os.environ['MANUAL_SHA'])
+          configured = (os.environ['CONFIG_TAG'], os.environ['CONFIG_SHA'])
+          tag, digest = manual if any(manual) else configured
+          if bool(tag) != bool(digest):
+              raise SystemExit('Server release tag and independently approved manifest SHA-256 must be supplied together')
+          if tag and (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', tag) or '..' in tag or not re.fullmatch(r'[0-9a-f]{64}', digest)):
+              raise SystemExit('Invalid server release tag or manifest SHA-256')
+          if not tag:
+              print('::warning::No approved server release configured; modded and historical Vanilla targets require independently approved local server bundles. The real compatibility gate remains mandatory.')
+          PYTHON
           python3 scripts/compatibility/matrix.py validate --targets compatibility/targets.json
           python3 e2e/scripts/test_prepare_vanilla_1171_void_world.py
           python3 e2e/scripts/test_vanilla_1171_resource_ready_proxy.py
@@ -190,11 +219,11 @@ jobs:
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
       - name: Загрузить утверждённый серверный комплект для временного CI runner
         id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && vars.LAUNCHER_E2E_SERVER_RELEASE_TAG != ''
+        if: matrix.scope == 'client' && !matrix.matchingServer && (inputs.server_release_tag != '' || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG != '')
         env:
           GH_TOKEN: ${{ github.token }}
-          SERVER_RELEASE_TAG: ${{ vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
-          SERVER_PINS_SHA256: ${{ vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
+          SERVER_RELEASE_TAG: ${{ inputs.server_release_tag || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
+          SERVER_PINS_SHA256: ${{ inputs.server_pins_sha256 || vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
           SERVER_TARGET: ${{ matrix.id }}
         shell: bash
         run: |
@@ -449,11 +478,11 @@ jobs:
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
       - name: Загрузить утверждённый серверный комплект для временного CI runner
         id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && vars.LAUNCHER_E2E_SERVER_RELEASE_TAG != ''
+        if: matrix.scope == 'client' && !matrix.matchingServer && (inputs.server_release_tag != '' || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG != '')
         env:
           GH_TOKEN: ${{ github.token }}
-          SERVER_RELEASE_TAG: ${{ vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
-          SERVER_PINS_SHA256: ${{ vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
+          SERVER_RELEASE_TAG: ${{ inputs.server_release_tag || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
+          SERVER_PINS_SHA256: ${{ inputs.server_pins_sha256 || vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
           SERVER_TARGET: ${{ matrix.id }}
         shell: bash
         run: |

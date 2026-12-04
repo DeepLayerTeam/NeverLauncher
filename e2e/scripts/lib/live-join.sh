@@ -31,9 +31,12 @@ certification_live_cleanup() {
 certification_live_start() {
   local loader="$1" resolved="$2" cli="$3" profile_root="$4"
   local root="$ROOT/e2e/runtime"
+  local client_runtime="${LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS:-120}"
+  [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( 10#$client_runtime >= 5 && 10#$client_runtime <= 240 )) || return 3
   local -a args=(serve --runtime "$root" --target "$TARGET_ID" --minecraft "$MINECRAFT_VERSION"
     --loader "$loader" --loader-version "$resolved" --java "$JAVA_BIN" --cli "$cli"
-    --pins "${LAUNCHER_E2E_SERVER_PINS:-}" --bundle-dir "${LAUNCHER_E2E_SERVER_BUNDLE_DIR:-}")
+    --pins "${LAUNCHER_E2E_SERVER_PINS:-}" --bundle-dir "${LAUNCHER_E2E_SERVER_BUNDLE_DIR:-}"
+    --monitor-seconds "$((10#$client_runtime + 120))")
   # Не используйте старую квитанцию и не оставляйте предыдущий сервер в повторно используемом рабочем каталоге.
   [[ ! -e "$root/live-server-ready.json" && ! -e "$root/live-server-witness.json" && ! -e "$root/live-server-stopped.json" && ! -e "$root/live-server-stop.request" && ! -e "$root/live-join.json" ]] || {
     echo '[live-join] устаревшая квитанция подходящего сервера' >&2; return 2;
@@ -42,14 +45,19 @@ certification_live_start() {
   LIVE_JOIN_DAEMON_PID=$!
   trap certification_live_cleanup EXIT
   local attempt
-  for ((attempt=0;attempt<480;attempt++)); do
+  # Installation/download and unpacking occur before the 200 s JVM start
+  # timeout. The old 240 s total budget could kill a valid cold installation.
+  for ((attempt=0;attempt<1800;attempt++)); do
     if [[ -s "$root/live-server-ready.json" ]]; then break; fi
     if ! kill -0 "$LIVE_JOIN_DAEMON_PID" 2>/dev/null; then
       cat "$root/live-server-execution.log" >&2; echo '[live-join] ошибка запуска выделенного сервера' >&2; return 3;
     fi
     sleep 0.5
   done
-  [[ -s "$root/live-server-ready.json" ]] || { echo '[live-join] выделенный сервер не подтвердил готовность' >&2; return 3; }
+  [[ -s "$root/live-server-ready.json" ]] || {
+    tail -c 12000 "$root/live-server-execution.log" >&2
+    echo '[live-join] выделенный сервер не подтвердил готовность за 900 секунд' >&2; return 3;
+  }
   LIVE_JOIN_SERVER_PORT="$(python3 - "$root/live-server-ready.json" "$TARGET_ID" <<'PY'
 import json,sys
 ready=json.load(open(sys.argv[1],encoding='utf-8'))
@@ -66,8 +74,6 @@ PY
     # The game runtime may spend the full certification interval loading assets
     # on a CPU-only GitHub runner. Keep the proxy alive through that interval;
     # it still forwards only a *real* client connection after a real atlas marker.
-    local client_runtime="${LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS:-120}"
-    [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( client_runtime >= 1 && client_runtime <= 240 )) || return 3
     local proxy_timeout=$((10#$client_runtime + 30))
     python3 "$ROOT/e2e/scripts/vanilla-1171-resource-ready-proxy.py" \
       --minecraft "$MINECRAFT_VERSION" --backend-port "$LIVE_JOIN_SERVER_PORT" \

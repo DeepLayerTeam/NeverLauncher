@@ -83,7 +83,7 @@ PY
 # Новый CI-профиль ещё не подтвердил одноразовые предупреждения о
 # доступности и мультиплеере. Настраивайте только одноразовый тестовый
 # профиль; не меняйте пользовательские установки и аттестацию запуска.
-# Minecraft 1.17.1 на программном Linux иногда падает при тесселяции
+# Старые клиенты Minecraft на программном Linux могут зависнуть при тесселяции
 # первого мира. Используйте минимальные возможности настоящего графического
 # режима для проверки запуска, а не ускорения GPU хоста.
 CLIENT_OPTIONS="$RUNTIME_DIR/materialized-client/options.txt"
@@ -95,7 +95,7 @@ joinedFirstServer:true
 pauseOnLostFocus:false
 OPTIONS
 fi
-if [[ "$TARGET_OS" == "linux" && "$MINECRAFT_VERSION" == "1.17.1" ]]; then
+if [[ "$TARGET_OS" == "linux" && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
   # Настройки Minecraft — обычные строки ключ–значение; добавляйте переопределения
   # только в одноразовый профиль до первого запуска, не в производственный.
   cat >> "$CLIENT_OPTIONS" <<'OPTIONS'
@@ -108,6 +108,13 @@ biomeBlendRadius:0
 OPTIONS
 fi
 
+# Cold software-rendered clients can spend the original 120 seconds loading.
+# Give the resource gate and RCON observer the same bounded budget as the JVM.
+if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
+  [[ "$MAX_RUNTIME_SECONDS" =~ ^[0-9]{1,3}$ ]] && (( 10#$MAX_RUNTIME_SECONDS >= 5 && 10#$MAX_RUNTIME_SECONDS <= 240 )) || exit 2
+  if (( 10#$MAX_RUNTIME_SECONDS < 240 )); then MAX_RUNTIME_SECONDS=240; fi
+fi
+export LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS="$MAX_RUNTIME_SECONDS"
 source "$ROOT/e2e/scripts/lib/live-join.sh"
 certification_live_start vanilla "" "$NL_BIN" "$RUNTIME_DIR/materialized-client"
 

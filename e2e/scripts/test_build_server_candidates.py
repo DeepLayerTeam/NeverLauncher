@@ -21,6 +21,15 @@ class CandidateTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 candidate_command(self.row, {**self.spec, field: bad}, Path('/tmp/test'))
 
+    def test_native_candidate_requires_compatible_entry(self):
+        windows = {**self.row, 'os': 'windows', 'arch': 'aarch64'}
+        command = candidate_command(windows, {**self.spec, 'serverEntry': 'run.bat'}, Path('/tmp/test'))
+        self.assertIn('linux/arm64', command)
+        with self.assertRaisesRegex(RuntimeError, 'OS mismatch'):
+            candidate_command(windows, {**self.spec, 'serverEntry': 'run.sh'}, Path('/tmp/test'))
+        with self.assertRaisesRegex(RuntimeError, 'OS mismatch'):
+            candidate_command({**self.row, 'os': 'macos'}, {**self.spec, 'serverEntry': 'run.bat'}, Path('/tmp/test'))
+
     def test_plan_validates_entire_batch_before_docker(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

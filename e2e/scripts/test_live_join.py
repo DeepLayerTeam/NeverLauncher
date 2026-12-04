@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from types import SimpleNamespace
 
@@ -93,6 +94,28 @@ class LiveJoinNegativeTests(unittest.TestCase):
             self.assertIsNone(server.process.poll())
         finally:
             server.close()
+
+    def test_receipt_is_published_only_after_complete_write(self):
+        import os
+        destination = self.root / 'receipt.json'
+        payload = {'data': 'x' * 100000}
+        real_link = os.link
+        def observe_link(source, target):
+            self.assertFalse(destination.exists())
+            self.assertEqual(gate.read_json(source), payload)
+            real_link(source, target)
+        with patch.object(gate.os, 'link', side_effect=observe_link):
+            gate.atomically_write(destination, payload)
+        self.assertEqual(gate.read_json(destination), payload)
+        self.assertEqual(list(self.root.glob('.live-receipt-*')), [])
+
+    def test_receipt_never_overwrites_existing_file(self):
+        destination = self.root / 'receipt.json'
+        destination.write_text('existing', encoding='utf-8')
+        with self.assertRaises(FileExistsError):
+            gate.atomically_write(destination, {'data': 'new'})
+        self.assertEqual(destination.read_text(encoding='utf-8'), 'existing')
+        self.assertEqual(list(self.root.glob('.live-receipt-*')), [])
 
     def test_exact_server_bundle_pin_is_enforced(self):
         self.assertEqual(gate.load_pinned_bundle(self.args)[1], self.sha)

@@ -69,12 +69,60 @@ class PlanTests(unittest.TestCase):
         self.write(self.images, {'21': {'image': 'itzg/minecraft-server:latest', 'serverEntries': {'fabric': 'server.jar'}}})
         self.assertIn('pinned', self.run_plan()[1][self.row['id']])
 
+    def test_replayed_attempt_is_not_used(self):
+        self.data['runAttempt'] = 1
+        self.write(self.result, self.data)
+        specs, missing = plan(self.targets, self.artifacts, self.images, self.overrides,
+                              self.run_id, self.commit, '1.3.0', 2)
+        self.assertFalse(specs)
+        self.assertIn('attempt mismatch', missing[self.row['id']])
+
+    def test_missing_official_vanilla_server_can_be_planned_but_not_approved(self):
+        row = {**self.row, 'id': 'vanilla-1.2.3-linux-x64', 'loader': 'vanilla',
+               'minecraft': '1.2.3', 'loaderVersion': '', 'javaMajor': 8}
+        self.write(self.targets, {'targets': [row]})
+        self.write(self.images, {'8': {'image': self.image, 'serverEntries': {'vanilla': 'server.jar'}}})
+        folder = self.artifacts / ('compatibility-' + row['id'])
+        folder.mkdir()
+        log = folder / 'live-server-execution.log'
+        log.write_text('В version.json отсутствуют проверяемые сведения downloads.server', encoding='utf-8')
+        result = {**self.data, 'targetId': row['id'], 'minecraftVersion': row['minecraft'],
+                  'loader': 'vanilla', 'loaderSelector': '', 'javaMajor': 8,
+                  'checks': {**self.data['checks'], 'liveMultiplayerJoin': False},
+                  'evidence': {'sha256': {log.name: file_sha256(log)}}}
+        self.write(folder / 'compatibility-result.json', result)
+        specs, missing = self.run_plan()
+        self.assertEqual(missing, {})
+        self.assertEqual(specs[row['id']], {'image': self.image, 'serverEntry': 'server.jar', 'loaderVersion': ''})
+        log.write_text('other error', encoding='utf-8')
+        specs, missing = self.run_plan()
+        self.assertFalse(specs)
+        self.assertIn('digest mismatch', missing[row['id']])
+        result['evidence']['sha256'][log.name] = file_sha256(log)
+        self.write(folder / 'compatibility-result.json', result)
+        self.assertEqual(self.run_plan(), ({}, {}))
+
     def test_explicit_override_is_validated(self):
         self.write(self.overrides, {self.row['id']: {'image': self.image, 'serverEntry': 'server.jar', 'loaderVersion': '0.20.2'}})
         self.assertEqual(self.run_plan()[0][self.row['id']]['loaderVersion'], '0.20.2')
         self.write(self.overrides, {self.row['id']: {'image': self.image, 'serverEntry': '../server.jar', 'loaderVersion': '0.20.2'}})
         with self.assertRaises(RuntimeError):
             self.run_plan()
+
+    def test_native_candidate_requires_native_evidence_and_explicit_entry(self):
+        native = {**self.row, 'id': 'fabric-1.21-windows-x64', 'os': 'windows'}
+        self.write(self.targets, {'targets': [native]})
+        folder = self.artifacts / ('compatibility-' + native['id'])
+        folder.mkdir()
+        (folder / self.lock.name).write_bytes(self.lock.read_bytes())
+        self.write(folder / self.result.name, {**self.data, 'targetId': native['id'], 'os': 'windows'})
+        specs, missing = self.run_plan()
+        self.assertFalse(specs)
+        self.assertIn('explicit OS-specific', missing[native['id']])
+        self.write(self.images, {'21': {'image': self.image, 'serverEntries': {'fabric': {'linux': 'run.sh', 'windows': 'run.bat'}}}})
+        specs, missing = self.run_plan()
+        self.assertEqual(missing, {})
+        self.assertEqual(specs[native['id']]['serverEntry'], 'run.bat')
 
     def test_missing_evidence_and_native_target_visible(self):
         self.result.unlink()

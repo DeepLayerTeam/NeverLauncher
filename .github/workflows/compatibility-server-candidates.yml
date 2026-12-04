@@ -12,7 +12,7 @@ on:
         type: string
         required: false
       image_map_json:
-        description: 'JSON: Java major -> image digest and serverEntries by loader (reviewed by operator)'
+        description: 'JSON: Java major -> image digest and serverEntries by loader (string for Linux or explicit OS -> entry map; operator reviewed)'
         type: string
         required: false
         default: '{}'
@@ -49,11 +49,13 @@ jobs:
             source="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID")"
             source_sha="$(jq -er --arg repo "$GITHUB_REPOSITORY" '. | select(.status == "completed" and .head_repository.full_name == $repo and (.path | split("@")[0]) == ".github/workflows/compatibility.yml") | .head_sha' <<< "$source")"
             [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+            source_attempt="$(jq -er '.run_attempt | select(type == "number" and . >= 1)' <<< "$source")"
+            [[ "$source_attempt" =~ ^[1-9][0-9]*$ ]]
             printf '%s' "$IMAGE_MAP_JSON" > "$RUNNER_TEMP/images.json"
             gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'compatibility-*' --dir "$RUNNER_TEMP/client-evidence"
             python3 e2e/scripts/plan_server_candidates.py --artifacts "$RUNNER_TEMP/client-evidence" \
               --images "$RUNNER_TEMP/images.json" --overrides "$RUNNER_TEMP/overrides.json" \
-              --run-id "$SOURCE_RUN_ID" --commit "$source_sha" --version "$(cat VERSION)" \
+              --run-id "$SOURCE_RUN_ID" --run-attempt "$source_attempt" --commit "$source_sha" --version "$(cat VERSION)" \
               --output "$RUNNER_TEMP/candidates.json" --report "$RUNNER_TEMP/candidate-plan.json"
           else
             cp "$RUNNER_TEMP/overrides.json" "$RUNNER_TEMP/candidates.json"

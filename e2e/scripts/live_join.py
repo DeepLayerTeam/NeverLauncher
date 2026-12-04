@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import signal
 import sys
+import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -57,12 +58,18 @@ def no_duplicates(pairs):
 def atomically_write(path, payload):
     path = Path(path)
     contents = (json.dumps(payload, sort_keys=True, indent=2) + '\n').encode()
-    # Запрещайте замену заранее созданной вредоносной квитанции и следование символическим ссылкам.
-    with path.open('xb') as stream:
-        os.chmod(path, 0o600)
-        stream.write(contents)
-        stream.flush()
-        os.fsync(stream.fileno())
+    # Публикуем только полностью записанный файл: shell читает ready.json сразу
+    # после появления ненулевого размера. os.link атомарно создаёт новое имя и,
+    # в отличие от replace, не перезаписывает существующий файл или symlink.
+    fd, temporary = tempfile.mkstemp(prefix='.live-receipt-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(contents)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path)
+    finally:
+        os.unlink(temporary)
 
 
 def load_pinned_bundle(args):

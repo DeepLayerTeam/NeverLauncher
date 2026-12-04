@@ -24,17 +24,21 @@ LOADER_ENV = {'fabric': 'FABRIC_LOADER_VERSION', 'quilt': 'QUILT_LOADER_VERSION'
 
 
 def candidate_command(row, spec, destination):
-    require(row['scope'] == 'client' and not row.get('matchingServer') and row['os'] == 'linux' and row['arch'] in ('x86_64', 'aarch64'),
-            'Candidate installer supports ordinary Linux client targets only')
+    require(row['scope'] == 'client' and not row.get('matchingServer') and row['os'] in ('linux', 'windows', 'macos') and row['arch'] in ('x86_64', 'aarch64'),
+            'Candidate installer supports ordinary client targets only')
     require(set(spec) == {'image', 'loaderVersion', 'serverEntry'}, 'Unexpected candidate fields')
     image, version, entry = spec['image'], spec['loaderVersion'], spec['serverEntry']
     require(type(image) is str and IMAGE.fullmatch(image), 'Installer image must be pinned by SHA-256')
     require(type(version) is str and ((row['loader'] == 'vanilla' and version == '') or
             (row['loader'] in LOADER_ENV and VERSION.fullmatch(version) and version not in ('latest', 'latest-stable', 'stable', 'recommended'))),
             'Exact resolved loader version required')
-    require(type(entry) is str and ENTRY.fullmatch(entry) and entry.endswith(('.jar', '.sh')), 'Invalid server entry')
+    require(type(entry) is str and ENTRY.fullmatch(entry) and entry.endswith(('.jar', '.sh', '.bat')), 'Invalid server entry')
+    require((row['os'] == 'windows' and not entry.endswith('.sh')) or
+            (row['os'] != 'windows' and not entry.endswith('.bat')), 'Server entry OS mismatch')
     require(row.get('loaderVersion', '') in ('', 'latest', 'latest-stable', version), 'Loader selector mismatch')
     require(VERSION.fullmatch(row['minecraft']), 'Invalid Minecraft version')
+    # Linux containers only acquire candidate bytes. A native target must still
+    # provide an explicitly reviewed entry and pass the real native certification.
     cmd = ['docker', 'run', '--rm', '--platform', 'linux/amd64' if row['arch'] == 'x86_64' else 'linux/arm64',
            '--mount', f'type=bind,source={destination},target=/data',
            '-e', 'EULA=TRUE', '-e', 'SETUP_ONLY=TRUE', '-e', 'TYPE='+row['loader'].upper(),
