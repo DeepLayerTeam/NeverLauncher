@@ -102,3 +102,37 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-candidate-pin-${{ matrix.target }}
+          path: ${{ runner.temp }}/candidate/compatibility-server-pins.json
+          if-no-files-found: error
+          retention-days: 7
+  manifest:
+    name: Собрать неутверждённый манифест кандидатов
+    needs: [plan, acquire]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-candidate-plan
+          path: ${{ runner.temp }}/candidate-plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: server-candidate-pin-*
+          path: ${{ runner.temp }}/candidate-pins
+          merge-multiple: false
+      - name: Проверить точный план и объединить метаданные
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 e2e/scripts/assemble_candidate_pins.py --spec "$RUNNER_TEMP/candidate-plan/candidates.json" \
+            --pins-dir "$RUNNER_TEMP/candidate-pins" --output "$RUNNER_TEMP/compatibility-server-pins.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-candidate-manifest
+          path: ${{ runner.temp }}/compatibility-server-pins.json
+          if-no-files-found: error
+          retention-days: 7

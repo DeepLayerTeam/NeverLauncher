@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -1061,6 +1062,59 @@ func TestLWJGLNativeRepositoryPreservesMojangVersion(t *testing.T) {
 		if !ok || lwjglLinuxARM64NativeURL(tc.name, rel) != tc.want {
 			t.Fatalf("Unexpected native artifact URL for %s: %s", tc.name, lwjglLinuxARM64NativeURL(tc.name, rel))
 		}
+	}
+}
+
+type lwjglFixtureTransport func(*http.Request) (*http.Response, error)
+
+func (f lwjglFixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestResolveLWJGLARM64ExactClassifierFallback(t *testing.T) {
+	name := "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0"
+	rel, ok := lwjglLinuxARM64Fallback(name, vanillaTarget{OS: "linux", Arch: "aarch64"})
+	if !ok {
+		t.Fatal("Missing ARM64 candidate")
+	}
+	checksum := strings.Repeat("a", 40)
+	for _, tc := range []struct {
+		name                 string
+		primary, alternative int
+		body                 string
+		wantCalls            int
+		success              bool
+	}{
+		{"primary", 200, 404, checksum, 1, true},
+		{"alternate", 404, 200, checksum, 2, true},
+		{"unavailable", 404, 404, "", 2, false},
+		{"invalid-checksum", 200, 200, "not-a-hash", 1, false},
+		{"forbidden", 403, 200, checksum, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := []string{}
+			client := &http.Client{Transport: lwjglFixtureTransport(func(req *http.Request) (*http.Response, error) {
+				calls = append(calls, req.URL.String())
+				status := tc.primary
+				if strings.Contains(req.URL.Path, "-natives-linux-aarch64.jar.sha1") {
+					status = tc.alternative
+				}
+				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(tc.body)), Header: make(http.Header), Request: req}, nil
+			})}
+			chosen, upstream, sha, err := resolveLWJGLARM64Native(context.Background(), client, name, rel)
+			if (err == nil) != tc.success || len(calls) != tc.wantCalls {
+				t.Fatalf("err=%v calls=%v", err, calls)
+			}
+			for _, u := range calls {
+				if !strings.HasPrefix(u, defaultMojangLibraryBase+"/") || !strings.Contains(u, "3.4.3-mojang-2.15.0") || strings.Contains(u, "x86") {
+					t.Fatalf("unexpected source %s", u)
+				}
+			}
+			if tc.success && (sha != checksum || upstream != lwjglLinuxARM64NativeURL(name, chosen)) {
+				t.Fatalf("invalid resolution %s %s %s", chosen, upstream, sha)
+			}
+			if tc.name == "alternate" && !strings.HasSuffix(chosen, "-natives-linux-aarch64.jar") {
+				t.Fatal(chosen)
+			}
+		})
 	}
 }
 

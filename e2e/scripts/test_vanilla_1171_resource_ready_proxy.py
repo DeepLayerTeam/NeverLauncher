@@ -98,6 +98,42 @@ class ResourceReadyProxyTests(unittest.TestCase):
                 backend.close()
                 worker.join(timeout=1)
 
+    def test_status_ping_does_not_consume_game_connection(self):
+        with tempfile.TemporaryDirectory() as tmp, socket.socket() as backend:
+            root = Path(tmp); logs = root / 'logs'; logs.mkdir()
+            (logs / 'runtime-vanilla-certification-1.16.4-123.log').write_text(
+                'Created: 1024x1024x0 minecraft:textures/atlas/blocks.png-atlas\n')
+            backend.bind(('127.0.0.1', 0)); backend.listen(2); backend.settimeout(5)
+            received = []
+            def echo():
+                for _ in range(2):
+                    with backend.accept()[0] as c:
+                        c.settimeout(3)
+                        data = c.recv(128); received.append(data); c.sendall(data)
+            worker = threading.Thread(target=echo, daemon=True); worker.start()
+            p = subprocess.Popen([sys.executable, str(SCRIPT), '--minecraft', '1.16.4',
+                '--backend-port', str(backend.getsockname()[1]), '--logs', str(logs),
+                '--port-file', str(root/'port'), '--evidence', str(root/'evidence.json'), '--timeout', '5'],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                deadline = time.monotonic() + 3
+                while not (root/'port').exists() and time.monotonic() < deadline:
+                    time.sleep(.02)
+                port = int((root/'port').read_text())
+                while not json.loads((root/'evidence.json').read_text())['atlasReady'] and time.monotonic() < deadline:
+                    time.sleep(.02)
+                # Readiness is recorded before any connection, but not success.
+                initial = json.loads((root/'evidence.json').read_text())
+                self.assertTrue(initial['atlasReady']); self.assertFalse(initial['backendConnected'])
+                for payload in [b'status handshake', b'login handshake']:
+                    with socket.create_connection(('127.0.0.1', port), timeout=3) as client:
+                        client.settimeout(3); client.sendall(payload)
+                        self.assertEqual(client.recv(128), payload)
+                self.assertEqual(received, [b'status handshake', b'login handshake'])
+                self.assertEqual(json.loads((root/'evidence.json').read_text())['status'], 'released')
+            finally:
+                p.terminate(); p.wait(timeout=3); worker.join(timeout=1)
+
 
 if __name__ == "__main__":
     unittest.main()

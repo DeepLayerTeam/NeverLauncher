@@ -545,14 +545,9 @@ func installVanilla(ctx context.Context, opts vanillaInstallOptions) (vanillaIns
 			// сумму до включения в адресуемый по содержимому пакет клиента.
 			if nativeRel, ok := lwjglLinuxARM64Fallback(lib.Name, target); ok {
 				if !mojangHasARM64Native(lib, metadata.Libraries) {
-					upstream := lwjglLinuxARM64NativeURL(lib.Name, nativeRel)
-					shaData, err := fetchLimitedBytes(ctx, client, upstream+".sha1", 256)
+					nativeRel, upstream, sha, err := resolveLWJGLARM64Native(ctx, client, lib.Name, nativeRel)
 					if err != nil {
 						return vanillaInstallResult{}, fmt.Errorf("Контрольная сумма LWJGL Linux ARM64 для %s: %w", lib.Name, err)
-					}
-					sha := parseSHA1Sidecar(string(shaData))
-					if sha == "" {
-						return vanillaInstallResult{}, fmt.Errorf("Неверная контрольная сумма LWJGL Linux ARM64 для %s", lib.Name)
 					}
 					t := target
 					if err := addTask(vanillaDownloadTask{Path: "libraries/" + nativeRel, URL: upstream, SHA1: sha, Kind: "native-archive", TargetOS: []string{target.OS}, NativeTargets: []vanillaTarget{t}}); err != nil {
@@ -1822,6 +1817,33 @@ func lwjglLinuxARM64NativeURL(name, nativeRel string) string {
 		return defaultMojangLibraryBase + "/" + nativeRel
 	}
 	return defaultLWJGLMavenBase + "/" + nativeRel
+}
+
+// The upstream can publish either of the two equivalent ARM64 classifiers.
+// A missing checksum for one spelling is not proof that the other is missing.
+// Never change the Maven module/version, repository, or architecture. An invalid
+// checksum or other HTTP failure is not an invitation to select another artifact.
+func resolveLWJGLARM64Native(ctx context.Context, client *http.Client, name, nativeRel string) (string, string, string, error) {
+	if !strings.HasSuffix(nativeRel, "-natives-linux-arm64.jar") {
+		return "", "", "", errors.New("Invalid Linux ARM64 native path")
+	}
+	paths := []string{nativeRel, strings.TrimSuffix(nativeRel, "-natives-linux-arm64.jar") + "-natives-linux-aarch64.jar"}
+	for i, rel := range paths {
+		upstream := lwjglLinuxARM64NativeURL(name, rel)
+		shaData, err := fetchLimitedBytes(ctx, client, upstream+".sha1", 256)
+		if err != nil {
+			if i == 0 && err.Error() == "HTTP 404" {
+				continue
+			}
+			return "", "", "", err
+		}
+		sha := parseSHA1Sidecar(string(shaData))
+		if sha == "" {
+			return "", "", "", errors.New("Неверная опубликованная контрольная сумма LWJGL Linux ARM64")
+		}
+		return rel, upstream, sha, nil
+	}
+	return "", "", "", errors.New("Нет опубликованной контрольной суммы для точного Linux ARM64 артефакта")
 }
 
 // Если Mojang предоставляет классификаторы, всегда предпочитайте именно их.

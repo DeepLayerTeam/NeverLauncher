@@ -136,6 +136,32 @@ class MinecraftE2ETrustTests(unittest.TestCase):
                     thread.join(timeout=3)
         self.assertLess(SCRIPT.index('YGGDRASIL_METADATA='), SCRIPT.index('publish-client-package.py'))
 
+    def test_offline_fixture_uses_observed_java_uuid_without_rewriting(self):
+        import runpy
+        probe = runpy.run_path(str(HERE / 'minecraft-login-probe.py'))
+        expected = '9b848d9a-10a5-3053-9501-9d79d266aa16'
+        self.assertEqual(str(probe['offline_uuid']('E2EOwner')), expected)
+        start = SCRIPT.index('E2E_FIXTURE_USER_ID=')
+        end = SCRIPT.index('LOGIN="$(curl', start)
+        setup = SCRIPT[start:end]
+        self.assertIn('INSERT INTO minecraft_profiles', setup)
+        self.assertNotIn('UPDATE minecraft_profiles', setup)
+        self.assertNotIn('ON CONFLICT', setup)
+        self.assertIn('RETURNING uuid', setup)
+        self.assertIn('ON_ERROR_STOP=1', setup)
+        self.assertIn('E2E_SEEDED_UUID', setup)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / 'bootstrap.json').write_text(json.dumps({'data': {'status':'admin-created', 'bootstrapTokenConsumed':True, 'userId':'fixture-user'}}))
+            body = ('ROOT="$1"; RUNTIME_DIR="$2"; DB_DSN=fixture; ADMIN_EMAIL=admin@launcher.local; '
+                    'psql() { local sql; sql=$(cat); [[ "$*" == *"fixture_uuid='+expected+'"* && "$sql" == *"INSERT INTO minecraft_profiles"* ]] || return 7; printf "%s\n" "$3"; };\n')
+            # Run the actual shell block with a fake psql that only echoes the
+            # UUID returned by an INSERT; the SQL itself is not executed here.
+            for returned, ok in [(expected, True), ('wrong-uuid', False)]:
+                check = body.replace('"$3"; };', '"'+returned+'"; };')
+                result = shell(check + setup, str(ROOT), str(path))
+                self.assertEqual(result.returncode == 0, ok, result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

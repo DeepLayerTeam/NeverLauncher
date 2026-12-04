@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 
-from fetch_server_bundle import ASSET, fetch
+from fetch_server_bundle import ASSET, fetch, fetch_artifact
 
 
 class FetchServerBundleTests(unittest.TestCase):
@@ -75,6 +75,50 @@ class FetchServerBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Unsafe'):
             self.run_fetch(self.pins())
         self.assertEqual(self.calls, [ASSET])
+
+    def artifact_fetch(self, digest, *, target=None, verifier=None):
+        def download(repo, run, artifact, directory):
+            self.calls.append(artifact)
+            if artifact == 'server-candidate-manifest':
+                (directory / ASSET).write_bytes((self.source / ASSET).read_bytes())
+            else:
+                # A per-target manifest may differ: it must never overwrite the
+                # independently approved aggregate manifest.
+                (directory / ASSET).write_text('unapproved per-target metadata')
+                (directory / 'server.zip').write_bytes((self.source / 'server.zip').read_bytes())
+        return fetch_artifact('DeepLayerTeam/NeverLauncher', '123', digest, target or self.target,
+                              self.root / 'output', downloader=download, verify_run=verifier or (lambda *_: None))
+
+    def test_artifact_transport_checks_approved_manifest_and_zip(self):
+        digest = self.pins()
+        pins, directory = self.artifact_fetch(digest)
+        self.assertEqual(self.digest(pins), digest)
+        self.assertEqual(self.digest(directory / 'server.zip'), self.entry['sha256'])
+        self.assertEqual(self.calls, ['server-candidate-manifest', 'unapproved-server-' + self.target])
+
+    def test_artifact_tampering_blocks(self):
+        digest = self.pins()
+        (self.source / 'server.zip').write_bytes(b'tampered')
+        with self.assertRaisesRegex(RuntimeError, 'SHA-256'):
+            self.artifact_fetch(digest)
+
+    def test_artifact_unapproved_manifest_blocks_before_zip(self):
+        self.pins()
+        with self.assertRaisesRegex(RuntimeError, 'SHA-256'):
+            self.artifact_fetch('b'*64)
+        self.assertEqual(self.calls, ['server-candidate-manifest'])
+
+    def test_artifact_run_rejected_before_download(self):
+        def reject(*_):
+            raise RuntimeError('invalid run')
+        with self.assertRaisesRegex(RuntimeError, 'invalid run'):
+            self.artifact_fetch(self.pins(), verifier=reject)
+        self.assertEqual(self.calls, [])
+
+    def test_artifact_official_vanilla_without_pin(self):
+        digest = self.pins()
+        self.artifact_fetch(digest, target='vanilla-1.21-linux-x64')
+        self.assertEqual(self.calls, ['server-candidate-manifest'])
 
 
 if __name__ == '__main__':

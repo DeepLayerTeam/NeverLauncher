@@ -11,13 +11,18 @@ on:
         description: 'Тег уже утверждённого GitHub Release с серверными ZIP (необязательно)'
         type: string
         required: false
+      server_candidate_run_id:
+        description: 'ID завершённого запуска кандидатов (вместо тега release)'
+        type: string
+        required: false
       server_pins_sha256:
-        description: 'Независимо утверждённый SHA-256 манифеста этого release'
+        description: 'Независимо утверждённый SHA-256 манифеста выбранного источника'
         type: string
         required: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: launcher-compatibility-${{ github.ref }}-${{ github.event_name }}
@@ -34,14 +39,19 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       matrix_b: ${{ steps.plan.outputs.matrix_b }}
+      server_tag: ${{ steps.plan.outputs.server_tag }}
+      server_run: ${{ steps.plan.outputs.server_run }}
+      server_sha: ${{ steps.plan.outputs.server_sha }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
         name: Проверить совместимость и сформировать неизменяемый план CI
         env:
           MANUAL_TAG: ${{ inputs.server_release_tag }}
+          MANUAL_RUN: ${{ inputs.server_candidate_run_id }}
           MANUAL_SHA: ${{ inputs.server_pins_sha256 }}
           CONFIG_TAG: ${{ vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
+          CONFIG_RUN: ${{ vars.LAUNCHER_E2E_SERVER_CANDIDATE_RUN_ID }}
           CONFIG_SHA: ${{ vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
         shell: bash
         run: |
@@ -51,15 +61,21 @@ jobs:
           python3 - <<'PYTHON'
           import os
           import re
-          manual = (os.environ['MANUAL_TAG'], os.environ['MANUAL_SHA'])
-          configured = (os.environ['CONFIG_TAG'], os.environ['CONFIG_SHA'])
-          tag, digest = manual if any(manual) else configured
-          if bool(tag) != bool(digest):
-              raise SystemExit('Server release tag and independently approved manifest SHA-256 must be supplied together')
-          if tag and (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', tag) or '..' in tag or not re.fullmatch(r'[0-9a-f]{64}', digest)):
-              raise SystemExit('Invalid server release tag or manifest SHA-256')
-          if not tag:
-              print('::warning::No approved server release configured; modded and historical Vanilla targets require independently approved local server bundles. The real compatibility gate remains mandatory.')
+          manual = (os.environ['MANUAL_TAG'], os.environ['MANUAL_RUN'], os.environ['MANUAL_SHA'])
+          configured = (os.environ['CONFIG_TAG'], os.environ['CONFIG_RUN'], os.environ['CONFIG_SHA'])
+          tag, run, digest = manual if any(manual) else configured
+          if (tag and run) or bool(tag or run) != bool(digest):
+              raise SystemExit('Specify exactly one server source (release tag or candidate run) and its independently approved manifest SHA-256')
+          if tag and (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', tag) or '..' in tag):
+              raise SystemExit('Invalid server release tag')
+          if run and not re.fullmatch(r'[1-9][0-9]{0,19}', run):
+              raise SystemExit('Invalid candidate run ID')
+          if digest and not re.fullmatch(r'[0-9a-f]{64}', digest):
+              raise SystemExit('Invalid approved manifest SHA-256')
+          if not (tag or run):
+              print('::warning::No approved server source configured; modded and historical Vanilla targets require independently approved local server bundles. The real compatibility gate remains mandatory.')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'server_tag={tag}\nserver_run={run}\nserver_sha={digest}\n')
           PYTHON
           python3 scripts/compatibility/matrix.py validate --targets compatibility/targets.json
           python3 e2e/scripts/test_prepare_vanilla_1171_void_world.py
@@ -71,6 +87,7 @@ jobs:
           python3 e2e/scripts/test_live_join.py
           python3 e2e/scripts/test_observe_loader_native.py
           python3 e2e/scripts/test_fetch_server_bundle.py
+          python3 e2e/scripts/test_assemble_candidate_pins.py
           python3 e2e/scripts/test_prepare_server_bundle.py
           python3 e2e/scripts/test_build_server_candidates.py
           python3 e2e/scripts/test_plan_server_candidates.py
@@ -219,16 +236,23 @@ jobs:
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
       - name: Загрузить утверждённый серверный комплект для временного CI runner
         id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && (inputs.server_release_tag != '' || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG != '')
+        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '')
         env:
           GH_TOKEN: ${{ github.token }}
-          SERVER_RELEASE_TAG: ${{ inputs.server_release_tag || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
-          SERVER_PINS_SHA256: ${{ inputs.server_pins_sha256 || vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
+          SERVER_RELEASE_TAG: ${{ needs.matrix-plan.outputs.server_tag }}
+          SERVER_CANDIDATE_RUN: ${{ needs.matrix-plan.outputs.server_run }}
+          SERVER_PINS_SHA256: ${{ needs.matrix-plan.outputs.server_sha }}
           SERVER_TARGET: ${{ matrix.id }}
         shell: bash
         run: |
+          set -euo pipefail
+          if [[ -n "$SERVER_CANDIDATE_RUN" ]]; then
+            source_args=(--run-id "$SERVER_CANDIDATE_RUN")
+          else
+            source_args=(--tag "$SERVER_RELEASE_TAG")
+          fi
           python3 e2e/scripts/fetch_server_bundle.py --repo "$GITHUB_REPOSITORY" \
-            --tag "$SERVER_RELEASE_TAG" --manifest-sha256 "$SERVER_PINS_SHA256" \
+            "${source_args[@]}" --manifest-sha256 "$SERVER_PINS_SHA256" \
             --target "$SERVER_TARGET" --directory "$RUNNER_TEMP/compat-server-$SERVER_TARGET"
       - name: Запуск проверки совместимости на настоящем клиенте
         env:
@@ -478,16 +502,23 @@ jobs:
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
       - name: Загрузить утверждённый серверный комплект для временного CI runner
         id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && (inputs.server_release_tag != '' || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG != '')
+        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '')
         env:
           GH_TOKEN: ${{ github.token }}
-          SERVER_RELEASE_TAG: ${{ inputs.server_release_tag || vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
-          SERVER_PINS_SHA256: ${{ inputs.server_pins_sha256 || vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
+          SERVER_RELEASE_TAG: ${{ needs.matrix-plan.outputs.server_tag }}
+          SERVER_CANDIDATE_RUN: ${{ needs.matrix-plan.outputs.server_run }}
+          SERVER_PINS_SHA256: ${{ needs.matrix-plan.outputs.server_sha }}
           SERVER_TARGET: ${{ matrix.id }}
         shell: bash
         run: |
+          set -euo pipefail
+          if [[ -n "$SERVER_CANDIDATE_RUN" ]]; then
+            source_args=(--run-id "$SERVER_CANDIDATE_RUN")
+          else
+            source_args=(--tag "$SERVER_RELEASE_TAG")
+          fi
           python3 e2e/scripts/fetch_server_bundle.py --repo "$GITHUB_REPOSITORY" \
-            --tag "$SERVER_RELEASE_TAG" --manifest-sha256 "$SERVER_PINS_SHA256" \
+            "${source_args[@]}" --manifest-sha256 "$SERVER_PINS_SHA256" \
             --target "$SERVER_TARGET" --directory "$RUNNER_TEMP/compat-server-$SERVER_TARGET"
       - name: Запуск проверки совместимости на настоящем клиенте
         env:

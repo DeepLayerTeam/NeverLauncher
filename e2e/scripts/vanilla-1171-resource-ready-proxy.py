@@ -17,6 +17,7 @@ import select
 import socket
 import sys
 import tempfile
+import threading
 import time
 
 ATLAS_READY = re.compile(
@@ -74,60 +75,84 @@ def serve(args: argparse.Namespace) -> None:
     def report() -> None:
         write_atomic(args.evidence, json.dumps(evidence, sort_keys=True) + "\n")
 
+    # Minecraft can open a status connection before the actual login. Keep the
+    # same bounded gateway alive for both, and observe resource readiness even
+    # if the client never reaches the network. Only a real upstream connection
+    # marks the gateway released; RCON still independently proves login/ticks.
+    if not 1 <= args.timeout <= 600:
+        raise ValueError('Недопустимый срок барьера ресурсов')
+    ready = threading.Event()
+    stop = threading.Event()
+    lock = threading.Lock()
+    workers = []
+    accepted = 0
+    deadline = time.monotonic() + args.timeout
+
+    def relay(client):
+        try:
+            with client:
+                if not ready.wait(max(0, deadline - time.monotonic())) or stop.is_set():
+                    return
+                with socket.create_connection(('127.0.0.1', args.backend_port), timeout=5) as upstream:
+                    with lock:
+                        if not evidence['backendConnected']:
+                            evidence['backendConnected'] = True
+                            evidence['status'] = 'released'
+                            report()
+                    client.settimeout(3)
+                    upstream.settimeout(3)
+                    sockets = (client, upstream)
+                    while not stop.is_set() and time.monotonic() < deadline:
+                        readable, _, _ = select.select(sockets, [], [], 0.5)
+                        for source in readable:
+                            data = source.recv(65536)
+                            if not data:
+                                return
+                            destination = upstream if source is client else client
+                            destination.sendall(data)
+        except (OSError, ValueError):
+            # A status ping can disconnect independently of the actual login.
+            # Do not destroy the listener or claim gameplay success here.
+            return
+
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", args.listen_port))
-        listener.listen(1)
-        listener.settimeout(args.timeout)
-        evidence["listenPort"] = listener.getsockname()[1]
+        listener.bind(('127.0.0.1', args.listen_port))
+        listener.listen(8)
+        listener.settimeout(0.15)
+        evidence['listenPort'] = listener.getsockname()[1]
         report()
-        write_atomic(args.port_file, str(evidence["listenPort"]) + "\n")
+        write_atomic(args.port_file, str(evidence['listenPort']) + '\n')
         try:
-            client, _ = listener.accept()
-        except socket.timeout:
-            evidence["reason"] = "Ни один настоящий клиент Minecraft не подключился"
-            report()
-            raise TimeoutError(evidence["reason"])
-        with client:
-            deadline = time.monotonic() + args.timeout
             while time.monotonic() < deadline:
-                if atlas_ready(args.logs, args.minecraft):
-                    evidence["atlasReady"] = True
-                    break
-                time.sleep(0.15)
-            if not evidence["atlasReady"]:
-                evidence["reason"] = (
-                    "Атлас текстур блоков Minecraft не был подготовлен к установленному сроку"
-                )
-                report()
-                raise TimeoutError(evidence["reason"])
-            # Ни один игровой пакет не должен дойти до настоящего сервера Mojang, пока реальный
-            # клиент не запишет проверенный маркер создания атласа.
-            try:
-                upstream = socket.create_connection(
-                    ("127.0.0.1", args.backend_port), timeout=5
-                )
-            except OSError:
-                evidence["reason"] = "Не удалось установить соединение с настоящим сервером для проверки совместимости"
-                report()
-                raise
-            with upstream:
-                evidence["backendConnected"] = True
-                evidence["status"] = "released"
-                report()
-                client.settimeout(None)
-                upstream.settimeout(None)
-                sockets = (client, upstream)
-                while True:
-                    readable, _, _ = select.select(sockets, [], [], 3)
-                    if not readable:
-                        continue
-                    for source in readable:
-                        data = source.recv(65536)
-                        if not data:
-                            return
-                        destination = upstream if source is client else client
-                        destination.sendall(data)
+                if not ready.is_set() and atlas_ready(args.logs, args.minecraft):
+                    with lock:
+                        evidence['atlasReady'] = True
+                        report()
+                    ready.set()
+                workers = [worker for worker in workers if worker.is_alive()]
+                try:
+                    client, _ = listener.accept()
+                except socket.timeout:
+                    continue
+                if len(workers) >= 8:
+                    client.close()
+                    continue
+                accepted += 1
+                worker = threading.Thread(target=relay, args=(client,), daemon=True)
+                workers.append(worker)
+                worker.start()
+        finally:
+            stop.set()
+            ready.set()  # wake workers waiting for readiness; stop prevents forwarding
+            for worker in workers:
+                worker.join(timeout=6)
+        if not evidence['backendConnected']:
+            evidence['reason'] = ('Ни один настоящий клиент Minecraft не подключился' if not accepted else
+                                  'Атлас текстур блоков не подготовлен' if not evidence['atlasReady'] else
+                                  'Не удалось соединиться с настоящим сервером')
+            report()
+            raise TimeoutError(evidence['reason'])
 
 
 def main() -> int:

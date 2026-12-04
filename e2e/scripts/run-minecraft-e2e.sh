@@ -618,6 +618,31 @@ printf '[e2e] однократная начальная настройка и в
 curl -fsS -H "User-Agent: $E2E_USER_AGENT" -H 'Content-Type: application/json' -H "X-Launcher-Bootstrap-Token: $BOOTSTRAP_TOKEN" \
   -d "{\"email\":\"$ADMIN_EMAIL\",\"displayName\":\"E2E Owner\",\"password\":\"$ADMIN_PASSWORD\",\"actor\":\"github-actions\"}" \
   "$API/api/v1/install/bootstrap-admin" > "$RUNTIME_DIR/bootstrap.json"
+# Paper and the other local Compose servers deliberately use offline-mode in this
+# isolated E2E deployment. Seed the *new* fixture profile before the first login
+# with exactly the UUID Java assigns to this username. Never rewrite an existing
+# UUID, change production UUID generation, or relax ServerBridge's comparison.
+E2E_FIXTURE_USER_ID="$(jq -er '.data | select(.status == "admin-created" and .bootstrapTokenConsumed == true) | .userId' "$RUNTIME_DIR/bootstrap.json")"
+E2E_FIXTURE_USERNAME=E2EOwner
+E2E_FIXTURE_UUID="$(python3 - "$E2E_FIXTURE_USERNAME" "$ROOT/e2e/scripts/minecraft-login-probe.py" <<'PYUUID'
+import runpy, sys
+probe = runpy.run_path(sys.argv[2])
+print(probe['offline_uuid'](sys.argv[1]))
+PYUUID
+)"
+# INSERT only, bound parameters, and the newly bootstrapped owner in the private
+# test database. A duplicate/foreign profile aborts instead of being modified.
+E2E_SEEDED_UUID="$(psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -Atq \
+  -v fixture_user="$E2E_FIXTURE_USER_ID" -v fixture_name="$E2E_FIXTURE_USERNAME" \
+  -v fixture_uuid="$E2E_FIXTURE_UUID" -v fixture_email="$ADMIN_EMAIL" <<'SQL'
+INSERT INTO minecraft_profiles(user_id,uuid,name,issuer,realm,subject,identity_version)
+SELECT id, :'fixture_uuid', :'fixture_name', 'launcher','local', :'fixture_uuid', 'e2e-offline-v1'
+FROM users
+WHERE id = :'fixture_user' AND email = :'fixture_email' AND display_name = 'E2E Owner'
+RETURNING uuid;
+SQL
+)"
+[[ "$E2E_SEEDED_UUID" == "$E2E_FIXTURE_UUID" ]] || { echo '[e2e] Не удалось создать новый профиль Minecraft для изолированного offline-сервера' >&2; exit 1; }
 LOGIN="$(curl -fsS -H "User-Agent: $E2E_USER_AGENT" -H 'Content-Type: application/json' -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" "$API/api/v1/admin/login")"
 ACCESS_TOKEN="$(jq -er '.token' <<<"$LOGIN")"
 
@@ -915,6 +940,9 @@ jq -e '.data.verified==true and .data.oneTime==true and .data.platform=="linux" 
 MC_SESSION="$(json_post "$API/api/v1/minecraft/session" "$HW_ACCESS_ATTESTED" "$(jq -cn --arg ticket "$GUARD_TICKET" '{clientToken:"minecraft-compatibility-e2e",guardAttestationTicket:$ticket}')")"
 MINECRAFT_ACCESS_TOKEN="$(jq -er '.data.accessToken' <<<"$MC_SESSION")"
 PLAYER_USERNAME="$(jq -er '.data.profile.name' <<<"$MC_SESSION")"
+# Prove the authenticated game identity is the fixture actually observed by Paper.
+jq -e --arg uuid "${E2E_FIXTURE_UUID//-/}" --arg name "$E2E_FIXTURE_USERNAME" \
+  '.data.profile.name == $name and (.data.profile.id | ascii_downcase | gsub("-"; "")) == $uuid' <<<"$MC_SESSION" >/dev/null
 jq -e --arg v "$VERSION" --arg gh "$GUARD_SHA" --arg lh "$LAUNCHER_SHA" '.data.integrity.verified==true and .data.integrity.launcherVersion==$v and .data.integrity.guardSha256==$gh and .data.integrity.launcherSha256==$lh' <<<"$MC_SESSION" >/dev/null
 # Все дальнейшие запросы соединения, аннулирования и топологии должны использовать тот же аппаратно
 # аттестованный сеанс Launcher, которому принадлежит токен Minecraft с проверенной целостностью.
