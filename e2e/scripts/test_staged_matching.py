@@ -2,6 +2,7 @@
 """Регрессионные тесты; синтетические сообщения никогда не подтверждают реальный игровой процесс."""
 
 import hashlib
+import gzip
 import io
 import json
 import os
@@ -13,7 +14,7 @@ import threading
 import unittest
 import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from staged_matching import (
     MatchingServer,
@@ -121,6 +122,73 @@ class MatchingValidationTests(unittest.TestCase):
         for message in ("Player joined the game", "The time is never"):
             with self.assertRaises(RuntimeError):
                 parse_gametime(message)
+
+    def test_legacy_time_fallback_reads_actual_persisted_total_ticks(self):
+        with tempfile.TemporaryDirectory() as d:
+            for version in ("1.7.10", "1.8", "1.13.2"):
+                with self.subTest(version=version):
+                    server = MatchingServer(d, "java", "nl", version, "vanilla", "")
+                    world = server.root / "world"
+                    world.mkdir(parents=True, exist_ok=True)
+                    path = world / "level.dat"
+                    tick = 720
+
+                    def query(command):
+                        nonlocal tick
+                        if command == "time query gametime":
+                            return "Unexpected legacy time response"
+                        self.assertEqual(command, "save-all")
+                        tick += 20
+                        path.write_bytes(gzip.compress(
+                            b"\x0a\x00\x00\x0a\x00\x04Data\x04\x00\x04Time"
+                            + struct.pack(">q", tick) + b"\x00\x00"))
+                        return "Saving...\nSaved the world"
+
+                    server.rcon = Mock()
+                    server.rcon.query.side_effect = query
+                    self.assertEqual(server.game_time(), 740)
+                    self.assertEqual(server.game_time(), 760)
+                    # No wall-clock, stale JSON, or client log substitutes for a real save.
+                    server.rcon.query.side_effect = None
+                    server.rcon.query.return_value = "Saving..."
+                    with patch("staged_matching.time.monotonic", side_effect=[0, 6]):
+                        with self.assertRaisesRegex(RuntimeError, "не подтвердил сохранение"):
+                            server.game_time()
+
+    def test_no_legacy_fallback_for_modern_or_modded_server_or_auth_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            for version, loader in (("1.14", "vanilla"), ("1.12.2", "forge"), ("26.3", "vanilla")):
+                with self.subTest(version=version, loader=loader):
+                    server = MatchingServer(d, "java", "nl", version, loader, "")
+                    server.rcon = Mock()
+                    server.rcon.query.return_value = "Invalid time response"
+                    with self.assertRaisesRegex(RuntimeError, "не подтвердил продвижение"):
+                        server.game_time()
+                    server.rcon.query.assert_called_once_with("time query gametime")
+            server = MatchingServer(d, "java", "nl", "1.8", "vanilla", "")
+            server.rcon = Mock()
+            server.rcon.query.side_effect = PermissionError("RCON authentication rejected")
+            with self.assertRaises(PermissionError):
+                server.game_time()
+            server.rcon.query.assert_called_once_with("time query gametime")
+
+    def test_117_versions_use_valid_normal_world_generator(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            bundle = base / "server.zip"
+            with zipfile.ZipFile(bundle, "w") as archive:
+                archive.writestr("server.jar", b"server package fixture")
+            digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+            for version in ("1.17", "1.17.1", "1.18"):
+                root = base / version
+                root.mkdir()
+                server = MatchingServer(root, "java", "nl", version, "vanilla", "",
+                                        bundle=str(bundle), bundle_sha=digest)
+                server.prepare()
+                props = dict(line.split("=", 1) for line in (server.root / "server.properties").read_text().splitlines())
+                self.assertEqual(props["level-type"], "default" if version.startswith("1.17") else "flat")
+                self.assertEqual(props.get("level-seed"), "1" if version.startswith("1.17") else None)
+                self.assertEqual(props["server-ip"], "127.0.0.1")
 
     def test_pinned_distribution_and_zip_traversal(self):
         with tempfile.TemporaryDirectory() as d:

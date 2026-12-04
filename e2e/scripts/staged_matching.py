@@ -194,6 +194,9 @@ class Rcon:
                 raise PermissionError(
                     "Авторизация RCON на совместимом сервере не подтверждена"
                 )
+            # World saves and cold JVMs may briefly stall the server command
+            # thread; retain bounded authenticated waits, never fake a result.
+            sock.settimeout(10)
             self.send(sock, 6, 2, command_text)
             response = []
             # Некоторые серверы делят длинные ответы; команды сбора доказательств короткие.
@@ -468,8 +471,9 @@ class MatchingServer:
             "max-players": "2",
             "motd": "Launcher isolated staged gameplay test",
         }
-        # Use the normal generator for 1.17.1: its flat codec can produce an invalid/void world.
-        if self.minecraft == "1.17.1":
+        # Both 1.17 and 1.17.1 can reject an empty flat-generator codec.
+        # Use the actual default world generator and a fixed seed.
+        if self.minecraft in ("1.17", "1.17.1"):
             props["level-type"] = "default"
             props["level-seed"] = "1"
         # Не позволяйте предоставленному злоумышленником server.properties переопределить loopback.
@@ -479,16 +483,56 @@ class MatchingServer:
         return self
 
     def game_time(self):
-        # Do not fall back for current versions; a missing modern RCON command
-        # is a real failure. Legacy worlds use the authenticated save command
-        # and the real server's persisted NBT total tick count.
+        # Pre-1.8 servers require the persisted tick count. For 1.8–1.13
+        # Vanilla only, also support old/unparseable command responses.
+        # Never fall back on an RCON transport/authentication failure or on
+        # a modern/modded server which supports the time query. A fresh
+        # authenticated save and the bounded Data.Time parser are mandatory.
         match = re.fullmatch(r"1\.(\d+)(?:\.\d+)?", self.minecraft)
-        if match and int(match.group(1)) < 8:
-            reply = self.rcon.query("save-all")
-            if not re.search(r"(?i)\b(?:saved|saving)\b", reply):
-                raise RuntimeError("Сервер не подтвердил сохранение мира через RCON")
-            return read_legacy_world_time(self.root / "world" / "level.dat")
-        return parse_gametime(self.rcon.query("time query gametime"))
+        minor = int(match.group(1)) if match else None
+        if minor is not None and minor < 8:
+            return self.saved_world_time()
+        reply = self.rcon.query("time query gametime")
+        try:
+            return parse_gametime(reply)
+        except RuntimeError:
+            if self.loader != "vanilla" or minor is None or minor > 13:
+                raise
+            return self.saved_world_time()
+
+    def saved_world_time(self):
+        path = self.root / "world" / "level.dat"
+
+        def revision():
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                return None
+            if not stat.S_ISREG(info.st_mode):
+                raise RuntimeError("Небезопасный файл состояния мира level.dat")
+            return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+        previous = revision()
+        reply = self.rcon.query("save-all")
+        # Older RCON implementations may return only the initial "Saving...".
+        # Require a fresh, complete file after the authenticated command, not
+        # just text or the old level.dat. The witness also compares two ticks.
+        if not re.search(r"(?i)\b(?:saved|saving)\b", reply):
+            raise RuntimeError("Сервер не подтвердил сохранение мира через RCON")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                current = revision()
+                if current is not None and current != previous:
+                    ticks = read_legacy_world_time(path)
+                    if revision() == current:
+                        return ticks
+            except (OSError, EOFError, ValueError):
+                # Legacy saves rotate level.dat via level.dat_old/new. Retry
+                # incomplete reads while the actual server completes its save.
+                pass
+            time.sleep(.1)
+        raise RuntimeError("Сервер не подтвердил сохранение нового состояния мира level.dat")
 
     def server_environment(self):
         """Wrapper scripts must use the same selected Java as direct JARs.
@@ -540,6 +584,7 @@ class MatchingServer:
             **group_flags(),
         )
         limit = time.monotonic() + timeout
+        last_probe_error = None
         while time.monotonic() < limit:
             if self.process.poll() is not None:
                 raise RuntimeError("Совместимый сервер завершился до готовности мира")
@@ -560,19 +605,14 @@ class MatchingServer:
                 try:
                     if self.game_time() >= 0:
                         return self
-                except (
-                    OSError,
-                    ConnectionError,
-                    ValueError,
-                    RuntimeError,
-                    PermissionError,
-                ):
-                    # В некоторых версиях RCON привязывается после маркера
-                    # готовности мира в консоли; не путайте готовность TCP с
-                    # успешной аутентифицированной командой.
-                    pass
+                except (OSError, ValueError, RuntimeError) as exc:
+                    # Keep the last bounded diagnostic, never the RCON password
+                    # or raw server response. The boot marker alone is not proof.
+                    last_probe_error = f"{type(exc).__name__}: {exc}".replace(self.rcon_password, "[redacted]")[:300]
             time.sleep(1)
-        raise TimeoutError("Совместимый сервер не подтвердил готовность мира или загрузчика")
+        reason = ("; последняя ошибка RCON/NBT: " + last_probe_error
+                  if last_probe_error else "; маркер готовности мира не подтверждён")
+        raise TimeoutError("Совместимый сервер не подтвердил готовность мира или загрузчика" + reason)
 
     def log_text(self):
         if not self.log_file.exists():
