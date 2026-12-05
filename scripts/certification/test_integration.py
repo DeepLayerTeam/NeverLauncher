@@ -25,6 +25,11 @@ class IntegrationCertificationTests(unittest.TestCase):
         for stage in (b"publisher-stopped", b"announcement-timeout"):
             self.assertEqual(lan_failure_diagnostics(b"    lan_live_test.go:65: LAN_STAGE=" + stage + b"\n")["lastStage"], stage.decode("ascii"))
 
+    def test_publisher_failure_is_allowlisted(self):
+        diagnostic = b"    lan_live_test.go:65: LAN_FAILURE=announce:network-unreachable\n"
+        self.assertEqual(lan_failure_diagnostics(diagnostic)["publisherFailure"], "announce:network-unreachable")
+        self.assertNotIn("publisherFailure", lan_failure_diagnostics(diagnostic.replace(b"network-unreachable", b"SECRET")))
+
     def test_real_subprocess_and_report(self):
         with tempfile.TemporaryDirectory() as td:
             # Runner действительно запускает дочерний процесс; успех не определяется только путём.

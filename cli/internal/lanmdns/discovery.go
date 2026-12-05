@@ -138,6 +138,16 @@ func announceMessage(name string, port int, fingerprint string, ips []net.IP, tt
 	return b.Bytes(), nil
 }
 
+// publicationError preserves the failed operation without relying on localized
+// messages or disclosing the address or raw OS error in public CI reports.
+type publicationError struct {
+	stage string
+	err   error
+}
+
+func (e *publicationError) Error() string { return e.err.Error() }
+func (e *publicationError) Unwrap() error { return e.err }
+
 // Publish объявляет уже работающий HTTPS Backend. Она не прослушивает сеть за Backend,
 // не выдаёт сертификаты и не меняет настройки доверия клиентов.
 func Publish(ctx context.Context, name string, port int, fingerprint string, listenIP net.IP) error {
@@ -156,7 +166,7 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 	}
 	conn, err := listenMDNS(addr, iface)
 	if err != nil {
-		return fmt.Errorf("Ошибка multicast-приёмника mDNS: %w", err)
+		return &publicationError{stage: "listen", err: fmt.Errorf("Ошибка multicast-приёмника mDNS: %w", err)}
 	}
 	defer conn.Close()
 	_ = conn.SetReadBuffer(65536)
@@ -164,12 +174,12 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 	// Go disables multicast loopback on ListenMulticastUDP; re-enable it so
 	// local discovery and other mDNS listeners receive the same real packets.
 	if err := setMulticastSender(conn, addr); err != nil {
-		return fmt.Errorf("Ошибка выбора интерфейса отправителя mDNS: %w", err)
+		return &publicationError{stage: "configure", err: fmt.Errorf("Ошибка выбора интерфейса отправителя mDNS: %w", err)}
 	}
 	group := &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353}
 	send := func(b []byte) error { _, e := conn.WriteToUDP(b, group); return e }
 	if err := send(packet); err != nil {
-		return fmt.Errorf("Ошибка первоначального объявления mDNS: %w", err)
+		return &publicationError{stage: "announce", err: fmt.Errorf("Ошибка первоначального объявления mDNS: %w", err)}
 	}
 	// RFC 6762: repeat the initial announcement after one second so a lost
 	// first datagram does not make the service invisible until the refresh.
@@ -189,7 +199,7 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 		n, peerAddr, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			if e, ok := err.(net.Error); !ok || !e.Timeout() {
-				return fmt.Errorf("Ошибка чтения multicast mDNS: %w", err)
+				return &publicationError{stage: "read", err: fmt.Errorf("Ошибка чтения multicast mDNS: %w", err)}
 			}
 		}
 		if err == nil {
@@ -216,7 +226,7 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 			for _, q := range qs {
 				if strings.EqualFold(q.name, Service) && (q.typ == 12 || q.typ == 255) {
 					if err := send(packet); err != nil {
-						return fmt.Errorf("Ошибка ответа mDNS: %w", err)
+						return &publicationError{stage: "reply", err: fmt.Errorf("Ошибка ответа mDNS: %w", err)}
 					}
 					break
 				}
@@ -230,13 +240,13 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 			return nil
 		case <-startup.C:
 			if err := send(packet); err != nil {
-				return fmt.Errorf("Ошибка повторного объявления mDNS: %w", err)
+				return &publicationError{stage: "repeat", err: fmt.Errorf("Ошибка повторного объявления mDNS: %w", err)}
 			}
 		case <-ticker.C:
 			// Не продолжайте публиковать адрес, удалённый с хоста.
 			current, err := ipForInterface()
 			if err != nil {
-				return fmt.Errorf("Ошибка обновления интерфейса mDNS: %w", err)
+				return &publicationError{stage: "interface", err: fmt.Errorf("Ошибка обновления интерфейса mDNS: %w", err)}
 			}
 			stillLocal := false
 			for _, ip := range current {
@@ -251,7 +261,7 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 				return errors.New("Объявленный адрес интерфейса mDNS больше недоступен")
 			}
 			if err := send(packet); err != nil {
-				return fmt.Errorf("Ошибка обновления объявления mDNS: %w", err)
+				return &publicationError{stage: "refresh", err: fmt.Errorf("Ошибка обновления объявления mDNS: %w", err)}
 			}
 		default:
 		}

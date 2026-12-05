@@ -29,8 +29,13 @@ def lan_failure_diagnostics(output: bytes) -> dict:
         rb"(?m)^\s*lan_live_test\.go:\d+: LAN_STAGE=" + stage.encode("ascii") + rb"\s*$", output)]
     # Go test names are fixed source identifiers; expose no arbitrary stdout text.
     failed = sorted(set(re.findall(rb"(?m)^--- FAIL: (Test[A-Za-z0-9_]+) \(", output)))
-    known = {b"TestLiveLANPublishDiscoverAndPinnedTLS0429", b"TestTLSCertificatePin", b"TestDiscoveryCancellation", b"TestMDNSSplitRepliesAndTTL0498", b"TestMDNSGoodbyeAndInstanceCollision0498", b"TestAdvertisementRoundTrip", b"TestMalformedMessagesNeverPanic", b"TestRejectInvalidPublication", b"TestPublishMustBeLocalLANAddress", b"TestDiscoveryRejectsPacketsThatAreNotSuccessfulAnswers"}
-    return {"lastStage": stages[-1] if stages else "not-reached", "failedTests": [name.decode("ascii") for name in failed if name in known]}
+    known = {b"TestLiveLANPublishDiscoverAndPinnedTLS0429", b"TestTLSCertificatePin", b"TestDiscoveryCancellation", b"TestMDNSSplitRepliesAndTTL0498", b"TestMDNSGoodbyeAndInstanceCollision0498", b"TestAdvertisementRoundTrip", b"TestMalformedMessagesNeverPanic", b"TestRejectInvalidPublication", b"TestPublishMustBeLocalLANAddress", b"TestDiscoveryRejectsPacketsThatAreNotSuccessfulAnswers", b"TestPublicationFailureDiagnostic"}
+    report = {"lastStage": stages[-1] if stages else "not-reached", "failedTests": [name.decode("ascii") for name in failed if name in known]}
+    # Match the entire fixed diagnostic token; never copy arbitrary output.
+    failure = re.findall(rb"(?m)^\s*lan_live_test\.go:\d+: LAN_FAILURE=(listen|configure|announce|read|reply|repeat|interface|refresh|unknown):(permission|address-in-use|address-unavailable|network-unreachable|invalid-argument|no-buffers|connection-refused|timeout|other|unexpected-stop)\s*$", output)
+    if failure:
+        report["publisherFailure"] = ":".join(part.decode("ascii") for part in failure[-1])
+    return report
 
 # Каждый сценарий выполняет настоящий код, включая отрицательные и атакующие тесты своего набора.
 # Команды неизменяемы и не берутся из расширения или манифеста пользователя.

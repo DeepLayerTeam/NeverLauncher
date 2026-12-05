@@ -53,18 +53,15 @@ CREATE TABLE schema_migrations (
 );
 SQL
 
-for migration in "$ROOT"/services/api/internal/dbmigrate/sql/*.sql; do
-  base="$(basename "$migration")"
-  ordinal="${base%%_*}"
-  (( 10#$ordinal > 20 )) && continue
-  migration_version="${base%.sql}"
-  checksum="$(sha256sum "$migration" | awk '{print $1}')"
+migration_plan="$(python3 "$ROOT/e2e/scripts/migration_catalog.py" --through 20)"
+while IFS=$'\t' read -r base migration_version checksum; do
+  migration="$ROOT/services/api/internal/dbmigrate/sql/$base"
   psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -f "$migration" >/dev/null
   psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -v version="$migration_version" -v checksum="$checksum" <<'SQL' >/dev/null
 INSERT INTO schema_migrations(version,checksum,description)
 VALUES(:'version',:'checksum',:'version');
 SQL
-done
+done <<< "$migration_plan"
 latest_before="$(psql "$DB_DSN" -Atqc 'SELECT max(version) FROM schema_migrations')"
 [[ "$latest_before" == "0020_guard_migration_compatibility_stabilization_01310" ]]
 
@@ -98,7 +95,7 @@ SQL
 grep -q 'verified' "$RUNTIME_DIR/migrate-verify.log"
 
 latest_after="$(psql "$DB_DSN" -Atqc 'SELECT max(version) FROM schema_migrations')"
-shipping_latest="$(find "$ROOT/services/api/internal/dbmigrate/sql" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort | tail -n1 | sed 's/\.sql$//')"
+shipping_latest="$(python3 "$ROOT/e2e/scripts/migration_catalog.py" --latest)"
 [[ -n "$shipping_latest" && "$latest_after" == "$shipping_latest" ]] || { echo "Неожиданная миграция после обновления: БД=$latest_after, поставка=$shipping_latest" >&2; exit 1; }
 target_sealed="$(psql "$DB_DSN" -Atqc "SELECT (checksum<>'' AND description<>'')::text FROM schema_migrations WHERE version='0021_serverbridge_protocol_v2_0141'")"
 [[ "$target_sealed" == "true" ]] || { echo "Миграция протокола ServerBridge v2 не опечатана: 0021_serverbridge_protocol_v2_0141" >&2; exit 1; }

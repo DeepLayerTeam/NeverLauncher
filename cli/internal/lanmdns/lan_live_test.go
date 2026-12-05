@@ -5,15 +5,71 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
+
+// Only fixed tokens are exported by the certification runner. The detailed
+// wrapped error remains available to local Go test runs.
+func publicationFailure(err error) string {
+	stage := "unknown"
+	var failure *publicationError
+	if errors.As(err, &failure) {
+		switch failure.stage {
+		case "listen", "configure", "announce", "read", "reply", "repeat", "interface", "refresh":
+			stage = failure.stage
+		}
+	}
+	reason := "other"
+	switch {
+	case err == nil:
+		reason = "unexpected-stop"
+	case errors.Is(err, syscall.EACCES), errors.Is(err, syscall.EPERM):
+		reason = "permission"
+	case errors.Is(err, syscall.EADDRINUSE):
+		reason = "address-in-use"
+	case errors.Is(err, syscall.EADDRNOTAVAIL):
+		reason = "address-unavailable"
+	case errors.Is(err, syscall.ENETUNREACH), errors.Is(err, syscall.EHOSTUNREACH):
+		reason = "network-unreachable"
+	case errors.Is(err, syscall.EINVAL):
+		reason = "invalid-argument"
+	case errors.Is(err, syscall.ENOBUFS):
+		reason = "no-buffers"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		reason = "connection-refused"
+	default:
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			reason = "timeout"
+		}
+	}
+	return stage + ":" + reason
+}
+
+func TestPublicationFailureDiagnostic(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{&publicationError{stage: "announce", err: fmt.Errorf("private endpoint: %w", syscall.ENETUNREACH)}, "announce:network-unreachable"},
+		{&publicationError{stage: "configure", err: syscall.EINVAL}, "configure:invalid-argument"},
+		{&publicationError{stage: "private", err: errors.New("private")}, "unknown:other"},
+		{nil, "unknown:unexpected-stop"},
+	} {
+		if got := publicationFailure(tc.err); got != tc.want {
+			t.Fatalf("got %s, want %s", got, tc.want)
+		}
+	}
+}
 
 // Выполняйте в реальной LAN с поддержкой multicast и LAUNCHER_LAN_E2E=1. Публикуется
 // настоящий TLS endpoint через UDP multicast, находится его объявление DNS-SD и
@@ -87,6 +143,7 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 			select {
 			case publishErr := <-published:
 				t.Log("LAN_STAGE=publisher-stopped")
+				t.Log("LAN_FAILURE=" + publicationFailure(publishErr))
 				t.Fatalf("Publisher stopped: %v", publishErr)
 			default:
 			}

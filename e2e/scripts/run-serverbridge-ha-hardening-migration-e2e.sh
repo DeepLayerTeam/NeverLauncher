@@ -32,14 +32,14 @@ psql "$DB_DSN" -Atqc 'select 1' >/dev/null
 psql "$DB_DSN" -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
 CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, checksum TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', applied_at TIMESTAMPTZ NOT NULL DEFAULT now());
 SQL
-for migration in "$ROOT"/services/api/internal/dbmigrate/sql/*.sql; do
-  base="$(basename "$migration")"; ordinal="${base%%_*}"; (( 10#$ordinal > 28 )) && continue
-  migration_version="${base%.sql}"; checksum="$(sha256sum "$migration" | awk '{print $1}')"
+migration_plan="$(python3 "$ROOT/e2e/scripts/migration_catalog.py" --through 28)"
+while IFS=$'\t' read -r base migration_version checksum; do
+  migration="$ROOT/services/api/internal/dbmigrate/sql/$base"
   psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -f "$migration" >/dev/null
   psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -v version="$migration_version" -v checksum="$checksum" <<'SQL' >/dev/null
 INSERT INTO schema_migrations(version,checksum,description) VALUES(:'version',:'checksum',:'version');
 SQL
-done
+done <<< "$migration_plan"
 latest_before="$(psql "$DB_DSN" -Atqc 'SELECT max(version) FROM schema_migrations')"; [[ "$latest_before" == "0028_zero_patch_topology_handoff_0148" ]]
 psql "$DB_DSN" -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
 INSERT INTO projects(id,name,default_channel) VALUES ('ha-project','HA Project','stable');
@@ -56,7 +56,7 @@ SQL
 "$RUNTIME_DIR/nl" db migrate apply --dsn "$DB_DSN" > "$RUNTIME_DIR/migrate-apply.log"
 "$RUNTIME_DIR/nl" db migrate verify --dsn "$DB_DSN" > "$RUNTIME_DIR/migrate-verify.log"; grep -q verified "$RUNTIME_DIR/migrate-verify.log"
 latest_after="$(psql "$DB_DSN" -Atqc 'SELECT max(version) FROM schema_migrations')"
-shipping_latest="$(find "$ROOT/services/api/internal/dbmigrate/sql" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort | tail -n1 | sed 's/\.sql$//')"
+shipping_latest="$(python3 "$ROOT/e2e/scripts/migration_catalog.py" --latest)"
 [[ -n "$shipping_latest" && "$latest_after" == "$shipping_latest" ]] || { echo "Неожиданная миграция после обновления: БД=$latest_after, поставка=$shipping_latest" >&2; exit 1; }
 target_sealed="$(psql "$DB_DSN" -Atqc "SELECT (checksum<>'' AND description<>'')::text FROM schema_migrations WHERE version='0029_serverbridge_public_matrix_ha_hardening_0149'")"
 [[ "$target_sealed" == "true" ]] || { echo "Миграция усиления HA ServerBridge не опечатана: 0029_serverbridge_public_matrix_ha_hardening_0149" >&2; exit 1; }

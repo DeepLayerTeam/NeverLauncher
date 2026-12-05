@@ -1057,47 +1057,47 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 994,
+          "line": 996,
           "evidence": "- name: Проверить жизненный цикл Device Trust в PostgreSQL"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 996,
+          "line": 998,
           "evidence": "LAUNCHER_DEVICE_TRUST_TARGET_ID: postgres-protocol-linux-x64"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1317,
+          "line": 1319,
           "evidence": "name: Инвентаризация хранилищ и реальная эквивалентность SQLite/PostgreSQL 0.37.1"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1321,
+          "line": 1323,
           "evidence": "postgres:"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1322,
+          "line": 1324,
           "evidence": "image: postgres:18"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1358,
+          "line": 1360,
           "evidence": "LAUNCHER_PARITY_POSTGRES_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1364,
+          "line": 1366,
           "evidence": "test -z \"$(gofmt -l internal/storageparity internal/repository/postgres.go)\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1411,
+          "line": 1413,
           "evidence": "- name: Проверить двусторонний перенос Core и полного минимального пакета между SQLite и PostgreSQL (0.37.7)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1415,
+          "line": 1417,
           "evidence": "LAUNCHER_PG_TEST_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         }
       ]
@@ -8462,22 +8462,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 60,
-          "evidence": "checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 88,
+          "line": 85,
           "evidence": "target_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'' AND description\u003c\u003e'')::text FROM schema_migrations WHERE version='0024_bukkit_family_0144'\")\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 94,
+          "line": 91,
           "evidence": "fingerprint=\"$(printf '%s' \"$kind\" | sha256sum | awk '{print $1}')\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 116,
+          "line": 113,
           "evidence": "echo '[bukkit-family-migration] недопустимый тип ServerBridge обошёл ограничение PostgreSQL' \u003e\u00262"
         }
       ]
@@ -8862,22 +8857,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 60,
-          "evidence": "checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 88,
+          "line": 85,
           "evidence": "target_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'' AND description\u003c\u003e'')::text FROM schema_migrations WHERE version='0026_fabric_server_bridge_0146'\")\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 93,
+          "line": 90,
           "evidence": "fabric_fingerprint=\"$(printf 'fabric-0146' | sha256sum | awk '{print $1}')\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 114,
+          "line": 111,
           "evidence": "echo '[fabric-bridge-migration] недопустимый тип Fabric обошёл ограничение PostgreSQL' \u003e\u00262"
         }
       ]
@@ -9004,11 +8994,6 @@
           "category": "postgresql-config-or-literal",
           "line": 33,
           "evidence": "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, checksum TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', applied_at TIMESTAMPTZ NOT NULL DEFAULT now());"
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 37,
-          "evidence": "migration_version=\"${base%.sql}\"; checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
@@ -9342,22 +9327,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 60,
-          "evidence": "checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 111,
+          "line": 108,
           "evidence": "target_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'' AND description\u003c\u003e'')::text FROM schema_migrations WHERE version='0023_one_time_join_tickets_0143'\")\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 114,
+          "line": 111,
           "evidence": "legacy_bridge_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT ticket_version,status,(invalidated_at IS NOT NULL)::text,issued_identity_epoch,issued_key_fingerprint FROM server_bridge_"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 140,
+          "line": 137,
           "evidence": "v2_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT ticket_version,status,issued_identity_epoch,(issued_key_fingerprint=redeemed_key_fingerprint)::text,length(redeemed_nonce_hash) FROM"
         }
       ]
@@ -9392,22 +9372,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 60,
-          "evidence": "checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 88,
+          "line": 85,
           "evidence": "target_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'' AND description\u003c\u003e'')::text FROM schema_migrations WHERE version='0025_proxy_family_0145'\")\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 94,
+          "line": 91,
           "evidence": "fingerprint=\"$(printf '%s-0145' \"$kind\" | sha256sum | awk '{print $1}')\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 116,
+          "line": 113,
           "evidence": "echo '[proxy-family-migration] некорректный тип прокси обошёл ограничение PostgreSQL' \u003e\u00262"
         }
       ]
@@ -9442,22 +9417,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 60,
-          "evidence": "checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 110,
+          "line": 107,
           "evidence": "identity_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'')::text FROM schema_migrations WHERE version='0022_serverbridge_crypto_node_identities_0142'\")\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 113,
+          "line": 110,
           "evidence": "node_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT status,token_hash,token_prefix,key_algorithm,public_key,key_fingerprint,identity_epoch,plugin_version,plugin_sha256,integrity_stat"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 118,
+          "line": 115,
           "evidence": "join_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT status,(invalidated_at IS NOT NULL)::text FROM server_bridge_join_tickets_v2 WHERE id='join-0141'\")\""
         }
       ]
@@ -9489,11 +9459,6 @@
           "category": "postgresql-config-or-literal",
           "line": 33,
           "evidence": "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, checksum TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', applied_at TIMESTAMPTZ NOT NULL DEFAULT now());"
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 37,
-          "evidence": "migration_version=\"${base%.sql}\"; checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",
@@ -9532,11 +9497,6 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 37,
-          "evidence": "migration_version=\"${base%.sql}\"; checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
-        },
-        {
-          "category": "postgresql-sql-dialect",
           "line": 61,
           "evidence": "target_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'' AND description\u003c\u003e'')::text FROM schema_migrations WHERE version='0030_serverbridge_migration_stabilization_01410'\")\""
         }
@@ -9572,22 +9532,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 61,
-          "evidence": "checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 92,
+          "line": 89,
           "evidence": "$json$::jsonb, now());"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 92,
+          "line": 89,
           "evidence": "$json$::jsonb, now());"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 103,
+          "line": 100,
           "evidence": "target_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'' AND description\u003c\u003e'')::text FROM schema_migrations WHERE version='0021_serverbridge_protocol_v2_0141'\")\""
         }
       ]
@@ -9619,11 +9574,6 @@
           "category": "postgresql-config-or-literal",
           "line": 33,
           "evidence": "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, checksum TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', applied_at TIMESTAMPTZ NOT NULL DEFAULT now());"
-        },
-        {
-          "category": "postgresql-sql-dialect",
-          "line": 37,
-          "evidence": "migration_version=\"${base%.sql}\"; checksum=\"$(sha256sum \"$migration\" | awk '{print $1}')\""
         },
         {
           "category": "postgresql-sql-dialect",

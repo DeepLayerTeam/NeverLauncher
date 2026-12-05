@@ -29,6 +29,9 @@ class InputsGuardTests(unittest.TestCase):
                      'cli/internal/lanmdns/listen_darwin.go',
                      'cli/internal/lanmdns/listen_other.go',
                      'e2e/scripts/run-guard-migration-e2e.sh',
+                     'e2e/scripts/migration_catalog.py',
+                     'e2e/scripts/test_migration_catalog.py',
+                     'e2e/scripts/run-serverbridge-v2-migration-e2e.sh',
                      'services/api/internal/dbmigrate/migration_names.json'):
             self.assertIn(path, baseline['files'])
     def test_version_change_fails_closed(self):

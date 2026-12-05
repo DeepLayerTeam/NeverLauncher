@@ -105,8 +105,8 @@
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "17af41e02c95ad0b70f4e3668e582f463f4a3fbee67bdd1722585e3cda12a35a",
-      "size": 99479
+      "sha256": "9cf40ce8e92f965a81fd0d0145f93c059514351ba2d6b4f96548b67535f6b41f",
+      "size": 99716
     },
     ".github/workflows/client-factory.yml": {
       "sha256": "247fc31042e1a2bd180e5fdf9a37798924285a5d402b9381f20d0684d5d99635",
@@ -977,16 +977,16 @@
       "size": 885
     },
     "cli/internal/lanmdns/discovery.go": {
-      "sha256": "a90625701d694432459d96130ff108fb89a0c306c15cf0a4c3a95ce95599677d",
-      "size": 16887
+      "sha256": "2feaa7805974198c1afc886f9b4d25a0ac95902dc5d2cb36ae73ecd49dabd5f2",
+      "size": 17565
     },
     "cli/internal/lanmdns/dns.go": {
       "sha256": "42c9caf7dd09a7771cafec1ab879d2683f799b97e67f6a9e309e57c957a6bb92",
       "size": 7264
     },
     "cli/internal/lanmdns/lan_live_test.go": {
-      "sha256": "2a169c74f1401d7abcb6e97c3dc1ccc337724e9deabcd0b92add659611882cc6",
-      "size": 4385
+      "sha256": "41fc157521dd66b122add7c337f6fccf03f35532417c8d6412fe1cd4c2c47cdc",
+      "size": 6243
     },
     "cli/internal/lanmdns/listen_darwin.go": {
       "sha256": "3712f4673b3a763bc8085fa31ecec47e9ca5c75674dc4ef93fc2699166c4dabf",
@@ -1064,6 +1064,10 @@
       "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
       "size": 5125
     },
+    "e2e/scripts/migration_catalog.py": {
+      "sha256": "61e2422d1e70c5b7a438672ebb2a2c8432ad59a7559f7db2a9ff943e298a3c20",
+      "size": 2799
+    },
     "e2e/scripts/observe_loader_native.py": {
       "sha256": "aba24a3abff08e42d0316759f0c1e0f29970b66a418521acd0dcc8a68269dd5f",
       "size": 6456
@@ -1084,13 +1088,25 @@
       "sha256": "3087fe46b82dffc5ff1465b433968a49062a3b0067f72bdbbd8ec8ddf44f3810",
       "size": 9179
     },
+    "e2e/scripts/run-bukkit-family-migration-e2e.sh": {
+      "sha256": "8df68fbe885e4eaf74d3637cab005d9a96b7ad4081f4a97ade21d942a4bd69e4",
+      "size": 6874
+    },
     "e2e/scripts/run-compatibility-case.sh": {
       "sha256": "0dccade44c03cde4aae1516426e81403aff3fc68118c9c9d17715f34c1aba917",
       "size": 29665
     },
+    "e2e/scripts/run-fabric-server-bridge-migration-e2e.sh": {
+      "sha256": "534064cc17dfdc5f868c9666525a8269bf5f37d007825e944bd87a281e7cd465",
+      "size": 6746
+    },
     "e2e/scripts/run-federation-postgres-e2e.sh": {
       "sha256": "5f37cdcd1e7cc5e7dabee2678278cc8beccbcf5615640855a5ca2f82d055f2ae",
       "size": 11656
+    },
+    "e2e/scripts/run-forge-neoforge-server-bridge-migration-e2e.sh": {
+      "sha256": "1d3385ac4208bfd19b09a94a0c4a254202127c2cfb94b72162c9add52688a876",
+      "size": 6275
     },
     "e2e/scripts/run-guard-migration-e2e.sh": {
       "sha256": "3b151161bbe9a6655c258d14c3a485e542bcf8a35550eaa1f7a62a64057ab7db",
@@ -1104,9 +1120,37 @@
       "sha256": "65ff08c6b04167e3946c8cb194c4efc4737abe3fab8dea96327f021e493a424b",
       "size": 93800
     },
+    "e2e/scripts/run-one-time-join-ticket-migration-e2e.sh": {
+      "sha256": "3a60f2d1de9b90bf42628fb5ca8c19457e8a21f76544a25fb727976a96379e62",
+      "size": 9891
+    },
+    "e2e/scripts/run-proxy-family-migration-e2e.sh": {
+      "sha256": "f25f3a98c6772bb569e50513272268206fa7c91b9541b98fcedf5b1798abb8e8",
+      "size": 6822
+    },
+    "e2e/scripts/run-serverbridge-crypto-identity-migration-e2e.sh": {
+      "sha256": "e71110694788bd7906fdf848d2289a06864147666287bd2fb3afece478b44bab",
+      "size": 8562
+    },
+    "e2e/scripts/run-serverbridge-ha-hardening-migration-e2e.sh": {
+      "sha256": "a8e1eb83e3e00748b3573d6df88728a0c501087efe6eb4475bf2955a3feb847f",
+      "size": 6209
+    },
+    "e2e/scripts/run-serverbridge-migration-stabilization-e2e.sh": {
+      "sha256": "1760704ca7a32f5cfb560d093c5447b269b642ff62fba5fad5588adb97dda809",
+      "size": 6464
+    },
+    "e2e/scripts/run-serverbridge-v2-migration-e2e.sh": {
+      "sha256": "227344c30f9a5482e8d42b7b798cd6a0578c7d6122b4a739652139fce13f66e4",
+      "size": 7340
+    },
     "e2e/scripts/run-vanilla-certification-case.sh": {
       "sha256": "37d31033d9493d585c60f67070d2f48e2d1f9af12aa1f0ae8a8512abd8fbcb97",
       "size": 9551
+    },
+    "e2e/scripts/run-zero-patch-topology-handoff-migration-e2e.sh": {
+      "sha256": "c74699341ea47d06b8689b82351b297d3532a454b52b95066f8be93e22ed1df8",
+      "size": 5732
     },
     "e2e/scripts/staged_matching.py": {
       "sha256": "15d001415746c09346f65fb33071c71bca81888a37926c74c1f4832533895b8d",
@@ -1139,6 +1183,10 @@
     "e2e/scripts/test_merge_server_candidates.py": {
       "sha256": "be767a789cfc1b94ab3d530144c8d6967b8f500380a743337205c124adb03fbf",
       "size": 3137
+    },
+    "e2e/scripts/test_migration_catalog.py": {
+      "sha256": "e3ca8eb8de24514e45313aaad7bd2cc77ff0839111168d876f069af6baaa8f2f",
+      "size": 3786
     },
     "e2e/scripts/test_minecraft_e2e_trust.py": {
       "sha256": "86c3d17547f0e923c1a042c4ec63d36eb2b8d11dcbc0fe3304146b942c383bbf",
@@ -1333,12 +1381,12 @@
       "size": 1918
     },
     "scripts/certification/run_integration.py": {
-      "sha256": "417473e1f4e87984d4bb329bc6e38f09c3ac08c99dda9d9f24acc404b6047744",
-      "size": 13272
+      "sha256": "7a5f80cc14be33c5fe4ec2d0e4e30113f8a493e7dcb5882ee2f5aa1a0d782eeb",
+      "size": 13815
     },
     "scripts/certification/test_integration.py": {
-      "sha256": "f6fadcfb17b1549b428f7964c6360ba01914d36fcab6da39d059320a88c3438f",
-      "size": 5317
+      "sha256": "0fa343cce6721d1f7ff3d30988be29cdf995ae78f931a93f83536f1d2386abf2",
+      "size": 5702
     },
     "scripts/ci/build-minio.sh": {
       "sha256": "e88b28a4afc8ff0dadb58d21128ceee89681a853440ef9f393a48f25b31053e3",
@@ -1513,8 +1561,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "8a477b4a70a47e29c2bef61ab301954361277b64f7db46d72a4ca9495e730ca9",
-      "size": 11863
+      "sha256": "2c23b1877a8d03faff0e0dd6cc6a4f5d4e5a0bcc347db709d504fc16e792a1c3",
+      "size": 12572
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -1657,8 +1705,8 @@
       "size": 2977
     },
     "scripts/release/test_inputs_guard.py": {
-      "sha256": "957e274e75dc8546ccfda232434847dda58de878929a30e05e30564d2c7c3e12",
-      "size": 3105
+      "sha256": "4c69acbc3469ae08e7e2647a544381198091b026298b88b3d97f01e7a79f744d",
+      "size": 3297
     },
     "scripts/release/test_native_updater_feed.py": {
       "sha256": "28b1165f41453fed2fe96d26b63b0934c69c49c78d049463d0b8f3f4754d0fd2",
