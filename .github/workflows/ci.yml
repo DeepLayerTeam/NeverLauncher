@@ -661,7 +661,9 @@ jobs:
         with:
           gradle-version: '9.7.1'
       - name: Собрать реальные мосты Velocity и семейства Bukkit
-        run: bash scripts/build/bridge-plugins.sh
+        run: |
+          python3 -m unittest discover -s scripts/build -p 'test_retry_gradle.py' -v
+          bash scripts/build/bridge-plugins.sh
       - name: Проверить семантику подтверждения Runtime 0.42.0 и негативные регрессионные тесты пакетов релиза
         run: |
           python3 -m unittest discover -s serverbridge/tests -p 'test_live_matrix.py' -v

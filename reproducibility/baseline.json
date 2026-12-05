@@ -105,8 +105,8 @@
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "b727e36788051f73a6d86935835da2d66b580af21ddcb40048c23880309eef3c",
-      "size": 99382
+      "sha256": "17af41e02c95ad0b70f4e3668e582f463f4a3fbee67bdd1722585e3cda12a35a",
+      "size": 99479
     },
     ".github/workflows/client-factory.yml": {
       "sha256": "247fc31042e1a2bd180e5fdf9a37798924285a5d402b9381f20d0684d5d99635",
@@ -977,16 +977,16 @@
       "size": 885
     },
     "cli/internal/lanmdns/discovery.go": {
-      "sha256": "64c2060bda675177094a7cb13ce4b990798ec7d6ddc7d31b2c4dfd04ff447e4a",
-      "size": 16731
+      "sha256": "a90625701d694432459d96130ff108fb89a0c306c15cf0a4c3a95ce95599677d",
+      "size": 16887
     },
     "cli/internal/lanmdns/dns.go": {
       "sha256": "42c9caf7dd09a7771cafec1ab879d2683f799b97e67f6a9e309e57c957a6bb92",
       "size": 7264
     },
     "cli/internal/lanmdns/lan_live_test.go": {
-      "sha256": "553ad97fafabb5ce674118fedce979e90891d5298a7c374c00b542582064f531",
-      "size": 4371
+      "sha256": "2a169c74f1401d7abcb6e97c3dc1ccc337724e9deabcd0b92add659611882cc6",
+      "size": 4385
     },
     "cli/internal/lanmdns/listen_darwin.go": {
       "sha256": "3712f4673b3a763bc8085fa31ecec47e9ca5c75674dc4ef93fc2699166c4dabf",
@@ -1317,20 +1317,28 @@
       "size": 22556
     },
     "scripts/build/bridge-plugins.sh": {
-      "sha256": "12ca55ca36c83f0247d01f76dc62b1ad756333040637e67f65780460c0e8ef89",
-      "size": 15001
+      "sha256": "bc57b55affe8e43b259d6aa006ed0435b36ffe4be65879ecc22173d557d9f561",
+      "size": 15037
     },
     "scripts/build/embedded_cli_assets.py": {
       "sha256": "0e2e7216947585a2885c35d843b9c60d93b4aa31041ed7723a750799284c73de",
       "size": 4507
     },
+    "scripts/build/retry-gradle.sh": {
+      "sha256": "f2f587751b05f548770eb5033a761f79588fdce08f9f6d88d31c90a3ee4cd14f",
+      "size": 723
+    },
+    "scripts/build/test_retry_gradle.py": {
+      "sha256": "6828586a880d7ada10344b0e11cb6369c70dbd7923f3babd25f150f90f1efcb9",
+      "size": 1918
+    },
     "scripts/certification/run_integration.py": {
-      "sha256": "d77d90f829d6ad0487f41e49fae95d6d6ec96fa3531b15c7cb2226077f2edffd",
-      "size": 13227
+      "sha256": "417473e1f4e87984d4bb329bc6e38f09c3ac08c99dda9d9f24acc404b6047744",
+      "size": 13272
     },
     "scripts/certification/test_integration.py": {
-      "sha256": "e78a2d11d4943321835202931edc9d84e0aecdee466ec3ef94961aea6f842118",
-      "size": 5101
+      "sha256": "f6fadcfb17b1549b428f7964c6360ba01914d36fcab6da39d059320a88c3438f",
+      "size": 5317
     },
     "scripts/ci/build-minio.sh": {
       "sha256": "e88b28a4afc8ff0dadb58d21128ceee89681a853440ef9f393a48f25b31053e3",
@@ -1505,8 +1513,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "0dcd2247f574ea70fd544e89f16a0043f7ecef4b1d5b36028e0f3c893596791d",
-      "size": 11729
+      "sha256": "8a477b4a70a47e29c2bef61ab301954361277b64f7db46d72a4ca9495e730ca9",
+      "size": 11863
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -2304,9 +2312,13 @@
       "sha256": "c837ff200cd7dcc54ebc6c7b79c503be284a01e1cdc31b01871d1169825fbf18",
       "size": 777
     },
+    "services/api/internal/httpapi/hardening_test.go": {
+      "sha256": "00bf084448d66d360d641bccd75685b9ff85064ee1fe3a24eb2bf801e50b5f42",
+      "size": 5855
+    },
     "settings.gradle.kts": {
-      "sha256": "271647713d45302aacd3923a9b1de75250aaa684f8d059d817370ea3f69a5168",
-      "size": 2028
+      "sha256": "7979257cf2b2e27d5a7e7ae56df82e6006e082948c0f7e7941551287c7cd820b",
+      "size": 1960
     },
     "tools/migration-ga/go.mod": {
       "sha256": "9ae640a04bc416ecc7805daf8d4ba1ad93837102a9b0351ecacae7b4fd132573",

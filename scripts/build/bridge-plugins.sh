@@ -13,7 +13,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 (
   cd "$ROOT"
-  gradle --no-daemon --console=plain \
+  bash "$ROOT/scripts/build/retry-gradle.sh" --no-daemon --console=plain \
     :plugins:velocity-bridge:clean :plugins:velocity-bridge:jar \
     :plugins:bungeecord-bridge:clean :plugins:bungeecord-bridge:jar \
     :plugins:waterfall-bridge:clean :plugins:waterfall-bridge:jar \

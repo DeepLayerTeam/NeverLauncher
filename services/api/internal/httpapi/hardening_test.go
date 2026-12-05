@@ -60,18 +60,33 @@ func TestHardening02112NegativeRBAC(t *testing.T) {
 }
 
 func TestHardening02112AttemptJournalOmitsInternalLeaseData(t *testing.T) {
-	entries := []model.DurableJobAttempt{{ID: 9, JobID: "internal-job", Attempt: 1, WorkerID: "secret-worker", LeaseFence: 777, Status: "failed", Error: "network failure", StartedAt: time.Now().UTC()}}
+	// The lease fence can coincidentally occur in an allowed timestamp.
+	// Inspect the JSON structure instead of searching arbitrary digits.
+	started := time.Date(2026, 12, 5, 14, 36, 47, 877731848, time.UTC)
+	entries := []model.DurableJobAttempt{{ID: 9, JobID: "internal-job", Attempt: 1, WorkerID: "secret-worker", LeaseFence: 777, Status: "failed", Error: "network failure", StartedAt: started}}
 	b, err := json.Marshal(map[string]any{"attempts": publicOperationAttempts02112(entries)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, internal := range []string{"secret-worker", "workerId", "leaseFence", "internal-job", "777"} {
-		if strings.Contains(string(b), internal) {
-			t.Fatalf("Раскрыты внутренние постоянные метаданные: %s", b)
-		}
+	var response struct {
+		Attempts []map[string]json.RawMessage `json:"attempts"`
 	}
-	if !strings.Contains(string(b), `"attempt":1`) || !strings.Contains(string(b), `"status":"failed"`) {
-		t.Fatalf("Отсутствуют общедоступные подробности попытки: %s", b)
+	if err := json.Unmarshal(b, &response); err != nil || len(response.Attempts) != 1 {
+		t.Fatalf("Некорректный журнал: %s (%v)", b, err)
+	}
+	want := map[string]any{"attempt": 1, "status": "failed", "error": "network failure", "startedAt": started, "finishedAt": time.Time{}}
+	got := response.Attempts[0]
+	if len(got) != len(want) {
+		t.Fatalf("Неожиданные поля журнала: %s", b)
+	}
+	for key, value := range want {
+		expected, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got[key]) != string(expected) {
+			t.Fatalf("Некорректное публичное поле %s: %s", key, b)
+		}
 	}
 }
 

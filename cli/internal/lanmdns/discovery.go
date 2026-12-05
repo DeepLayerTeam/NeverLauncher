@@ -187,6 +187,11 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 		}
 		_ = conn.SetReadDeadline(time.Now().Add(350 * time.Millisecond))
 		n, peerAddr, err := conn.ReadFromUDP(buf)
+		if err != nil {
+			if e, ok := err.(net.Error); !ok || !e.Timeout() {
+				return fmt.Errorf("Ошибка чтения multicast mDNS: %w", err)
+			}
+		}
 		if err == nil {
 			// Узел mDNS с нашей меткой экземпляра и другим TLS endpoint —
 			// конфликт. Отказывайте вместо незаметной публикации разных

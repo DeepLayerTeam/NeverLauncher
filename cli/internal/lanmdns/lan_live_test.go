@@ -61,7 +61,7 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 	}
 	// Independently receive the publisher's datagrams on the multicast group.
 	// Assert the RFC 6762 source port instead of accepting an ephemeral sender.
-	probe, err := net.ListenMulticastUDP("udp4", iface, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
+	probe, err := listenMDNS(source, iface)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,9 +86,11 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 		if err != nil {
 			select {
 			case publishErr := <-published:
+				t.Log("LAN_STAGE=publisher-stopped")
 				t.Fatalf("Publisher stopped: %v", publishErr)
 			default:
 			}
+			t.Log("LAN_STAGE=announcement-timeout")
 			t.Fatalf("No real multicast announcement: %v", err)
 		}
 		entries, err := ParseAdvertisement(buf[:n])

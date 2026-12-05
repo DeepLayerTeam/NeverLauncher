@@ -2,16 +2,15 @@ pluginManagement { repositories { maven("https://maven.fabricmc.net/"); maven("h
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
-        // Velocity 3.4's published POM imports Adventure BOM 4.26.1.
-        // The primary Central hostname returned a missing POM in CI even
-        // though this release is published. Try the other official Central
-        // endpoint for Adventure only, retaining the normal repository chain.
+        // Prefer the canonical Central endpoint. The secondary official
+        // hostname is limited to Adventure artifacts missing from the primary.
+        // In particular, do not send every net.kyori request to repo1 first.
+        mavenCentral()
         maven("https://repo1.maven.org/maven2/") {
             name = "AdventureMavenCentral"
             content { includeGroup("net.kyori") }
             mavenContent { releasesOnly() }
         }
-        mavenCentral()
         maven("https://maven.fabricmc.net/")
         maven("https://maven.quiltmc.org/repository/release/")
         maven("https://repo.spongepowered.org/repository/maven-public/")

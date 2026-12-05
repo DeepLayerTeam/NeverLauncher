@@ -22,6 +22,8 @@ class IntegrationCertificationTests(unittest.TestCase):
             "failedTests": ["TestLiveLANPublishDiscoverAndPinnedTLS0429"],
         })
         self.assertEqual(lan_failure_diagnostics(b""), {"lastStage": "not-reached", "failedTests": []})
+        for stage in (b"publisher-stopped", b"announcement-timeout"):
+            self.assertEqual(lan_failure_diagnostics(b"    lan_live_test.go:65: LAN_STAGE=" + stage + b"\n")["lastStage"], stage.decode("ascii"))
 
     def test_real_subprocess_and_report(self):
         with tempfile.TemporaryDirectory() as td:

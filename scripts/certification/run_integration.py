@@ -22,7 +22,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 
 # Fixed diagnostic tokens only. Never copy subprocess output (which may contain secrets).
-LAN_STAGES = ("route-ready", "tls-pin-verified", "multicast-joined", "announcement-observed", "discovery-verified")
+LAN_STAGES = ("route-ready", "tls-pin-verified", "multicast-joined", "publisher-stopped", "announcement-timeout", "announcement-observed", "discovery-verified")
 
 def lan_failure_diagnostics(output: bytes) -> dict:
     stages = [stage for stage in LAN_STAGES if re.search(
