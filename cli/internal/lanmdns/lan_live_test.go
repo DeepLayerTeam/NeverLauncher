@@ -21,11 +21,18 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 	if os.Getenv("LAUNCHER_LAN_E2E") != "1" {
 		t.Skip("Требуется реальная многоадресная рассылка в локальной сети: LAUNCHER_LAN_E2E=1")
 	}
-	interfaces, err := ipForInterface()
+	// Use the OS-selected multicast route, not the first adapter, which may
+	// be an unrelated virtual network. Still require real UDP and TLS.
+	route, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := interfaces[0].String()
+	source := route.LocalAddr().(*net.UDPAddr).IP
+	route.Close()
+	if _, err := interfaceForMulticastIP(source); err != nil {
+		t.Fatal(err)
+	}
+	host := source.String()
 	listener, err := net.Listen("tcp4", net.JoinHostPort(host, "0"))
 	if err != nil {
 		t.Fatal(err)

@@ -191,35 +191,72 @@ func decodeTXT(data []byte) (map[string]string, error) {
 	}
 	return m, nil
 }
-func ipForInterface() ([]net.IP, error) {
+
+// A LAN publisher and multicast receiver must use the same usable interface.
+// A VPN/tunnel or inactive adapter with an IPv4 address is not sufficient.
+type lanIPv4 struct {
+	IP        net.IP
+	Interface net.Interface
+}
+
+func multicastInterfaces() ([]lanIPv4, error) {
 	list, err := net.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	var result []lanIPv4
+	for _, iface := range list {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagMulticast == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, address := range addrs {
+			ipnet, ok := address.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipnet.IP.To4()
+			if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+				continue
+			}
+			result = append(result, lanIPv4{IP: ip, Interface: iface})
+		}
+	}
+	if len(result) == 0 {
+		return nil, errors.New("Не найден подходящий интерфейс локальной сети IPv4 с поддержкой multicast")
+	}
+	return result, nil
+}
+
+func interfaceForMulticastIP(ip net.IP) (*net.Interface, error) {
+	entries, err := multicastInterfaces()
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if entry.IP.Equal(ip) {
+			iface := entry.Interface
+			return &iface, nil
+		}
+	}
+	return nil, errors.New("Для IPv4-адреса отсутствует активный multicast-интерфейс LAN")
+}
+
+func ipForInterface() ([]net.IP, error) {
+	entries, err := multicastInterfaces()
 	if err != nil {
 		return nil, err
 	}
 	var ips []net.IP
 	seen := map[string]bool{}
-	for _, iface := range list {
-		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
-			continue
+	for _, entry := range entries {
+		if !seen[entry.IP.String()] {
+			ips = append(ips, entry.IP)
+			seen[entry.IP.String()] = true
 		}
-		addrs, _ := iface.Addrs()
-		for _, addr := range addrs {
-			ipnet, ok := addr.(*net.IPNet)
-			if !ok {
-				continue
-			}
-			ip := ipnet.IP.To4()
-			if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
-				continue
-			}
-			if !seen[ip.String()] {
-				ips = append(ips, ip)
-				seen[ip.String()] = true
-			}
-		}
-	}
-	if len(ips) == 0 {
-		return nil, errors.New("Не найден подходящий интерфейс локальной сети IPv4")
 	}
 	return ips, nil
 }

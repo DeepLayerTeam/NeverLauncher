@@ -778,6 +778,11 @@ jobs:
             build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev librsvg2-dev patchelf libsecret-1-dev libtss2-dev \
             libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Установить S3-клиент для изолированного теста федерации
+        run: python3 -m pip install 'boto3==1.35.99'
       - name: Проверить миграцию PostgreSQL для федерации, перезапуск и несколько экземпляров
         run: bash e2e/scripts/run-federation-postgres-e2e.sh
       - name: Проверить надёжную инициализацию PostgreSQL и отказ при ошибочных повторных попытках

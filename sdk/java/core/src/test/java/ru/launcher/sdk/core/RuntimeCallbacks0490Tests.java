@@ -36,13 +36,14 @@ public final class RuntimeCallbacks0490Tests {
         var calls=new AtomicInteger();
         var interrupted=new AtomicBoolean();
         var entered=new CountDownLatch(1);
+        var interruptionObserved=new CountDownLatch(1);
         var release=new CountDownLatch(1);
         try(var host=HostSession.fromEnvironment(env,manifest);
             var runtime=new RuntimeServices(host,Set.of(),Map.of("admin",Set.of("refresh")));
             var callback=new RuntimeCallbackServer("ga-token",runtime,state::get)) {
             runtime.ui().registerAction("admin","refresh",null,(actor,payload)->{
                 entered.countDown();
-                try{release.await();}catch(InterruptedException e){interrupted.set(true);throw e;}
+                try{release.await();}catch(InterruptedException e){interrupted.set(true);interruptionObserved.countDown();throw e;}
                 calls.incrementAndGet();return Map.of("ok",true);
             });
             require(status(http,callback.url(),"ga-token","ui.action.invoke")==503,"состояние STARTING не позволяет выполнять действия");
@@ -57,6 +58,10 @@ public final class RuntimeCallbacks0490Tests {
                 state.set("STOPPING");
                 require(status(http,callback.url(),"ga-token","ui.action.invoke")==503,"состояние STOPPING отклоняет новые задания");
                 callback.close();
+                // Future.cancel(true) signals interruption, but does not wait for
+                // the worker's catch block. Observe the actual cancellation
+                // before releasing the callback or inspecting its state.
+                require(interruptionObserved.await(3,TimeUnit.SECONDS),"Обработчик не подтвердил прерывание после закрытия");
                 release.countDown();
                 pending.get(4,TimeUnit.SECONDS);
                 require(interrupted.get(),"Закрытие прервало выполняемый обратный вызов");

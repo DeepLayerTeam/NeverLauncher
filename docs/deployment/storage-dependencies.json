@@ -1037,67 +1037,67 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 781,
+          "line": 786,
           "evidence": "- name: Проверить миграцию PostgreSQL для федерации, перезапуск и несколько экземпляров"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 782,
+          "line": 787,
           "evidence": "run: bash e2e/scripts/run-federation-postgres-e2e.sh"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 783,
+          "line": 788,
           "evidence": "- name: Проверить надёжную инициализацию PostgreSQL и отказ при ошибочных повторных попытках"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 785,
+          "line": 790,
           "evidence": "- name: Проверить перезапуск PostgreSQL с несколькими репликами и разграничением прав 0.21.3"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 987,
+          "line": 992,
           "evidence": "- name: Проверить жизненный цикл Device Trust в PostgreSQL"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 989,
+          "line": 994,
           "evidence": "LAUNCHER_DEVICE_TRUST_TARGET_ID: postgres-protocol-linux-x64"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1310,
+          "line": 1315,
           "evidence": "name: Инвентаризация хранилищ и реальная эквивалентность SQLite/PostgreSQL 0.37.1"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1314,
+          "line": 1319,
           "evidence": "postgres:"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1315,
+          "line": 1320,
           "evidence": "image: postgres:18"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1351,
+          "line": 1356,
           "evidence": "LAUNCHER_PARITY_POSTGRES_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1357,
+          "line": 1362,
           "evidence": "test -z \"$(gofmt -l internal/storageparity internal/repository/postgres.go)\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1404,
+          "line": 1409,
           "evidence": "- name: Проверить двусторонний перенос Core и полного минимального пакета между SQLite и PostgreSQL (0.37.7)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1408,
+          "line": 1413,
           "evidence": "LAUNCHER_PG_TEST_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         }
       ]
@@ -8887,92 +8887,92 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 8,
+          "line": 9,
           "evidence": "DB_DSN=\"postgres://launcher:launcher@127.0.0.1:55433/launcher?sslmode=disable\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 17,
+          "line": 20,
           "evidence": "need() { command -v \"$1\" \u003e/dev/null 2\u003e\u00261 || { echo \"[federation-postgres-e2e] отсутствует необходимая команда: $1\" \u003e\u00262; exit 1; }; }"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 17,
+          "line": 20,
           "evidence": "need() { command -v \"$1\" \u003e/dev/null 2\u003e\u00261 || { echo \"[federation-postgres-e2e] отсутствует необходимая команда: $1\" \u003e\u00262; exit 1; }; }"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 38,
+          "line": 65,
           "evidence": "local url=\"$1\" service=\"$2\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 44,
+          "line": 71,
           "evidence": "echo \"[federation-postgres-e2e] превышено время ожидания $url\" \u003e\u00262"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 48,
+          "line": 75,
           "evidence": "local url=\"$1\" token=\"$2\" body=\"$3\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 52,
-          "evidence": "printf '[federation-postgres-e2e] сборка CLI и запуск PostgreSQL/Redis\\n'"
+          "line": 79,
+          "evidence": "printf '[federation-postgres-e2e] сборка CLI и запуск PostgreSQL/Redis/S3\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 54,
-          "evidence": "compose up -d postgres redis volume-init"
+          "line": 82,
+          "evidence": "compose up -d postgres redis volume-init s3"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 61,
+          "line": 114,
           "evidence": "printf '[federation-postgres-e2e] явное применение миграций и проверка их фиксации\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 67,
-          "evidence": "printf '[federation-postgres-e2e] запуск трёх экземпляров Backend с общими PostgreSQL/Redis\\n'"
+          "line": 120,
+          "evidence": "printf '[federation-postgres-e2e] запуск трёх экземпляров Backend с общими PostgreSQL/Redis/S3\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 84,
+          "line": 137,
           "evidence": "printf '[federation-postgres-e2e] транзакционный перевод внешнего пользователя на локальную аутентификацию по п"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 86,
+          "line": 139,
           "evidence": "psql \"$DB_DSN\" -v ON_ERROR_STOP=1 -c \"INSERT INTO users(id,email,display_name,role_id,status,project_roles,password_hash,created_at,updated_at) VALUES('$EXTERNAL_USER_ID','external"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 86,
+          "line": 139,
           "evidence": "psql \"$DB_DSN\" -v ON_ERROR_STOP=1 -c \"INSERT INTO users(id,email,display_name,role_id,status,project_roles,password_hash,created_at,updated_at) VALUES('$EXTERNAL_USER_ID','external"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 91,
+          "line": 144,
           "evidence": "printf '[federation-postgres-e2e] перезапуск экземпляра входа и обновление сохранённой сессии\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 99,
+          "line": 152,
           "evidence": "printf '[federation-postgres-e2e] обновление сессии на Backend-B и проверка доступа на Backend-C\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 105,
+          "line": 158,
           "evidence": "printf '[federation-postgres-e2e] повторное использование старого токена обновления на Backend-C должно глобально ск"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 115,
+          "line": 168,
           "evidence": "printf '[federation-postgres-e2e] проверка согласованности миграций базы после рабочего трафика\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 120,
+          "line": 173,
           "evidence": "printf '[federation-postgres-e2e] PASS %s\\n' \"$(cat \"$RUNTIME_DIR/result.json\")\""
         }
       ]
@@ -12678,6 +12678,16 @@
       ]
     },
     {
+      "path": "scripts/release/inputs_guard.py",
+      "findings": [
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 85,
+          "evidence": "'e2e/scripts/run-federation-postgres-e2e.sh',"
+        }
+      ]
+    },
+    {
       "path": "scripts/release/preflight.sh",
       "findings": [
         {
@@ -12714,6 +12724,16 @@
           "category": "postgresql-config-or-literal",
           "line": 37,
           "evidence": "'service':{'ha-postgresql':'patroni','ha-redis':'redis-server','ha-s3':'minio'}.get(name)}"
+        }
+      ]
+    },
+    {
+      "path": "scripts/release/test_inputs_guard.py",
+      "findings": [
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 25,
+          "evidence": "'e2e/scripts/run-federation-postgres-e2e.sh',"
         }
       ]
     },

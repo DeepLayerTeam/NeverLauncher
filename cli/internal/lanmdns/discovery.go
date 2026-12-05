@@ -141,30 +141,20 @@ func announceMessage(name string, port int, fingerprint string, ips []net.IP, tt
 // Publish объявляет уже работающий HTTPS Backend. Она не прослушивает сеть за Backend,
 // не выдаёт сертификаты и не меняет настройки доверия клиентов.
 func Publish(ctx context.Context, name string, port int, fingerprint string, listenIP net.IP) error {
-	local, err := ipForInterface()
-	if err != nil {
-		return err
-	}
 	addr := listenIP.To4()
 	if addr == nil {
 		return errors.New("Для публикации требуется локальный IPv4-адрес")
 	}
-	found := false
-	for _, ip := range local {
-		if ip.Equal(addr) {
-			found = true
-			break
-		}
-	}
-	if !found {
-		return errors.New("Адрес публикации не относится к локальному интерфейсу LAN")
+	iface, err := interfaceForMulticastIP(addr)
+	if err != nil {
+		return err
 	}
 	ips := []net.IP{addr}
 	packet, err := announceMessage(name, port, fingerprint, ips, 120)
 	if err != nil {
 		return err
 	}
-	conn, err := net.ListenMulticastUDP("udp4", nil, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
+	conn, err := net.ListenMulticastUDP("udp4", iface, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
 	if err != nil {
 		return fmt.Errorf("Ошибка multicast-приёмника mDNS: %w", err)
 	}
@@ -177,6 +167,9 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 		return err
 	}
 	defer sender.Close()
+	if err := setMulticastSender(sender, addr); err != nil {
+		return fmt.Errorf("Ошибка выбора интерфейса отправителя mDNS: %w", err)
+	}
 	send := func(b []byte) error { _, e := sender.Write(b); return e }
 	if err := send(packet); err != nil {
 		return fmt.Errorf("Ошибка первоначального объявления mDNS: %w", err)
@@ -378,16 +371,29 @@ func Discover(ctx context.Context, duration time.Duration) ([]Endpoint, error) {
 	if duration <= 0 || duration > 30*time.Second {
 		return nil, errors.New("Длительность обнаружения должна составлять от 1 до 30 с")
 	}
-	conn, err := net.ListenMulticastUDP("udp4", nil, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	defer conn.Close()
+	// Resolve the outgoing multicast route first; joining the group on a
+	// different (default) interface loses replies on multi-homed macOS hosts.
 	sender, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
 	if err != nil {
 		return nil, err
 	}
 	defer sender.Close()
+	source := sender.LocalAddr().(*net.UDPAddr).IP
+	iface, err := interfaceForMulticastIP(source)
+	if err != nil {
+		return nil, err
+	}
+	if err := setMulticastSender(sender, source); err != nil {
+		return nil, err
+	}
+	conn, err := net.ListenMulticastUDP("udp4", iface, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
 	_, err = sender.Write(buildQuery())
 	if err != nil {
 		return nil, err

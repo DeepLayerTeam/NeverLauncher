@@ -12,7 +12,9 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/certification"))
@@ -36,28 +38,13 @@ def verify(evidence: Path, revision: str, public_key: Path, signature: Path) -> 
     reports = sorted(evidence.rglob("integration-0310.json"))
     summary = review(reports, revision)
     payload = (json.dumps(summary, indent=2) + "\n").encode("utf8")
-    with tempfile.TemporaryDirectory(prefix="nl-ga-approval-") as work:
-        data = Path(work) / "review.json"
-        data.write_bytes(payload)
-        result = subprocess.run(
-            [
-                "openssl",
-                "pkeyutl",
-                "-verify",
-                "-pubin",
-                "-inkey",
-                str(public_key.resolve()),
-                "-rawin",
-                "-in",
-                str(data),
-                "-sigfile",
-                str(signature.resolve()),
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        if result.returncode != 0:
-            raise ValueError("Некорректное значение: «подпись утверждения выпуска»")
+    try:
+        key = serialization.load_pem_public_key(public_key.read_bytes())
+        if not isinstance(key, Ed25519PublicKey):
+            raise ValueError("Для подтверждения выпуска требуется открытый ключ Ed25519")
+        key.verify(signature.read_bytes(), payload)
+    except InvalidSignature as exc:
+        raise ValueError("Некорректное значение: «подпись утверждения выпуска»") from exc
     return summary
 
 

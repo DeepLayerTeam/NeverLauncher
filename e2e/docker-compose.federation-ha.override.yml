@@ -1,0 +1,55 @@
+# Только для многорепликового сценария федерации. Базовый compose остаётся
+# одноузловым для миграционных сценариев, которые используют только api-a.
+x-ha-env: &ha-env
+  LAUNCHER_DEPLOYMENT_MODE: network-ha
+  LAUNCHER_PROCESS_ROLE: api
+  LAUNCHER_SERVERBRIDGE_HA_REQUIRED: 'true'
+  LAUNCHER_STORAGE_DRIVER: s3
+  LAUNCHER_STORAGE_S3_ENDPOINT: http://s3:9000
+  LAUNCHER_STORAGE_S3_BUCKET: launcher-federation
+  LAUNCHER_STORAGE_S3_REGION: us-east-1
+  LAUNCHER_STORAGE_S3_ACCESS_KEY: ${LAUNCHER_E2E_S3_ACCESS_KEY:?required}
+  LAUNCHER_STORAGE_S3_SECRET_KEY: ${LAUNCHER_E2E_S3_SECRET_KEY:?required}
+  LAUNCHER_STORAGE_S3_PATH_STYLE: 'true'
+  LAUNCHER_STORAGE_DELIVERY_MODE: reverse-proxy
+services:
+  s3:
+    image: launcher-ci-minio:RELEASE.2025-02-07T23-21-09Z
+    pull_policy: never
+    command: [server, /data, --address, ':9000']
+    environment:
+      MINIO_ROOT_USER: ${LAUNCHER_E2E_S3_ACCESS_KEY:?required}
+      MINIO_ROOT_PASSWORD: ${LAUNCHER_E2E_S3_SECRET_KEY:?required}
+    ports:
+      - '127.0.0.1::9000'
+    volumes:
+      - federation-s3:/data
+  api-a:
+    environment:
+      <<: *ha-env
+      LAUNCHER_REPLICA_ID: federation-api-a
+    volumes:
+      - federation-a-storage:/var/lib/launcher/storage
+      - federation-a-backups:/var/lib/launcher/backups
+  api-b:
+    environment:
+      <<: *ha-env
+      LAUNCHER_REPLICA_ID: federation-api-b
+    volumes:
+      - federation-b-storage:/var/lib/launcher/storage
+      - federation-b-backups:/var/lib/launcher/backups
+  api-c:
+    environment:
+      <<: *ha-env
+      LAUNCHER_REPLICA_ID: federation-api-c
+    volumes:
+      - federation-c-storage:/var/lib/launcher/storage
+      - federation-c-backups:/var/lib/launcher/backups
+volumes:
+  federation-s3: {}
+  federation-a-storage: {}
+  federation-a-backups: {}
+  federation-b-storage: {}
+  federation-b-backups: {}
+  federation-c-storage: {}
+  federation-c-backups: {}

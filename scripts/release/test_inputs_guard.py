@@ -20,7 +20,12 @@ class InputsGuardTests(unittest.TestCase):
         self.assertIn('scripts/release/independent_current.py',baseline['files'])
         for path in ('e2e/scripts/assemble_candidate_pins.py', 'e2e/scripts/test_assemble_candidate_pins.py',
                      'e2e/scripts/test_fetch_server_bundle.py', 'e2e/scripts/run-vanilla-certification-case.sh',
-                     'e2e/scripts/test_staged_matching.py'):
+                     'e2e/scripts/test_staged_matching.py',
+                     'e2e/docker-compose.federation-ha.override.yml',
+                     'e2e/scripts/run-federation-postgres-e2e.sh',
+                     'scripts/ga/verify_java_ga.py',
+                     'cli/internal/lanmdns/multicast_unix.go',
+                     'cli/internal/lanmdns/multicast_windows.go'):
             self.assertIn(path, baseline['files'])
     def test_version_change_fails_closed(self):
         baseline=json.loads(guard.BASELINE.read_text())
