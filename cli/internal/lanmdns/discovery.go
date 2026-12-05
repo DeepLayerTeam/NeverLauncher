@@ -160,17 +160,14 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 	}
 	defer conn.Close()
 	_ = conn.SetReadBuffer(65536)
-	// Привязывайте исходящий multicast к тому же интерфейсу, что и опубликованный HTTPS
-	// endpoint. Иначе многосетевой хост может объявить сервис в чужой сети.
-	sender, err := net.DialUDP("udp4", &net.UDPAddr{IP: addr}, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
-	if err != nil {
-		return err
-	}
-	defer sender.Close()
-	if err := setMulticastSender(sender, addr); err != nil {
+	// Send from the joined mDNS socket (UDP/5353), not an ephemeral port.
+	// Go disables multicast loopback on ListenMulticastUDP; re-enable it so
+	// local discovery and other mDNS listeners receive the same real packets.
+	if err := setMulticastSender(conn, addr); err != nil {
 		return fmt.Errorf("Ошибка выбора интерфейса отправителя mDNS: %w", err)
 	}
-	send := func(b []byte) error { _, e := sender.Write(b); return e }
+	group := &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353}
+	send := func(b []byte) error { _, e := conn.WriteToUDP(b, group); return e }
 	if err := send(packet); err != nil {
 		return fmt.Errorf("Ошибка первоначального объявления mDNS: %w", err)
 	}
@@ -209,7 +206,9 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 			}
 			for _, q := range qs {
 				if strings.EqualFold(q.name, Service) && (q.typ == 12 || q.typ == 255) {
-					_, _ = sender.Write(packet)
+					if err := send(packet); err != nil {
+						return fmt.Errorf("Ошибка ответа mDNS: %w", err)
+					}
 					break
 				}
 			}
@@ -380,30 +379,38 @@ func Discover(ctx context.Context, duration time.Duration) ([]Endpoint, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer sender.Close()
 	source := sender.LocalAddr().(*net.UDPAddr).IP
+	sender.Close()
 	iface, err := interfaceForMulticastIP(source)
 	if err != nil {
 		return nil, err
 	}
-	if err := setMulticastSender(sender, source); err != nil {
-		return nil, err
-	}
-	conn, err := net.ListenMulticastUDP("udp4", iface, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
+	group := &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353}
+	conn, err := net.ListenMulticastUDP("udp4", iface, group)
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Close()
-	_, err = sender.Write(buildQuery())
-	if err != nil {
+	if err := setMulticastSender(conn, source); err != nil {
 		return nil, err
 	}
+	query := buildQuery()
+	if _, err := conn.WriteToUDP(query, group); err != nil {
+		return nil, err
+	}
+	nextQuery := time.Now().Add(time.Second)
 	end := time.Now().Add(duration)
 	buf := make([]byte, maxMessage)
 	cache := newDiscoveryCache0498()
 	for time.Now().Before(end) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if !time.Now().Before(nextQuery) {
+			if _, err := conn.WriteToUDP(query, group); err != nil {
+				return nil, err
+			}
+			nextQuery = time.Now().Add(time.Second)
 		}
 		limit := time.Now().Add(250 * time.Millisecond)
 		if end.Before(limit) {

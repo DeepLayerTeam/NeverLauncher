@@ -127,7 +127,7 @@ curl -fsS -H 'Content-Type: application/json' -H "X-Launcher-Bootstrap-Token: $B
   -d "{\"email\":\"$ADMIN_EMAIL\",\"displayName\":\"Federation E2E\",\"password\":\"$ADMIN_PASSWORD\",\"actor\":\"federation-e2e\"}" \
   http://127.0.0.1:18081/api/v1/install/bootstrap-admin > "$RUNTIME_DIR/bootstrap.json"
 
-local_identity_count="$(psql "$DB_DSN" -Atqc "SELECT count(*) FROM users u JOIN auth_identities ai ON ai.user_id=u.id AND ai.provider='local' AND ai.subject=u.id WHERE lower(u.email)=lower('$ADMIN_EMAIL') AND btrim(u.password_hash)<>''")"
+local_identity_count="$(psql "$DB_DSN" -Atqc "SELECT count(*) FROM users u JOIN auth_identities ai ON ai.user_id=u.id AND ai.provider='local' AND ai.issuer='launcher' AND ai.subject=u.id WHERE lower(u.email)=lower('$ADMIN_EMAIL') AND btrim(u.password_hash)<>''")"
 [[ "$local_identity_count" == "1" ]] || { echo "Нарушен инвариант канонической локальной идентичности: $local_identity_count" >&2; exit 1; }
 
 login="$(curl -fsS -H 'Content-Type: application/json' -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\",\"deviceId\":\"e2e-a\"}" http://127.0.0.1:18081/api/v1/auth/login)"
@@ -136,10 +136,12 @@ refresh_a="$(jq -er '.data.tokens.refreshToken' <<<"$login")"
 
 printf '[federation-postgres-e2e] транзакционный перевод внешнего пользователя на локальную аутентификацию по паролю\n'
 EXTERNAL_USER_ID="user-federation-external-e2e"
-psql "$DB_DSN" -v ON_ERROR_STOP=1 -c "INSERT INTO users(id,email,display_name,role_id,status,project_roles,password_hash,created_at,updated_at) VALUES('$EXTERNAL_USER_ID','external-e2e@launcher.local','External E2E','player','active','{}'::jsonb,'',now(),now()) ON CONFLICT(id) DO NOTHING; INSERT INTO auth_identities(id,user_id,provider,subject,email,username,display_name,claims,created_at,updated_at) VALUES('identity-http-e2e','$EXTERNAL_USER_ID','http-e2e','subject-e2e','external-e2e@launcher.local','external-e2e','External E2E','{}'::jsonb,now(),now()) ON CONFLICT DO NOTHING;" >/dev/null
+psql "$DB_DSN" -v ON_ERROR_STOP=1 -c "INSERT INTO users(id,email,display_name,role_id,status,project_roles,password_hash,created_at,updated_at) VALUES('$EXTERNAL_USER_ID','external-e2e@launcher.local','External E2E','player','active','{}'::jsonb,'',now(),now()) ON CONFLICT(id) DO NOTHING; INSERT INTO auth_identities(id,user_id,provider,issuer,subject,email,username,display_name,claims,created_at,updated_at) VALUES('identity-http-e2e','$EXTERNAL_USER_ID','http-e2e','provider:http-e2e','subject-e2e','external-e2e@launcher.local','external-e2e','External E2E','{}'::jsonb,now(),now()) ON CONFLICT DO NOTHING;" >/dev/null
 json_post http://127.0.0.1:18081/api/v1/admin/users/$EXTERNAL_USER_ID/password "$access_a" '{"password":"Federation-E2E-Local-Password-0120"}' > "$RUNTIME_DIR/password-promotion.json"
-promoted_local_count="$(psql "$DB_DSN" -Atqc "SELECT count(*) FROM auth_identities WHERE user_id='$EXTERNAL_USER_ID' AND provider='local' AND subject='$EXTERNAL_USER_ID'")"
+promoted_local_count="$(psql "$DB_DSN" -Atqc "SELECT count(*) FROM auth_identities WHERE user_id='$EXTERNAL_USER_ID' AND provider='local' AND issuer='launcher' AND subject='$EXTERNAL_USER_ID'")"
 [[ "$promoted_local_count" == "1" ]] || { echo "Повышение аутентификации по паролю не создало каноническую локальную идентичность: $promoted_local_count" >&2; exit 1; }
+external_identity_count="$(psql "$DB_DSN" -Atqc "SELECT count(*) FROM auth_identities WHERE id='identity-http-e2e' AND user_id='$EXTERNAL_USER_ID' AND provider='http-e2e' AND issuer='provider:http-e2e' AND subject='subject-e2e'")"
+[[ "$external_identity_count" == "1" ]] || { echo "Привязка внешней идентичности к issuer потеряна при создании локального пароля" >&2; exit 1; }
 
 printf '[federation-postgres-e2e] перезапуск экземпляра входа и обновление сохранённой сессии\n'
 compose restart api-a >/dev/null

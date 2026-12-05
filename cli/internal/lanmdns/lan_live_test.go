@@ -2,6 +2,7 @@ package lanmdns
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -29,9 +30,11 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 	}
 	source := route.LocalAddr().(*net.UDPAddr).IP
 	route.Close()
-	if _, err := interfaceForMulticastIP(source); err != nil {
+	iface, err := interfaceForMulticastIP(source)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Log("LAN_STAGE=route-ready")
 	host := source.String()
 	listener, err := net.Listen("tcp4", net.JoinHostPort(host, "0"))
 	if err != nil {
@@ -47,6 +50,7 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 	if err := VerifyTLS(context.Background(), server.URL, pin); err != nil {
 		t.Fatalf("Ошибка проверки закреплённого конечного TLS-сертификата: %v", err)
 	}
+	t.Log("LAN_STAGE=tls-pin-verified")
 	url, err := ValidatePublishAddress(server.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -55,18 +59,64 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 	if _, err := fmt.Sscan(url.Port(), &port); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	// Independently receive the publisher's datagrams on the multicast group.
+	// Assert the RFC 6762 source port instead of accepting an ephemeral sender.
+	probe, err := net.ListenMulticastUDP("udp4", iface, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer probe.Close()
+	nonce := make([]byte, 6)
+	if _, err := rand.Read(nonce); err != nil {
+		t.Fatal(err)
+	}
+	instance := "NL429_" + hex.EncodeToString(nonce)
+	t.Log("LAN_STAGE=multicast-joined")
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	published := make(chan error, 1)
-	go func() { published <- Publish(ctx, "NL429_Integration", port, pin, net.ParseIP(host)) }()
-	time.Sleep(300 * time.Millisecond)
+	go func() { published <- Publish(ctx, instance, port, pin, net.ParseIP(host)) }()
+	// Observe an actual announcement before starting discovery: no fixed sleep.
+	if err := probe.SetReadDeadline(time.Now().Add(4 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, maxMessage)
+	for {
+		n, peer, err := probe.ReadFromUDP(buf)
+		if err != nil {
+			select {
+			case publishErr := <-published:
+				t.Fatalf("Publisher stopped: %v", publishErr)
+			default:
+			}
+			t.Fatalf("No real multicast announcement: %v", err)
+		}
+		entries, err := ParseAdvertisement(buf[:n])
+		if err != nil {
+			continue
+		}
+		observed := false
+		for _, e := range entries {
+			if strings.EqualFold(e.Instance, instance) && e.Port == port && e.Fingerprint == pin && e.Address == host {
+				if peer.Port != 5353 {
+					t.Fatalf("mDNS response uses incorrect source port: %d", peer.Port)
+				}
+				observed = true
+				break
+			}
+		}
+		if observed {
+			break
+		}
+	}
+	t.Log("LAN_STAGE=announcement-observed")
 	entries, err := Discover(ctx, 3*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 	found := false
 	for _, e := range entries {
-		if strings.EqualFold(e.Instance, "NL429_Integration") && e.Address == host && e.Port == port && e.Fingerprint == pin {
+		if strings.EqualFold(e.Instance, instance) && e.Address == host && e.Port == port && e.Fingerprint == pin {
 			if e.Verified {
 				t.Fatal("Одного mDNS недостаточно для подтверждения обнаружения узла")
 			}
@@ -80,4 +130,5 @@ func TestLiveLANPublishDiscoverAndPinnedTLS0429(t *testing.T) {
 	if !found {
 		t.Fatalf("Среди ответов %v не найден действительный многоадресный ответ DNS-SD", entries)
 	}
+	t.Log("LAN_STAGE=discovery-verified")
 }

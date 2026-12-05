@@ -5,12 +5,24 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run_integration import CASES, run_cases
+from run_integration import CASES, run_cases, lan_failure_diagnostics
 from review_integration import REQUIRED, review
 
 SHA = 'a'*40
 
 class IntegrationCertificationTests(unittest.TestCase):
+    def test_lan_diagnostics_only_allowlisted_metadata(self):
+        output = (b"    lan_live_test.go:35: LAN_STAGE=route-ready\n"
+                  b"    lan_live_test.go:55: LAN_STAGE=tls-pin-verified\n"
+                  b"    lan_live_test.go:65: LAN_STAGE=SECRET_DO_NOT_LOG\n"
+                  b"--- FAIL: TestLiveLANPublishDiscoverAndPinnedTLS0429 (3.00s)\n"
+                  b"--- FAIL: TestSECRET (0.00s)\npassword=secret\n")
+        self.assertEqual(lan_failure_diagnostics(output), {
+            "lastStage": "tls-pin-verified",
+            "failedTests": ["TestLiveLANPublishDiscoverAndPinnedTLS0429"],
+        })
+        self.assertEqual(lan_failure_diagnostics(b""), {"lastStage": "not-reached", "failedTests": []})
+
     def test_real_subprocess_and_report(self):
         with tempfile.TemporaryDirectory() as td:
             # Runner действительно запускает дочерний процесс; успех не определяется только путём.

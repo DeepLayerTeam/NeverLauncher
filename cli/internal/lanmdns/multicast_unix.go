@@ -22,6 +22,12 @@ func setMulticastSender(conn *net.UDPConn, source net.IP) error {
 	var optionErr error
 	if err = raw.Control(func(fd uintptr) {
 		optionErr = syscall.SetsockoptInet4Addr(int(fd), syscall.IPPROTO_IP, syscall.IP_MULTICAST_IF, addr)
+		if optionErr == nil {
+			optionErr = syscall.SetsockoptByte(int(fd), syscall.IPPROTO_IP, syscall.IP_MULTICAST_LOOP, 1)
+		}
+		if optionErr == nil {
+			optionErr = syscall.SetsockoptByte(int(fd), syscall.IPPROTO_IP, syscall.IP_MULTICAST_TTL, 255)
+		}
 	}); err != nil {
 		return err
 	}

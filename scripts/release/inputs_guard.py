@@ -91,6 +91,8 @@ SOURCES = (
     'cli/internal/lanmdns/multicast_unix.go',
     'cli/internal/lanmdns/multicast_windows.go',
     'cli/internal/lanmdns/lan_live_test.go',
+    'scripts/certification/run_integration.py',
+    'scripts/certification/test_integration.py',
     'sdk/java/core/src/test/java/ru/launcher/sdk/core/RuntimeCallbacks0490Tests.java',
     'scripts/smoke/offline/loader-native-e2e.py',
     'e2e/scripts/test_live_join.py',

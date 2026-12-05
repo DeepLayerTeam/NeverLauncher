@@ -8952,27 +8952,27 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 144,
+          "line": 146,
           "evidence": "printf '[federation-postgres-e2e] перезапуск экземпляра входа и обновление сохранённой сессии\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 152,
+          "line": 154,
           "evidence": "printf '[federation-postgres-e2e] обновление сессии на Backend-B и проверка доступа на Backend-C\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 158,
+          "line": 160,
           "evidence": "printf '[federation-postgres-e2e] повторное использование старого токена обновления на Backend-C должно глобально ск"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 168,
+          "line": 170,
           "evidence": "printf '[federation-postgres-e2e] проверка согласованности миграций базы после рабочего трафика\\n'"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 173,
+          "line": 175,
           "evidence": "printf '[federation-postgres-e2e] PASS %s\\n' \"$(cat \"$RUNTIME_DIR/result.json\")\""
         }
       ]

@@ -14,11 +14,23 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# Fixed diagnostic tokens only. Never copy subprocess output (which may contain secrets).
+LAN_STAGES = ("route-ready", "tls-pin-verified", "multicast-joined", "announcement-observed", "discovery-verified")
+
+def lan_failure_diagnostics(output: bytes) -> dict:
+    stages = [stage for stage in LAN_STAGES if re.search(
+        rb"(?m)^\s*lan_live_test\.go:\d+: LAN_STAGE=" + stage.encode("ascii") + rb"\s*$", output)]
+    # Go test names are fixed source identifiers; expose no arbitrary stdout text.
+    failed = sorted(set(re.findall(rb"(?m)^--- FAIL: (Test[A-Za-z0-9_]+) \(", output)))
+    known = {b"TestLiveLANPublishDiscoverAndPinnedTLS0429", b"TestTLSCertificatePin", b"TestDiscoveryCancellation", b"TestMDNSSplitRepliesAndTTL0498", b"TestMDNSGoodbyeAndInstanceCollision0498", b"TestAdvertisementRoundTrip", b"TestMalformedMessagesNeverPanic", b"TestRejectInvalidPublication", b"TestPublishMustBeLocalLANAddress", b"TestDiscoveryRejectsPacketsThatAreNotSuccessfulAnswers"}
+    return {"lastStage": stages[-1] if stages else "not-reached", "failedTests": [name.decode("ascii") for name in failed if name in known]}
 
 # Каждый сценарий выполняет настоящий код, включая отрицательные и атакующие тесты своего набора.
 # Команды неизменяемы и не берутся из расширения или манифеста пользователя.
@@ -235,6 +247,10 @@ def run_cases(
                     "outputSha256": hashlib.sha256(out + b"\x00" + err).hexdigest(),
                 }
             )
+            if name == "lan-security" and outcome != "passed":
+                diagnostics = lan_failure_diagnostics(out + b"\n" + err)
+                entry["steps"][-1]["lanDiagnostics"] = diagnostics
+                print(f"lan-security diagnostics: {json.dumps(diagnostics)}", flush=True)
             print(f"{name}: {outcome} (exit={code}) {' '.join(command)}", flush=True)
             if outcome != "passed":
                 break

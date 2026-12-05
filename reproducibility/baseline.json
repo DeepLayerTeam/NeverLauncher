@@ -977,24 +977,24 @@
       "size": 885
     },
     "cli/internal/lanmdns/discovery.go": {
-      "sha256": "4d6aed8518a29683bcebd20e52b0e76b4dd28a378eefdaef89a1fbd98a895faa",
-      "size": 16268
+      "sha256": "1cb089574f15afe08918e5f4031238661a628b84685467f304cfac2fc716b05f",
+      "size": 16455
     },
     "cli/internal/lanmdns/dns.go": {
       "sha256": "42c9caf7dd09a7771cafec1ab879d2683f799b97e67f6a9e309e57c957a6bb92",
       "size": 7264
     },
     "cli/internal/lanmdns/lan_live_test.go": {
-      "sha256": "6e842a817e5f8c0a023a289bde425f46ba44400fbbe986c1d7b0671416470991",
-      "size": 2896
+      "sha256": "553ad97fafabb5ce674118fedce979e90891d5298a7c374c00b542582064f531",
+      "size": 4371
     },
     "cli/internal/lanmdns/multicast_unix.go": {
-      "sha256": "b3b98632f24954b98e905ac3e8bd806acd735f28ff0c6b2b77b003960eeeb68d",
-      "size": 565
+      "sha256": "f174d6d6ff8028fd5b74ef2348941680b021fca1f2f7325c1fc65d044d94d054",
+      "size": 816
     },
     "cli/internal/lanmdns/multicast_windows.go": {
-      "sha256": "da1ab06cb7d6a8cf8fa82ece9da0077ffb0e5026e1b4a1d51d0a8054c4ea2692",
-      "size": 555
+      "sha256": "349465c03660e0b82ae9c71ae02795def0a2c1301a7557a148cc03572e8f799a",
+      "size": 826
     },
     "deploy/production/docker-compose.yml": {
       "sha256": "21af55fc5e0d11d9ea31333c8fda8d9f6d731dfb4524c57b1ff6f6eaa18e989e",
@@ -1081,8 +1081,8 @@
       "size": 29665
     },
     "e2e/scripts/run-federation-postgres-e2e.sh": {
-      "sha256": "1767af8af0f466db208f137876cb3eb21d9a45f3038d09aad36a12217c1ae06d",
-      "size": 11142
+      "sha256": "5f37cdcd1e7cc5e7dabee2678278cc8beccbcf5615640855a5ca2f82d055f2ae",
+      "size": 11656
     },
     "e2e/scripts/run-loader-native-e2e.sh": {
       "sha256": "e8d5e6df4a64afbb99de3bacf07fe940426b5408d0031ac332b51eda81a0f708",
@@ -1312,6 +1312,14 @@
       "sha256": "0e2e7216947585a2885c35d843b9c60d93b4aa31041ed7723a750799284c73de",
       "size": 4507
     },
+    "scripts/certification/run_integration.py": {
+      "sha256": "d77d90f829d6ad0487f41e49fae95d6d6ec96fa3531b15c7cb2226077f2edffd",
+      "size": 13227
+    },
+    "scripts/certification/test_integration.py": {
+      "sha256": "e78a2d11d4943321835202931edc9d84e0aecdee466ec3ef94961aea6f842118",
+      "size": 5101
+    },
     "scripts/ci/build-minio.sh": {
       "sha256": "e88b28a4afc8ff0dadb58d21128ceee89681a853440ef9f393a48f25b31053e3",
       "size": 1001
@@ -1485,8 +1493,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "c02065b7aa913a6d64becdaf62bc080d6bd678ce307688a2456d2376fb245916",
-      "size": 11361
+      "sha256": "1a79771777b86b8a5d62983f762e14020bd190529adf78330908d0c64b858ffb",
+      "size": 11458
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
