@@ -9057,17 +9057,17 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 131,
+          "line": 138,
           "evidence": "sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'')::text FROM schema_migrations WHERE version='0020_guard_migration_compatibility_stabilization_01310'\")\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 133,
+          "line": 140,
           "evidence": "serverbridge_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'')::text FROM schema_migrations WHERE version='0021_serverbridge_protocol_v2_0141'\")\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 134,
+          "line": 141,
           "evidence": "identity_sealed=\"$(psql \"$DB_DSN\" -Atqc \"SELECT (checksum\u003c\u003e'')::text FROM schema_migrations WHERE version='0022_serverbridge_crypto_node_identities_0142'\")\""
         }
       ]

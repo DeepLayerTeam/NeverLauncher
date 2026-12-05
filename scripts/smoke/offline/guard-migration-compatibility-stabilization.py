@@ -2,6 +2,7 @@
 from embedded_resources import resource_read_bytes, resource_read_text, resource_exists, migration_catalog
 from pathlib import Path
 import json
+import zipfile
 
 root = Path(__file__).resolve().parents[3]
 version = (root / "VERSION").read_text(encoding="utf-8").strip()
@@ -95,12 +96,28 @@ require(
     [
         "(( 10#$ordinal > 19 )) && continue",
         "0019_minecraft_serverbridge_integrity_0135",
+        "migration_names.json",
+        "cli/internal/dbmigrate/catalog.zip",
+        "0.13.10 migration: non-verified minecraft session carries partial Guard snapshot",
         "0020_guard_migration_compatibility_stabilization_01310",
         "ограничение структуры снимка допустило",
         "ограничение актуальности снимка допустило",
     ],
     "Сквозные тесты миграции Guard",
 )
+
+# The historical fixture must record the exact same migration IDs and bytes
+# as the shipping CLI, including files renamed in the source tree.
+sql_dir = root / "services/api/internal/dbmigrate/sql"
+names = json.loads((sql_dir.parent / "migration_names.json").read_text(encoding="utf-8"))
+with zipfile.ZipFile(root / "cli/internal/dbmigrate/catalog.zip") as archive:
+    historical = sorted(p for p in sql_dir.glob("*.sql") if int(p.name.split("_", 1)[0]) <= 19)
+    versions = [names.get(p.name, p.name).removesuffix(".sql") for p in historical]
+    if len(versions) != 19 or len(set(versions)) != 19 or versions[-1] != "0019_minecraft_serverbridge_integrity_0135":
+        raise SystemExit("Неверные канонические идентификаторы снимка Guard 0.13.9")
+    for path, migration_id in zip(historical, versions):
+        if archive.read("sql/" + migration_id + ".sql") != path.read_bytes():
+            raise SystemExit("SQL снимка Guard отличается от каталога CLI: " + migration_id)
 
 legacy_migration_e2e = read("e2e/scripts/run-device-trust-migration-e2e.sh")
 require(

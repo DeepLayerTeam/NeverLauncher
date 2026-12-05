@@ -977,8 +977,8 @@
       "size": 885
     },
     "cli/internal/lanmdns/discovery.go": {
-      "sha256": "1cb089574f15afe08918e5f4031238661a628b84685467f304cfac2fc716b05f",
-      "size": 16455
+      "sha256": "64c2060bda675177094a7cb13ce4b990798ec7d6ddc7d31b2c4dfd04ff447e4a",
+      "size": 16731
     },
     "cli/internal/lanmdns/dns.go": {
       "sha256": "42c9caf7dd09a7771cafec1ab879d2683f799b97e67f6a9e309e57c957a6bb92",
@@ -987,6 +987,14 @@
     "cli/internal/lanmdns/lan_live_test.go": {
       "sha256": "553ad97fafabb5ce674118fedce979e90891d5298a7c374c00b542582064f531",
       "size": 4371
+    },
+    "cli/internal/lanmdns/listen_darwin.go": {
+      "sha256": "3712f4673b3a763bc8085fa31ecec47e9ca5c75674dc4ef93fc2699166c4dabf",
+      "size": 1601
+    },
+    "cli/internal/lanmdns/listen_other.go": {
+      "sha256": "37bef3525d27f4a294a49c8e1194fd94aafb92db17e21f8879b9c747bfc7c91b",
+      "size": 229
     },
     "cli/internal/lanmdns/multicast_unix.go": {
       "sha256": "f174d6d6ff8028fd5b74ef2348941680b021fca1f2f7325c1fc65d044d94d054",
@@ -1083,6 +1091,10 @@
     "e2e/scripts/run-federation-postgres-e2e.sh": {
       "sha256": "5f37cdcd1e7cc5e7dabee2678278cc8beccbcf5615640855a5ca2f82d055f2ae",
       "size": 11656
+    },
+    "e2e/scripts/run-guard-migration-e2e.sh": {
+      "sha256": "3b151161bbe9a6655c258d14c3a485e542bcf8a35550eaa1f7a62a64057ab7db",
+      "size": 10682
     },
     "e2e/scripts/run-loader-native-e2e.sh": {
       "sha256": "e8d5e6df4a64afbb99de3bacf07fe940426b5408d0031ac332b51eda81a0f708",
@@ -1493,8 +1505,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "1a79771777b86b8a5d62983f762e14020bd190529adf78330908d0c64b858ffb",
-      "size": 11458
+      "sha256": "0dcd2247f574ea70fd544e89f16a0043f7ecef4b1d5b36028e0f3c893596791d",
+      "size": 11729
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -1637,8 +1649,8 @@
       "size": 2977
     },
     "scripts/release/test_inputs_guard.py": {
-      "sha256": "83e4c840e9dc3da7b6fa94aba47ee1eb2e7f8544a6298aef2d390e80323310fa",
-      "size": 2842
+      "sha256": "957e274e75dc8546ccfda232434847dda58de878929a30e05e30564d2c7c3e12",
+      "size": 3105
     },
     "scripts/release/test_native_updater_feed.py": {
       "sha256": "28b1165f41453fed2fe96d26b63b0934c69c49c78d049463d0b8f3f4754d0fd2",
@@ -1720,6 +1732,10 @@
       "sha256": "fad6fd04e0384e269e02722a7987437b2db2a20da63145bdd22dda276421bac6",
       "size": 10920
     },
+    "scripts/smoke/offline/guard-migration-compatibility-stabilization.py": {
+      "sha256": "6078421df1196ab18eb56f946aaf8d4e0fdb552db72b4afee1d1eff5dec1aa0f",
+      "size": 7362
+    },
     "scripts/smoke/offline/guard-windows-adversarial-ci.py": {
       "sha256": "fa70e7066e846f8c9b4ef0e6d1d8e4d72c492538b64dabca4523d69035a553e9",
       "size": 6237
@@ -1799,6 +1815,10 @@
     "services/api/go.sum": {
       "sha256": "dd1a9650c0ea8f933b8d21133b96edb338efec703132bd89da2e3f87ec74b5e1",
       "size": 9654
+    },
+    "services/api/internal/dbmigrate/migration_names.json": {
+      "sha256": "1e97a2c54dbcd767eb141e3863b55cbc66b4c9adb4be5caec807605453950669",
+      "size": 8899
     },
     "services/api/internal/dbmigrate/sql/0001_production_baseline.sql": {
       "sha256": "a8bcb0a8f5aeb74dbf268b3e3117f269698e27c344061da629e99fccc4c6f672",

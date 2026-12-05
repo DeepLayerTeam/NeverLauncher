@@ -25,7 +25,11 @@ class InputsGuardTests(unittest.TestCase):
                      'e2e/scripts/run-federation-postgres-e2e.sh',
                      'scripts/ga/verify_java_ga.py',
                      'cli/internal/lanmdns/multicast_unix.go',
-                     'cli/internal/lanmdns/multicast_windows.go'):
+                     'cli/internal/lanmdns/multicast_windows.go',
+                     'cli/internal/lanmdns/listen_darwin.go',
+                     'cli/internal/lanmdns/listen_other.go',
+                     'e2e/scripts/run-guard-migration-e2e.sh',
+                     'services/api/internal/dbmigrate/migration_names.json'):
             self.assertIn(path, baseline['files'])
     def test_version_change_fails_closed(self):
         baseline=json.loads(guard.BASELINE.read_text())

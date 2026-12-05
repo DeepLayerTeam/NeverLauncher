@@ -154,7 +154,7 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 	if err != nil {
 		return err
 	}
-	conn, err := net.ListenMulticastUDP("udp4", iface, &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353})
+	conn, err := listenMDNS(addr, iface)
 	if err != nil {
 		return fmt.Errorf("Ошибка multicast-приёмника mDNS: %w", err)
 	}
@@ -171,6 +171,10 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 	if err := send(packet); err != nil {
 		return fmt.Errorf("Ошибка первоначального объявления mDNS: %w", err)
 	}
+	// RFC 6762: repeat the initial announcement after one second so a lost
+	// first datagram does not make the service invisible until the refresh.
+	startup := time.NewTimer(time.Second)
+	defer startup.Stop()
 	ticker := time.NewTicker(50 * time.Second)
 	defer ticker.Stop()
 	buf := make([]byte, maxMessage)
@@ -219,6 +223,10 @@ func Publish(ctx context.Context, name string, port int, fingerprint string, lis
 			goodbye, _ := announceMessage(name, port, fingerprint, ips, 0)
 			_ = send(goodbye)
 			return nil
+		case <-startup.C:
+			if err := send(packet); err != nil {
+				return fmt.Errorf("Ошибка повторного объявления mDNS: %w", err)
+			}
 		case <-ticker.C:
 			// Не продолжайте публиковать адрес, удалённый с хоста.
 			current, err := ipForInterface()
@@ -386,7 +394,7 @@ func Discover(ctx context.Context, duration time.Duration) ([]Endpoint, error) {
 		return nil, err
 	}
 	group := &net.UDPAddr{IP: net.ParseIP("224.0.0.251"), Port: 5353}
-	conn, err := net.ListenMulticastUDP("udp4", iface, group)
+	conn, err := listenMDNS(source, iface)
 	if err != nil {
 		return nil, err
 	}

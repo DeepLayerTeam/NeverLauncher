@@ -57,7 +57,7 @@ for migration in "$ROOT"/services/api/internal/dbmigrate/sql/*.sql; do
   base="$(basename "$migration")"
   ordinal="${base%%_*}"
   (( 10#$ordinal > 19 )) && continue
-  migration_version="${base%.sql}"
+  migration_version="$(python3 -c 'import json,sys; from pathlib import Path; names=json.loads(Path(sys.argv[1]).read_text()); print(names.get(sys.argv[2],sys.argv[2]).removesuffix(".sql"))' "$ROOT/services/api/internal/dbmigrate/migration_names.json" "$base")"
   checksum="$(sha256sum "$migration" | awk '{print $1}')"
   psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -f "$migration" >/dev/null
   psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -v version="$migration_version" -v checksum="$checksum" <<'SQL' >/dev/null
@@ -114,7 +114,14 @@ if "$RUNTIME_DIR/nl" db migrate apply --dsn "$DB_DSN" >"$RUNTIME_DIR/migrate-inv
   echo '[guard-migration-e2e] миграция 0020 неожиданно приняла неполный снимок Guard' >&2
   exit 1
 fi
-if psql "$DB_DSN" -Atqc "SELECT count(*) FROM schema_migrations WHERE version='0020_guard_migration_compatibility_stabilization_01310'" | grep -qx '1'; then
+# Only the intended refusal is evidence; a connection, checksum or other SQL
+# error is not proof that the partial Guard snapshot was rejected.
+if ! grep -Fq 'ERROR:  0.13.10 migration: non-verified minecraft session carries partial Guard snapshot' "$RUNTIME_DIR/migrate-invalid.log"; then
+  echo '[guard-migration-e2e] отказ произошёл не из-за частичного снимка Guard' >&2
+  exit 1
+fi
+applied_after_refusal="$(psql "$DB_DSN" -X -v ON_ERROR_STOP=1 -Atqc "SELECT count(*) FROM schema_migrations WHERE version='0020_guard_migration_compatibility_stabilization_01310'")"
+if [[ "$applied_after_refusal" != "0" ]]; then
   echo '[guard-migration-e2e] неудачная миграция ошибочно отмечена как применённая' >&2
   exit 1
 fi
@@ -126,13 +133,13 @@ psql "$DB_DSN" -v ON_ERROR_STOP=1 -c "UPDATE minecraft_sessions SET guard_sha256
 grep -q 'verified' "$RUNTIME_DIR/migrate-verify.log"
 
 latest_after="$(psql "$DB_DSN" -Atqc 'SELECT max(version) FROM schema_migrations')"
-shipping_latest="$(find "$ROOT/services/api/internal/dbmigrate/sql" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort | tail -n1 | sed 's/\.sql$//')"
+shipping_latest="$(python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(max(n.removeprefix("sql/").removesuffix(".sql") for n in z.namelist()))' "$ROOT/cli/internal/dbmigrate/catalog.zip")"
 [[ -n "$shipping_latest" && "$latest_after" == "$shipping_latest" ]] || { echo "Неожиданная миграция после обновления: БД=$latest_after, поставка=$shipping_latest" >&2; exit 1; }
 sealed="$(psql "$DB_DSN" -Atqc "SELECT (checksum<>'')::text FROM schema_migrations WHERE version='0020_guard_migration_compatibility_stabilization_01310'")"
 [[ "$sealed" == "true" ]]
 serverbridge_sealed="$(psql "$DB_DSN" -Atqc "SELECT (checksum<>'')::text FROM schema_migrations WHERE version='0021_serverbridge_protocol_v2_0141'")"
 identity_sealed="$(psql "$DB_DSN" -Atqc "SELECT (checksum<>'')::text FROM schema_migrations WHERE version='0022_serverbridge_crypto_node_identities_0142'")"
-[[ "$serverbridge_sealed" == "true" ]]
+[[ "$serverbridge_sealed" == "true" && "$identity_sealed" == "true" ]]
 serverbridge_table_count="$(psql "$DB_DSN" -Atqc "SELECT count(*) FROM information_schema.tables WHERE table_schema=current_schema() AND table_name IN ('server_bridge_nodes_v2','server_bridge_join_tickets_v2','server_bridge_textures_v2')")"
 [[ "$serverbridge_table_count" == "3" ]]
 
