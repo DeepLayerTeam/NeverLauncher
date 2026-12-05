@@ -105,8 +105,8 @@
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "9cf40ce8e92f965a81fd0d0145f93c059514351ba2d6b4f96548b67535f6b41f",
-      "size": 99716
+      "sha256": "2627c9b0265b531472465945786cd4c5a489895ec08da1ce1fd1cd381b6e6532",
+      "size": 100223
     },
     ".github/workflows/client-factory.yml": {
       "sha256": "247fc31042e1a2bd180e5fdf9a37798924285a5d402b9381f20d0684d5d99635",
@@ -888,6 +888,10 @@
       "sha256": "1f0165642bb58cd42e1fe50da8320609ff2743faaf46f000c0a9169dde4fcded",
       "size": 487
     },
+    "apps/admin/src/admin_extensions.tsx": {
+      "sha256": "015b56ab7af4bfbe5778445a6894f76076c0d14db03c1f3de56f42a38777fa76",
+      "size": 42336
+    },
     "apps/desktop/package-lock.json": {
       "sha256": "d1e68fc349c684fdd967257f0a21d1557977e9396524f9a474f1e02a1d9c848f",
       "size": 30709
@@ -989,8 +993,12 @@
       "size": 6243
     },
     "cli/internal/lanmdns/listen_darwin.go": {
-      "sha256": "3712f4673b3a763bc8085fa31ecec47e9ca5c75674dc4ef93fc2699166c4dabf",
-      "size": 1601
+      "sha256": "bb70c773cf7bc4d9f4a2abbb50fc9a0b385e9836510354c327978aa04be534de",
+      "size": 1947
+    },
+    "cli/internal/lanmdns/listen_darwin_test.go": {
+      "sha256": "95140e3c93a8a1e676f447760e845f59725cdbfcbae65bb728252c286ccfab3e",
+      "size": 1095
     },
     "cli/internal/lanmdns/listen_other.go": {
       "sha256": "37bef3525d27f4a294a49c8e1194fd94aafb92db17e21f8879b9c747bfc7c91b",
@@ -1065,8 +1073,8 @@
       "size": 5125
     },
     "e2e/scripts/migration_catalog.py": {
-      "sha256": "61e2422d1e70c5b7a438672ebb2a2c8432ad59a7559f7db2a9ff943e298a3c20",
-      "size": 2799
+      "sha256": "475afcfdb258ed9a7308406c2a63f0721e0a904db55016e87710f5a8d8af978b",
+      "size": 3437
     },
     "e2e/scripts/observe_loader_native.py": {
       "sha256": "aba24a3abff08e42d0316759f0c1e0f29970b66a418521acd0dcc8a68269dd5f",
@@ -1185,8 +1193,8 @@
       "size": 3137
     },
     "e2e/scripts/test_migration_catalog.py": {
-      "sha256": "e3ca8eb8de24514e45313aaad7bd2cc77ff0839111168d876f069af6baaa8f2f",
-      "size": 3786
+      "sha256": "c79ee06de361363328deb675b41ef6ac240a4d3442f8bae341c8249062155889",
+      "size": 4537
     },
     "e2e/scripts/test_minecraft_e2e_trust.py": {
       "sha256": "86c3d17547f0e923c1a042c4ec63d36eb2b8d11dcbc0fe3304146b942c383bbf",
@@ -1353,8 +1361,8 @@
       "size": 149691
     },
     "schemas/openapi.yaml": {
-      "sha256": "09da32e95857882b938711b5c16e4c757fac50023cd8ea57a5d07d45450492bc",
-      "size": 714660
+      "sha256": "ade30b7aaee68f5fec430cc5bb3a0ab01d3c43bd7bf866357251d7d80a271411",
+      "size": 714864
     },
     "scripts/acceptance/inventory.py": {
       "sha256": "d23824f0480ab0370f0b5c9a6591a4feaca136abd8e46d764dbaff775dbbf532",
@@ -1400,6 +1408,14 @@
       "sha256": "c3c300093d396b2906fdc94f2e8040138474898b983e4b44be8fa87a79131784",
       "size": 7071
     },
+    "scripts/compatibility/durable_boundaries.py": {
+      "sha256": "50e89601cc7c1f2433eb3133d7ff5f1cc292e8735a2ce7502e7e825f563585d1",
+      "size": 8413
+    },
+    "scripts/compatibility/honest_validation_trust.py": {
+      "sha256": "c785c4cafc05f194ea46f305ebdd8c6fbcaa1693428c79f0fb4696a057364483",
+      "size": 15072
+    },
     "scripts/compatibility/matrix.py": {
       "sha256": "9a9411aab4437b5e2699fce34d4d9c168390b5db6ba3ab5b9c0862df4618aeff",
       "size": 75861
@@ -1411,6 +1427,10 @@
     "scripts/compatibility/test_certify_jre.py": {
       "sha256": "9e97cd21414aa4bde755d8471addabeb8995655e6e27abda5c60db033e1bfb23",
       "size": 6898
+    },
+    "scripts/compatibility/test_historical_trust_gates.py": {
+      "sha256": "523b94777ec4cbf52630f7b6878977fadfa885e97b4da04449ada089dbb2060c",
+      "size": 2695
     },
     "scripts/compatibility/test_matrix.py": {
       "sha256": "25841aff5aecea41529bb9cbf667d57e4472dd1f9595f68475557d7ae7622fe7",
@@ -1561,8 +1581,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "2c23b1877a8d03faff0e0dd6cc6a4f5d4e5a0bcc347db709d504fc16e792a1c3",
-      "size": 12572
+      "sha256": "5c23ed550e4335430441d38e52bccbb08d48e70e89a6bb88973f8842a4c5c6b7",
+      "size": 13481
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -1705,8 +1725,8 @@
       "size": 2977
     },
     "scripts/release/test_inputs_guard.py": {
-      "sha256": "4c69acbc3469ae08e7e2647a544381198091b026298b88b3d97f01e7a79f744d",
-      "size": 3297
+      "sha256": "007b8eac6c8180b0047b716b26ba06a8e22eb8905bb5222308c2528df5b19ecc",
+      "size": 3582
     },
     "scripts/release/test_native_updater_feed.py": {
       "sha256": "28b1165f41453fed2fe96d26b63b0934c69c49c78d049463d0b8f3f4754d0fd2",
@@ -2360,9 +2380,53 @@
       "sha256": "c837ff200cd7dcc54ebc6c7b79c503be284a01e1cdc31b01871d1169825fbf18",
       "size": 777
     },
+    "services/api/internal/extensionhost/host.go": {
+      "sha256": "a3ca8a57122233ee2816a48afc0825718f86865e265f061659de82c4fe7e24ad",
+      "size": 98105
+    },
+    "services/api/internal/extensionhost/linux_status_test.go": {
+      "sha256": "22e197239b2ff4a0fd2c5d664601d0152a48dd33c276e7174061f49373a12a8d",
+      "size": 816
+    },
+    "services/api/internal/httpapi/device_attestation.go": {
+      "sha256": "503dbc9a54a2a98e0cdf6829e7fd57a3d56c3c71153496e6d6098b7cc3fb7f2c",
+      "size": 12592
+    },
+    "services/api/internal/httpapi/device_attestation_test.go": {
+      "sha256": "7bf61a2f68424164885665506668811fa21960ca980e8dff1e6e20a3a6f2d0da",
+      "size": 13014
+    },
+    "services/api/internal/httpapi/device_trust.go": {
+      "sha256": "c90fb16b4940e39274e22de0719030a84ae40c423750ba4ab5dddecbc7881fcd",
+      "size": 28134
+    },
+    "services/api/internal/httpapi/device_trust_variant2_test.go": {
+      "sha256": "0f8a4dd36c6aeda4772d98740c3b44063bf855998f723062193673813e7d9c9e",
+      "size": 2864
+    },
+    "services/api/internal/httpapi/extension_host.go": {
+      "sha256": "4b26378334f05b8c0d4ee91a0deb20da7c2cf37e1b126f513709300c1ad02331",
+      "size": 7388
+    },
     "services/api/internal/httpapi/hardening_test.go": {
       "sha256": "00bf084448d66d360d641bccd75685b9ff85064ee1fe3a24eb2bf801e50b5f42",
       "size": 5855
+    },
+    "services/api/internal/httpapi/hardware_attestation.go": {
+      "sha256": "f4f810ffb8ecb83a847ad0e724c565de8cd7477a62dbfe045576cb100a88ec99",
+      "size": 9807
+    },
+    "services/api/internal/trustbaseline/evaluate.go": {
+      "sha256": "7b3c300147aad901f991a6b1816d9716282159a8501d44638c4ec61a915c236f",
+      "size": 6248
+    },
+    "services/api/internal/trustbaseline/evaluate_test.go": {
+      "sha256": "f9c5f13e45ba4ba91f93adb54445afa9299df0c549890381688dfbe7ddcc3a5e",
+      "size": 5464
+    },
+    "services/api/internal/trustbaseline/hardware_test.go": {
+      "sha256": "de6683fb280992a08b24ebddae0905b89e15eef747a7d8fef3dcbb84f2b33853",
+      "size": 2051
     },
     "settings.gradle.kts": {
       "sha256": "7979257cf2b2e27d5a7e7ae56df82e6006e082948c0f7e7941551287c7cd820b",

@@ -1057,47 +1057,47 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 996,
+          "line": 998,
           "evidence": "- name: Проверить жизненный цикл Device Trust в PostgreSQL"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 998,
+          "line": 1000,
           "evidence": "LAUNCHER_DEVICE_TRUST_TARGET_ID: postgres-protocol-linux-x64"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1319,
+          "line": 1321,
           "evidence": "name: Инвентаризация хранилищ и реальная эквивалентность SQLite/PostgreSQL 0.37.1"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1323,
+          "line": 1325,
           "evidence": "postgres:"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1324,
+          "line": 1326,
           "evidence": "image: postgres:18"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1360,
+          "line": 1362,
           "evidence": "LAUNCHER_PARITY_POSTGRES_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1366,
+          "line": 1368,
           "evidence": "test -z \"$(gofmt -l internal/storageparity internal/repository/postgres.go)\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1413,
+          "line": 1415,
           "evidence": "- name: Проверить двусторонний перенос Core и полного минимального пакета между SQLite и PostgreSQL (0.37.7)"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1417,
+          "line": 1419,
           "evidence": "LAUNCHER_PG_TEST_DSN: postgres://launcher_parity:parity-ephemeral-only@127.0.0.1:5432/launcher_storage_parity?sslmode=disable"
         }
       ]
@@ -9887,42 +9887,42 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21917,
+          "line": 21918,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 21995,
+          "line": 21996,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 22051,
+          "line": 22052,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 22130,
+          "line": 22131,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 22195,
+          "line": 22196,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 22262,
+          "line": 22263,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 22329,
+          "line": 22330,
           "evidence": "\"description\": \"Хранилище PostgreSQL недоступно\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 22384,
+          "line": 22385,
           "evidence": "\"description\": \"Новый nonce base64url без заполнения, однократно потребляемый защитой от повтора PostgreSQL.\""
         }
       ]
@@ -10017,17 +10017,17 @@
       "findings": [
         {
           "category": "postgresql-sql-dialect",
-          "line": 59,
+          "line": 64,
           "evidence": "\"FOR UPDATE SKIP LOCKED\","
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 68,
+          "line": 73,
           "evidence": "\"status=$4 AND manifest=$3::jsonb\","
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 68,
+          "line": 73,
           "evidence": "\"status=$4 AND manifest=$3::jsonb\","
         }
       ]

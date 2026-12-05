@@ -603,3 +603,42 @@ python3 -m unittest discover -s e2e/scripts -p test_migration_catalog.py -v
 сырой вывод подпроцесса и текст системной ошибки не публикуются. Отказ
 публикатора остаётся ошибкой обязательного теста; новые метки не заменяют
 нативный macOS E2E.
+
+### R13: исторические шлюзы доверия и multicast macOS
+
+Запуск `47557632841` остановился в `honest_validation_trust.py`: после
+переноса оценки доверия в `trustbaseline.Evaluate` старый текстовый инвариант
+0.21.2 больше не соответствует текущему Backend. Шлюзы 0.21.2 и 0.21.3
+проверяют текущие пути оценки устройства, серверной проверки TPM, фактической
+готовности изоляции Extension Host, постоянной очереди публикации и отката.
+Проверка старых миграций выполняется через `migration_catalog.py` по каноническим
+именам и точным байтам поставляемого CLI; произвольные или повреждённые записи
+отклоняются. Маршрут `smoke-test` в OpenAPI явно описывает проверку только
+целостности, не запуск Minecraft. Онлайн-сверка upstream-реестра остаётся
+обязательной в CI.
+
+В запуске `47557632804` mDNS завершился с `announce:network-unreachable`.
+Darwin-сокет теперь устанавливает `IP_BOUND_IF` для индекса того же интерфейса,
+на котором выполняются подписка на IPv4 multicast и настройка `IP_MULTICAST_IF`.
+Нативный тест проверяет этот параметр, а существующий LAN E2E по-прежнему
+требует фактическое объявление UDP/5353, обнаружение и закреплённый TLS.
+Если runner не имеет маршрута для multicast, задание остаётся красным;
+кросс-компиляция не подтверждает работоспособность сети macOS.
+
+Локальные проверки:
+
+```bash
+python3 -m unittest discover -s scripts/compatibility -p test_historical_trust_gates.py -v
+python3 -m unittest discover -s e2e/scripts -p test_migration_catalog.py -v
+python3 scripts/compatibility/honest_validation_trust.py validate
+python3 scripts/compatibility/durable_boundaries.py validate
+(cd cli && LAUNCHER_LAN_E2E=1 go test -race -count=1 ./internal/lanmdns)
+python3 scripts/release/inputs_guard.py verify
+```
+
+Запуск Compatibility `47557632815` всё ещё не имеет настроенных утверждённых
+серверных комплектов. Настройте существующий workflow `Compatibility Server
+Candidates` с проверенным `image_map_json`, точным `source_run_id` и явным
+подтверждением EULA. Независимо проверьте манифест и задайте
+`LAUNCHER_E2E_SERVER_CANDIDATE_RUN_ID` и `LAUNCHER_E2E_SERVER_PINS_SHA256`.
+Ни запуск клиента без сервера, ни неподтверждённый архив не дают PASS.

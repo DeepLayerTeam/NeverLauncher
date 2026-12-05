@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import zipfile
 
-from migration_catalog import ROOT, catalog, historical_plan
+from migration_catalog import ROOT, catalog, historical_plan, read_shipping_sql
 
 
 class MigrationCatalogTests(unittest.TestCase):
@@ -52,6 +52,18 @@ class MigrationCatalogTests(unittest.TestCase):
                          [('sql/0001_base_010.sql', b'SELECT 1;')])
             self.assertEqual(catalog(root), [('0001_base.sql', '0001_base_010',
                                               hashlib.sha256(b'SELECT 1;').hexdigest())])
+
+    def test_read_shipping_sql_resolves_alias_and_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self.fixture(root, {'0001_base.sql': '0001_base_010.sql'},
+                         [('sql/0001_base_010.sql', b'SELECT 1;')])
+            self.assertEqual(read_shipping_sql(root, '0001_base.sql'), 'SELECT 1;')
+            with self.assertRaisesRegex(ValueError, 'Unknown migration'):
+                read_shipping_sql(root, '0001_base_010.sql')
+            (root / 'services/api/internal/dbmigrate/sql/0001_base.sql').write_bytes(b'SELECT 2;')
+            with self.assertRaisesRegex(ValueError, 'bytes differ'):
+                read_shipping_sql(root, '0001_base.sql')
 
     def test_rejects_mismatched_bytes(self):
         with tempfile.TemporaryDirectory() as td:

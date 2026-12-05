@@ -974,7 +974,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          python3 -m unittest discover -s scripts/compatibility -p test_historical_trust_gates.py -v
           python3 scripts/compatibility/honest_validation_trust.py validate --online
+          (cd services/api && go test ./internal/trustbaseline && go test -run 'TestDeviceChallengeResponseAttestation0124|TestDeviceTrustBaselineStrictCannotBeSelfDeclared0311|TestTrustProfileQueryRequiresBoundDevice0311' ./internal/httpapi && go test -run 'TestLinuxStatusIsolatedOnlyAfterVerifiedSetup0319|TestIsolationDiagnosisCannotConflateKernelFeaturesWithEnforcement0311' ./internal/extensionhost)
           (cd services/api && go test -run '0211|0212|Authorization|ProjectAuthorization' ./internal/authorization ./internal/httpapi ./internal/dbmigrate ./internal/repository ./internal/extensionhost)
           (cd services/api && go vet ./internal/authorization ./internal/httpapi ./internal/repository ./internal/extensionhost)
           (cd cli && go test ./internal/dbmigrate ./cmd/launcher -run '0212|Runtime|Pipeline' && go vet ./internal/dbmigrate ./cmd/launcher)

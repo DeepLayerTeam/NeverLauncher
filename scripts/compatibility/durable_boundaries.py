@@ -10,11 +10,14 @@ Runtime, повторная проверка прав в реальном вре
 from __future__ import annotations
 
 import argparse
+import sys
 import zipfile
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "e2e/scripts"))
+from migration_catalog import read_shipping_sql
 
 
 def fail(message: str) -> None:
@@ -23,8 +26,10 @@ def fail(message: str) -> None:
 
 def text(path: str) -> str:
     if path.startswith("cli/internal/dbmigrate/sql/"):
-        with zipfile.ZipFile(ROOT / "cli/internal/dbmigrate/catalog.zip") as archive:
-            return archive.read("sql/" + path.rsplit("/", 1)[-1]).decode("utf-8")
+        try:
+            return read_shipping_sql(ROOT, path.rsplit("/", 1)[-1])
+        except (ValueError, OSError, zipfile.BadZipFile, KeyError) as exc:
+            fail(f"Каталог миграций CLI: {exc}")
     p = ROOT / path
     if not p.is_file():
         fail(f"Отсутствует обязательный исходный файл: {path}")
@@ -102,7 +107,12 @@ def validate() -> None:
             fail(f"Отсутствует граница изменения пакета: {needle}")
 
     main = text("services/api/cmd/launcher-api/main.go")
-    if "StartDurableControlPlane0213" not in main:
+    if not all(needle in main for needle in (
+        'if role.workers {',
+        'server.StartDurableControlPlaneWithReadiness0455(context.Background(), &workerLastSuccess)',
+        'if durableErr != nil {',
+        'defer durableCancel()',
+    )):
         fail("При запуске API не запускается постоянный обработчик перезапуска и исходящих событий")
 
     # Ни один производственный HTTP-маршрут не должен сохранять прежний прямой API публикации до 0.21.3.
@@ -116,8 +126,23 @@ def validate() -> None:
 
     package_product = text("services/api/internal/httpapi/package_product.go")
     admin = text("services/api/internal/httpapi/admin_handlers.go")
-    if package_product.count("publishDurably0213") < 2:
-        fail("Публикация пакета и откат не оба выполняются через постоянный механизм публикации")
+    rollback = text("services/api/internal/httpapi/rollback_durable.go")
+    operations = text("services/api/internal/httpapi/routes_operations_variant2.go")
+    if "s.publishDurably0213(r, lookup)" not in package_product or "s.rollbackExecute0217(w, r)" not in package_product:
+        fail("Публикация пакета или откат обходит постоянный механизм публикации")
+    for needle in (
+        's.enqueueOperation0217(r, claims, operation)',
+        's.validatePublishEvidenceContext0213(ctx, lookup)',
+        's.workerAuthorized0217(ctx, job)',
+        'cp.EnqueueDurableJob(ctx, model.DurableJob{Kind: durablePublishJobKind0213',
+        's.executeDurablePublishJob0213(ctx, cp, leased, worker+":publish")',
+        'publishJob.Status != model.DurableJobStatusSucceeded',
+        'actualHead.ReleaseID != release.ID',
+    ):
+        if needle not in rollback:
+            fail(f"Откат обходит устойчивую публикацию: {needle}")
+    if 'return cp.EnqueueDurableJob(r.Context(), job,' not in operations or 'cp.LeaseDurableJobs(ctx, durableRollbackKind0217' not in worker:
+        fail("Задание отката не связано с устойчивой очередью и восстановлением")
     if admin.count("publishDurably0213") < 2:
         fail("Маршруты публикации Admin обходят постоянный механизм публикации")
 

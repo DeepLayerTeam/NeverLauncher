@@ -39,6 +39,18 @@ def catalog(root: Path) -> list[tuple[str, str, str]]:
     return result
 
 
+def read_shipping_sql(root: Path, source_name: str) -> str:
+    """Resolve an old source name against the validated, canonical CLI catalog."""
+    for name, canonical, digest in catalog(root):
+        if name == source_name:
+            with zipfile.ZipFile(root / 'cli/internal/dbmigrate/catalog.zip') as archive:
+                data = archive.read('sql/' + canonical + '.sql')
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f'Migration bytes changed during validation: {name}')
+            return data.decode('utf-8')
+    raise ValueError(f'Unknown migration source name: {source_name}')
+
+
 def historical_plan(rows: list[tuple[str, str, str]], through: int):
     selected = [row for row in rows if int(row[1][:4]) <= through]
     if not selected or int(selected[-1][1][:4]) != through:

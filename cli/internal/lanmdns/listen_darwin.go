@@ -15,7 +15,7 @@ import (
 // set before bind; otherwise another local mDNS listener can prevent startup.
 func listenMDNS(source net.IP, iface *net.Interface) (*net.UDPConn, error) {
 	ip := source.To4()
-	if ip == nil || iface == nil {
+	if ip == nil || iface == nil || iface.Index <= 0 {
 		return nil, errors.New("mDNS requires an IPv4 multicast interface")
 	}
 	config := net.ListenConfig{Control: func(_, _ string, raw syscall.RawConn) error {
@@ -24,6 +24,12 @@ func listenMDNS(source net.IP, iface *net.Interface) (*net.UDPConn, error) {
 			optionErr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1)
 			if optionErr == nil {
 				optionErr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEPORT, 1)
+			}
+			// BSD may resolve 224.0.0.251 using a different routing scope
+			// (e.g. a VPN/virtual interface). Scope the actual UDP socket to
+			// the same interface as membership and IP_MULTICAST_IF.
+			if optionErr == nil {
+				optionErr = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IP, syscall.IP_BOUND_IF, iface.Index)
 			}
 		}); err != nil {
 			return err

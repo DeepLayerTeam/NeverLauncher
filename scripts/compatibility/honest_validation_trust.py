@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import zipfile
 import importlib.util
 import json
@@ -16,6 +17,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "e2e/scripts"))
+from migration_catalog import read_shipping_sql
 COVERAGE_0211 = ROOT / "compatibility/gravit/authorization-coverage.json"
 
 
@@ -25,8 +28,10 @@ def fail(message: str) -> None:
 
 def text(path: str) -> str:
     if path.startswith("cli/internal/dbmigrate/sql/"):
-        with zipfile.ZipFile(ROOT / "cli/internal/dbmigrate/catalog.zip") as archive:
-            return archive.read("sql/" + path.rsplit("/", 1)[-1]).decode("utf-8")
+        try:
+            return read_shipping_sql(ROOT, path.rsplit("/", 1)[-1])
+        except (ValueError, OSError, zipfile.BadZipFile, KeyError) as exc:
+            fail(f"Каталог миграций CLI: {exc}")
     p = ROOT / path
     if not p.is_file():
         fail(f"Отсутствует обязательный исходный файл: {path}")
@@ -143,33 +148,88 @@ def validate_trust_boundaries() -> None:
     devices = text("services/api/internal/httpapi/device_trust.go")
     device_repo = text("services/api/internal/repository/devices.go")
     attestation = text("services/api/internal/httpapi/device_attestation.go")
+    baseline = text("services/api/internal/trustbaseline/evaluate.go")
+    hardware = text("services/api/internal/httpapi/hardware_attestation.go")
     host = text("services/api/internal/extensionhost/host.go")
     host_api = text("services/api/internal/httpapi/extension_host.go")
-    admin = text("apps/admin/src/main.tsx")
+    admin = text("apps/admin/src/admin_extensions.tsx")
 
-    for needle in [
-        'RemoteHardwareProvenance: "not-verified"',
-        'LocalHardwareBinding = "verified-local"',
-        "remote-hardware-provenance-not-verified",
+    # Since 0.31.1 the evaluator owns the trust decision, not the HTTP DTO.
+    # The unverified default and client-reported local binding are still
+    # mandatory; only independently verified TPM evidence can raise provenance.
+    for source, label, needles in [
+        (baseline, "trust evaluator", [
+            'RemoteHardwareProvenance: "not-verified"',
+            'LocalHardwareBinding: "not-verified"',
+            'a.LocalHardwareBinding = "client-reported"',
+            '"remote-hardware-verifier-unavailable"',
+            '"guard-runtime-evidence-unavailable"',
+            'strict := Decision{Profile: Strict, Result: Deny',
+            'a.RemoteHardwareProvenance = "tpm-ak-certified"',
+            'evidence.DeviceID != device.ID',
+            'evidence.UserID != device.UserID',
+            'evidence.KeyFingerprint != device.KeyFingerprint',
+            '!evidence.ExpiresAt.After(now)',
+        ]),
+        (devices, "device HTTP boundary", [
+            'd.RemoteHardwareProvenance = "not-verified"',
+            'd.TrustAssessment = trustbaseline.Evaluate(d, false,',
+            'd.PublicKey = ""',
+            'evidence, verified := activeHardwareEvidence0312(',
+            'if verified {',
+            'trustbaseline.EvaluateWithHardwareEvidence(d, bound, evidence,',
+        ]),
+        (hardware, "server TPM evidence", [
+            'evidence.SessionID != session.ID',
+            'evidence.BindingEpoch != session.BindingEpoch',
+            '!now.Before(evidence.ExpiresAt)',
+            'evidence.KeyFingerprint != device.KeyFingerprint',
+            'store.ActivePinned(evidence.RootID, evidence.RootFingerprint, evidence.AKFingerprint,',
+        ]),
+        (device_repo, "device repository", [
+            'remote_hardware_provenance',
+            'device.RemoteHardwareProvenance = "not-verified"',
+        ]),
+        (attestation, "challenge-response HTTP boundary", [
+            'sanitizeTrustedDevice0121(device)',
+            '"hardwareProvenance": "not-remotely-verified"',
+            '"authorizationElevation": false',
+            '"phishingResistantElevation": false',
+        ]),
     ]:
-        if needle not in devices:
-            fail(f"Отсутствует граница оценки доверия устройству: {needle}")
-    if "remote_hardware_provenance" not in device_repo:
-        fail("Происхождение удалённого аппаратного обеспечения не сохраняется")
-    if (
-        "hardwareProvenance" not in attestation
-        or "RemoteHardwareProvenance" not in attestation
-    ):
-        fail("Ответ аттестации не содержит канонические сведения о происхождении")
+        normalized = re.sub(r"\s+", " ", source)
+        for needle in needles:
+            if needle not in normalized:
+                fail(f"Отсутствует граница оценки доверия ({label}): {needle}")
+    # Both begin and complete responses must distinguish proof-of-possession
+    # from remotely verified hardware, regardless of Go alignment whitespace.
+    if len(re.findall(r'"hardwareProvenance"\s*:\s*"not-remotely-verified"', attestation)) != 2:
+        fail("Ответы challenge-response преувеличивают происхождение оборудования")
 
-    for source, name in [(host, "extension host"), (host_api, "extension host API")]:
-        for needle in ["trusted-process", "none"]:
-            if needle not in source:
-                fail(
-                    f"{name} не указывает явно границу доверенного процесса без песочницы"
-                )
-    if "OS sandbox" not in admin or "trusted-process" not in admin:
-        fail("Интерфейс Admin скрывает границу доверия при выполнении расширений")
+    # The current Host distinguishes legacy processes from enforced OS sandboxes.
+    # The former must never be reported as isolated, and the latter is only
+    # reported after a real sandbox has been prepared and is ready.
+    for source, name, needles in [
+        (host, "extension host", [
+            'ExecutionTrust: "legacy-unisolated"', 'IsolationStatus: "unsupported"',
+            'OSSandbox: "none"', 'NetworkSandbox: "none"', 'FilesystemSandbox: "none"',
+            'if st.sandbox != nil && st.sandboxReady { status.ExecutionTrust = "os-isolated"',
+            'prepareExtensionSandbox03111(', 'return s.abortUnstarted0422(st,',
+        ]),
+        (host_api, "extension host API", [
+            '"executionTrust": "legacy-unisolated"', '"isolationStatus": "unsupported"',
+            '"osSandbox": "none"', '"networkSandbox": "none"', '"filesystemSandbox": "none"',
+        ]),
+        (admin, "Admin extension UI", [
+            'runtime.executionTrust === "os-isolated"',
+            'runtime.executionTrust === "legacy-unisolated"',
+            'Без подтверждённой изоляции ОС', 'runtime.osSandbox',
+        ]),
+    ]:
+        normalized = re.sub(r"\s+", " ", source)
+        for needle in needles:
+            if needle not in normalized:
+                fail(f"{name}: отсутствует граница изоляции: {needle}")
 
 
 def validate_migration_and_contract() -> None:

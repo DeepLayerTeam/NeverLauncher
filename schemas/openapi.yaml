@@ -18439,6 +18439,7 @@
           "api"
         ],
         "summary": "POST /api/v1/packages/{packageId}/smoke-test",
+        "description": "Legacy compatibility endpoint checks package integrity only; it never launches Minecraft and does not certify runtime execution. Signed runtime evidence is submitted separately.",
         "responses": {
           "200": {
             "description": "Успешно",
