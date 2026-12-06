@@ -163,6 +163,63 @@ class MinecraftE2ETrustTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, ok, result.stderr)
 
 
+    def test_revocation_requires_fresh_active_ticket_and_exact_persisted_state(self):
+        start = SCRIPT.index('revoke_fresh_join() {')
+        end = SCRIPT.index('# Count exact events', start)
+        helper = SCRIPT[start:end]
+        # Exercise the actual shell contract with stubbed HTTP/SQL only. No
+        # fixture output is accepted as proof of a real PostgreSQL server.
+        fixture = r'''API=http://test; ACCESS_TOKEN=fixture; DB_DSN=fixture; mode="$1"; work="$2"
+        build_join_body() { printf '%s' "$1"; }
+        json_post() {
+          case "$1" in
+            */join)
+              ticket=jt_abcdefghijklmnop
+              server=paper-e2e-p3
+              [[ "$mode" != bad-ticket ]] || ticket="unsafe'ticket"
+              [[ "$mode" != wrong-server ]] || server=other
+              jq -n --arg id "$ticket" --arg server "$server" '{data:{ticketId:$id,oneTime:true,ticketVersion:2,join:{id:$id,serverId:$server,status:"active"}}}' ;;
+            */invalidate)
+              n=1; [[ "$mode" != zero ]] || n=0
+              jq -n --argjson n "$n" '{data:{status:"invalidated",invalidated:$n}}' ;;
+            *) return 7 ;;
+          esac
+        }
+        psql() {
+          [[ "$*" == *"id='jt_abcdefghijklmnop'"* && "$*" == *"server_id='paper-e2e-p3'"* && "$*" == *"consumed_at IS NULL"* ]] || return 7
+          if [[ "$*" == *"expires_at > now()"* ]]; then
+            if [[ "$mode" == inactive ]]; then echo consumed; else echo active; fi
+          elif [[ "$*" == *"invalidated_at IS NOT NULL"* ]]; then
+            if [[ "$mode" == not-persisted ]]; then echo active; else echo invalidated; fi
+          else return 7; fi
+        }
+        '''
+        with tempfile.TemporaryDirectory() as d:
+            for mode in ('ok', 'bad-ticket', 'wrong-server', 'zero', 'inactive', 'not-persisted'):
+                with self.subTest(mode=mode):
+                    result = shell(fixture + helper + '\nrevoke_fresh_join paper-e2e-p3 "$work/issued.json" "$work/revoked.json"', mode, d)
+                    self.assertEqual(result.returncode == 0, mode == 'ok', result.stderr)
+
+    def test_join_event_wait_requires_new_exact_marker(self):
+        start = SCRIPT.index('count_join_events() {')
+        end = SCRIPT.index("printf '[e2e] создание реального", start)
+        helper = SCRIPT[start:end]
+        fixture = r'''PLAYER_USERNAME=E2EOwner; mode="$1"; work="$2"
+        compose() {
+          printf '%s\n' 'launcher.join.denied username=E2EOwnerX' 'launcher.join.denied username=E2EOwner'
+          if [[ "$mode" == fresh && -e "$work/new" ]]; then
+            printf '%s\n' 'launcher.join.denied username=E2EOwner reason=fixture'
+          fi
+        }
+        sleep() { :; }
+        '''
+        with tempfile.TemporaryDirectory() as d:
+            for mode in ('fresh', 'stale'):
+                with self.subTest(mode=mode):
+                    result = shell(fixture + helper + '\ncount="$(count_join_events paper denied)"; [[ "$count" == 1 ]]; touch "$work/new"; wait_new_join_event paper denied "$count"', mode, d)
+                    self.assertEqual(result.returncode == 0, mode == 'fresh', result.stderr)
+                    (Path(d)/'new').unlink()
+
     def test_game_evidence_is_scoped_to_executed_mode(self):
         import re
         import runpy

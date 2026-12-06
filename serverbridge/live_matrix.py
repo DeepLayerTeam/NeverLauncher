@@ -16,6 +16,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "e2e/scripts"))
+from bridge_probe import probe_matches, join_sequence
+from bridge_heartbeat import has_heartbeat
+
+DEFAULT_PLAYER = "E2EOwner"  # fixed offline fixture used by run-minecraft-e2e.sh
 # Эти Runtime выполняются скриптом run-minecraft-e2e.sh в полном режиме. Остальные
 # обязательные ID платформ не сертифицированы до выдачи столь же убедительных
 # доказательств настоящим интеграционным раннером сервера/прокси. НЕ приравнивайте
@@ -114,19 +119,11 @@ def verify_runtime(
         raise ValueError("Не совпадает ссылка на журнал среды выполнения")
     checksum(runtime / log_file, log_ref.get("sha256"))
     log = (runtime / log_file).read_text(encoding="utf-8")
-    allow = f"launcher.join.allowed username={player}"
-    deny = f"launcher.join.denied username={player}"
-    if (
-        not re.search(r"Launcher .* Bridge .*heartbeat=true", log, re.I)
-        or allow not in log
-        or deny not in log
-        or log.index(deny) <= log.index(allow)
-    ):
+    if (not has_heartbeat(log.splitlines(), service, node_id)
+            or not join_sequence(log, player, service == "paper")):
         raise ValueError(
             "Журнал платформы Bridge не подтверждает вход и последующий отзыв доступа"
         )
-    if service == "paper" and f"{player} joined the game" not in log:
-        raise ValueError("В журнале Paper отсутствует запись о реальном подключении игрока")
     probes = proof.get("probes") or {}
     for kind in ("allow", "deny"):
         ref = probes.get(kind) or {}
@@ -147,10 +144,7 @@ def verify_runtime(
             launch = json.loads(actual_probe)
             if launch.get("success") is not True and launch.get("timedOut") is not True:
                 raise ValueError("Клиент Mojang для Paper фактически не запускался")
-        elif (
-            f"port={port} username={player} " not in actual_probe
-            or "probe host=" not in actual_probe
-        ):
+        elif not probe_matches(actual_probe, port, player):
             raise ValueError(f"{kind}:: неверная сетевая проверка")
     # Нативные журналы, проверки здоровья и пробы взаимно подтверждают друг друга.
     # Одного поля status НИКОГДА недостаточно как доказательства настоящего запуска
@@ -168,7 +162,7 @@ def verify_runtime(
 
 
 def certify(
-    root: Path, runtime: Path, scope: str = "all", player: str = "E2EPlayer"
+    root: Path, runtime: Path, scope: str = "all", player: str = DEFAULT_PLAYER
 ) -> dict:
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     targets = read_json(root / "serverbridge/targets.json")
@@ -241,7 +235,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--runtime", type=Path, default=ROOT / "e2e/runtime")
     parser.add_argument("--scope", choices=("all", "core"), default="all")
-    parser.add_argument("--player", default="E2EPlayer")
+    parser.add_argument("--player", default=DEFAULT_PLAYER)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     result = certify(args.root, args.runtime, args.scope, args.player)

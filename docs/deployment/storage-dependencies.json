@@ -9236,63 +9236,88 @@
           "evidence": "local server_id=\"$1\""
         },
         {
+          "category": "postgresql-config-or-literal",
+          "line": 956,
+          "evidence": "# another real ticket, prove it is active in PostgreSQL, revoke it, and verify"
+        },
+        {
           "category": "postgresql-sql-dialect",
-          "line": 959,
+          "line": 960,
+          "evidence": "local id=\"$1\" issued=\"$2\" revoked=\"$3\" ticket before after body"
+        },
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 973,
+          "evidence": "[[ \"$after\" == invalidated ]] || { echo '[e2e] точный билет не отозван в PostgreSQL' \u003e\u00262; return 1; }"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 979,
+          "evidence": "local service=\"$1\" outcome=\"$2\""
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 986,
+          "evidence": "local service=\"$1\" outcome=\"$2\" previous=\"$3\" current"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 1002,
           "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" expect=\"$4\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 970,
+          "line": 1013,
           "evidence": "# PostgreSQL, подписанные зарегистрированным узлом Paper. Все должны отклоняться ДО"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 973,
+          "line": 1016,
           "evidence": "local case_id=\"$1\" reported_uuid=\"$2\" reported_username=\"$3\" reported_project=\"$4\" reported_profile=\"$5\" reported_channel=\"$6\" reported_server=\"$7\" expected_reason=\"$8\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1011,
+          "line": 1054,
           "evidence": "redemption_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT ticket_version,issued_identity_epoch,(issued_key_fingerprint=redeemed_key_fingerprint)::text,redeemed_identity_epoch,length("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1076,
+          "line": 1119,
           "evidence": "local kind=\"$1\" log"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1085,
+          "line": 1128,
           "evidence": "local stage=\"$1\" manifest=\"$2\" before_allowed before_joined after_allowed after_joined"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1151,
+          "line": 1195,
           "evidence": "handoff_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT status,(source_node_id='velocity-e2e-p3')::text,(target_node_id='paper-e2e-p3')::text,length(redeemed_nonce_hash),(consumed_at "
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1156,
+          "line": 1200,
           "evidence": "jq -e '.data.sourceOfTruth == \"postgresql\" and .data.mode == \"runtime-learned-zero-patch\" and ([.data.items[] | select(.sourceNodeId == \"velocity-e2e-p3\" and .targetNodeId == \"pape"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1160,
-          "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" service=\"$4\" port=\"$5\" join_body revoke_body"
+          "line": 1204,
+          "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" service=\"$4\" port=\"$5\" join_body allow_before deny_before"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1223,
+          "line": 1268,
           "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" service=\"$4\" port=\"$5\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1266,
+          "line": 1311,
           "evidence": "jq -e '.data.protocolVersion == 3 and .data.summary.protocolVersion == 3 and .data.supportedProtocolVersions == [3,2] and .data.summary.supportedProtocolVersions == [3,2] and .data"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1270,
+          "line": 1315,
           "evidence": "(( serverbridge_nodes \u003e= required_nodes )) || { echo \"[e2e] не найдены ожидаемые узлы PostgreSQL ServerBridge\" \u003e\u00262; exit 1; }"
         }
       ]
@@ -9679,6 +9704,31 @@
           "category": "postgresql-sql-dialect",
           "line": 161,
           "evidence": "check = body.replace('\"$3\"; };', '\"'+returned+'\"; };')"
+        },
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 171,
+          "evidence": "# fixture output is accepted as proof of a real PostgreSQL server."
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 172,
+          "evidence": "fixture = r'''API=http://test; ACCESS_TOKEN=fixture; DB_DSN=fixture; mode=\"$1\"; work=\"$2\""
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 173,
+          "evidence": "build_join_body() { printf '%s' \"$1\"; }"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 175,
+          "evidence": "case \"$1\" in"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 207,
+          "evidence": "fixture = r'''PLAYER_USERNAME=E2EOwner; mode=\"$1\"; work=\"$2\""
         }
       ]
     },

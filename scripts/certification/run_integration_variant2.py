@@ -18,6 +18,8 @@ import subprocess
 import sys
 import time
 
+from run_integration import lan_failure_diagnostics
+
 ROOT = Path(__file__).resolve().parents[2]
 
 # Каждый сценарий выполняет настоящий код, включая отрицательные и атакующие тесты своего набора.
@@ -82,7 +84,7 @@ CASES = {
         ("go", "build", "-o", "{cli}", "./cmd/launcher"),
         (sys.executable, "scripts/devtools/smoke.py", "--cli", "{cli}"),
     ),
-    "lan-security": (("go", "test", "-v", "-race", "-count=1", "./internal/lanmdns"),),
+    "lan-security": ((sys.executable, "scripts/certification/run_lan_security.py"),),
     "discord-ipc": (
         ("go", "test", "-v", "-race", "-count=1", "./internal/discordrpc"),
     ),
@@ -257,6 +259,10 @@ def run_cases(
                     "outputSha256": hashlib.sha256(out + b"\x00" + err).hexdigest(),
                 }
             )
+            if name == "lan-security" and outcome != "passed":
+                diagnostics = lan_failure_diagnostics(out + b"\n" + err)
+                entry["steps"][-1]["lanDiagnostics"] = diagnostics
+                print(f"lan-security diagnostics: {json.dumps(diagnostics)}", flush=True)
             print(f"{name}: {outcome} (exit={code}) {' '.join(command)}", flush=True)
             if outcome != "passed":
                 break

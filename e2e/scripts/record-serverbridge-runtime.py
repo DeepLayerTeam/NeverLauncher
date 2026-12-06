@@ -17,7 +17,8 @@ from pathlib import Path
 
 from bridge_heartbeat import has_heartbeat
 
-PROBE = re.compile(r"\bprobe host=\S+ port=(\d+) username=([^ ]+) ")
+from bridge_probe import probe_matches, join_sequence
+
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -108,13 +109,7 @@ def record(
     log_data = logs.read_text(encoding="utf-8")
     if not has_heartbeat(log_data.splitlines(), service, node):
         raise ValueError(f"{service}: в журнале JVM отсутствует реальный сигнал работоспособности ServerBridge")
-    allow = f"launcher.join.allowed username={player}"
-    deny = f"launcher.join.denied username={player}"
-    if (
-        allow not in log_data
-        or deny not in log_data
-        or log_data.index(deny) <= log_data.index(allow)
-    ):
+    if not join_sequence(log_data, player, require_real_join):
         raise ValueError(
             f"{service}: платформа не подтвердила последовательность разрешения и отказа после отзыва"
         )
@@ -136,15 +131,11 @@ def record(
             if launch.get("success") is not True and launch.get("timedOut") is not True:
                 raise ValueError("Реальная JVM клиента не запустилась")
         else:
-            match = PROBE.search(data)
-            if not match or int(match.group(1)) != port or match.group(2) != player:
+            if not probe_matches(data, port, player):
                 raise ValueError(
                     f"{service}: результат сетевой проверки {outcome} не соответствует Runtime"
                 )
         probes[outcome] = {"path": probe_path.name, "sha256": digest(probe_path)}
-    if require_real_join:
-        if f"{player} joined the game" not in log_data:
-            raise ValueError(f"{service}: в игровом журнале отсутствует реальное подключение игрока")
     return {
         "schemaVersion": "1.0",
         "productVersion": version,

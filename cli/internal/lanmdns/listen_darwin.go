@@ -25,12 +25,10 @@ func listenMDNS(source net.IP, iface *net.Interface) (*net.UDPConn, error) {
 			if optionErr == nil {
 				optionErr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEPORT, 1)
 			}
-			// BSD may resolve 224.0.0.251 using a different routing scope
-			// (e.g. a VPN/virtual interface). Scope the actual UDP socket to
-			// the same interface as membership and IP_MULTICAST_IF.
-			if optionErr == nil {
-				optionErr = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IP, syscall.IP_BOUND_IF, iface.Index)
-			}
+			// Do not set IP_BOUND_IF: it scopes the unicast routing table and
+			// can reject link-local multicast on Darwin with ENETUNREACH even
+			// on the interface selected by the kernel. IP_ADD_MEMBERSHIP and
+			// IP_MULTICAST_IF independently select the receive/send interface.
 		}); err != nil {
 			return err
 		}

@@ -51,10 +51,10 @@ class MatrixTests(unittest.TestCase):
             jar.write_bytes(f"real-test-artifact-{service}".encode())
             log_file = self.runtime / f"live-{service}-04113.log"
             content = (
-                f"Launcher {service} Bridge v3 heartbeat=true\n"
-                "E2EPlayer joined the game\n"
-                "launcher.join.allowed username=E2EPlayer\n"
-                "launcher.join.denied username=E2EPlayer\n"
+                f"Launcher {service} Bridge: связь установлена; heartbeat=true serverId={node}\n"
+                "launcher.join.allowed username=E2EOwner\n"
+                "E2EOwner joined the game\n"
+                "launcher.join.denied username=E2EOwner\n"
             )
             log_file.write_text(content)
             proof = {
@@ -94,7 +94,7 @@ class MatrixTests(unittest.TestCase):
                         if service == "paper"
                         else f"probe-{node}-{kind}.txt"
                     )
-                    payload = f"probe host=127.0.0.1 port={port} username=E2EPlayer terminal=reset"
+                    payload = f"Проверка: узел=127.0.0.1 порт={port} пользователь=E2EOwner responseBytes=0 terminal=reset\n"
                 path = self.runtime / name
                 path.write_text(payload)
                 proof["probes"][kind] = {
@@ -142,6 +142,17 @@ class MatrixTests(unittest.TestCase):
             mod.certify(self.root, self.runtime, "core")["cases"]["velocity"]["status"],
             "not-certified",
         )
+
+    def test_rehashed_wrong_host_or_player_does_not_count(self):
+        path = self.runtime / "probe-velocity-e2e-p3-allow.txt"
+        proof_path = self.runtime / "live-velocity-04113.json"
+        proof = json.loads(proof_path.read_text())
+        original = path.read_text()
+        for text in (original.replace("127.0.0.1", "192.0.2.1"), original.replace("E2EOwner", "E2EOwnerX")):
+            path.write_text(text)
+            proof["probes"]["allow"]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            proof_path.write_text(json.dumps(proof))
+            self.assertEqual(mod.certify(self.root, self.runtime, "core")["cases"]["velocity"]["status"], "not-certified")
 
     def test_tampered_actual_built_jar_fails(self):
         jar = (

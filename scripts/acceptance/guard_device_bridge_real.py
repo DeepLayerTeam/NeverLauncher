@@ -146,7 +146,7 @@ def inspect_jvm(root):
         results[native] = sha(root / native / 'result.json')
     return results
 
-def inspect_serverbridge(runtime):
+def inspect_serverbridge(runtime, player="E2EOwner"):
     live = module('serverbridge/live_matrix.py', 'serverbridge_live_0529')
     # Для всех 10 целей повторно проверьте идентичность процесса Docker, Bridge JAR, нативный журнал,
     # сетевые разрешение и запрет, а также реальное подключение Paper-клиента.
@@ -159,7 +159,7 @@ def inspect_serverbridge(runtime):
     for target in targets:
         if target['id'] not in live.CORE:
             continue
-        proof = live.verify_runtime(target['id'], target, runtime, VERSION, 'E2EPlayer', ROOT)
+        proof = live.verify_runtime(target['id'], target, runtime, VERSION, player, ROOT)
         require(proof['status'] == 'passed', target['id'] + ': работа реального серверного окружения заблокирована')
         node_id, _ = live.CORE[target['id']]
         for kind in ('allow', 'deny'):
@@ -203,7 +203,7 @@ def run_live(cfg):
     # Вызывайте существующий производственный верификатор JAR, а не тестовую заглушку.
     release = run_command([sys.executable, str(ROOT / 'serverbridge/certify_release.py'),
                            '--artifacts', str(ROOT / 'artifacts/plugins')], timeout=180)
-    bridge = inspect_serverbridge(all_paths['serverbridgeRuntime'])
+    bridge = inspect_serverbridge(all_paths['serverbridgeRuntime'], cfg['player'])
     vanilla = module('scripts/acceptance/vanilla_sidecar_live.py', 'vanilla_0529')
     vanilla_result = vanilla.verify(cfg['vanilla'])
     # Три сборочные цели совместимости должны реально присутствовать в наборе производственных

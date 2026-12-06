@@ -90,7 +90,7 @@ CASES = {
         ("go", "build", "-o", "{cli}", "./cmd/launcher"),
         (sys.executable, "scripts/devtools/smoke.py", "--cli", "{cli}"),
     ),
-    "lan-security": (("go", "test", "-v", "-race", "-count=1", "./internal/lanmdns"),),
+    "lan-security": ((sys.executable, "scripts/certification/run_lan_security.py"),),
     "discord-ipc": (
         ("go", "test", "-v", "-race", "-count=1", "./internal/discordrpc"),
     ),

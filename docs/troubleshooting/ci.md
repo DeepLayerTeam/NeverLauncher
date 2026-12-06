@@ -642,3 +642,23 @@ Candidates` с проверенным `image_map_json`, точным `source_run
 подтверждением EULA. Независимо проверьте манифест и задайте
 `LAUNCHER_E2E_SERVER_CANDIDATE_RUN_ID` и `LAUNCHER_E2E_SERVER_PINS_SHA256`.
 Ни запуск клиента без сервера, ни неподтверждённый архив не дают PASS.
+
+### 2026-12-06: Paper/ServerBridge и локальная сеть macOS
+
+Запуск `47579870168` дошёл до реального входа Paper, но проверка deny не
+распознала русскоязычный вывод `minecraft-login-probe.py`. Общий парсер
+`e2e/scripts/bridge_probe.py` проверяет точный адрес, порт, имя игрока,
+результат сетевого обмена и порядок свидетельств; оба валидатора используют
+его. Отзыв теперь проверяется на отдельном действующем билете: E2E требует
+его наличия в PostgreSQL до отзыва и перехода в invalidated после вызова API.
+Повторное использование уже погашенного билета не доказывает отзыв.
+
+На GitHub-hosted macOS 15 отправка multicast может блокироваться политикой
+Local Network Privacy (`ENETUNREACH`, см. https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
+`python3 scripts/certification/run_lan_security.py` с `LAUNCHER_LAN_E2E=1`
+собирает race-enabled тестовый бинарник обычным пользователем, запускает
+обычные тесты без sudo, затем только два обязательных сетевых теста через
+`sudo -n` на GitHub-hosted Darwin. Пропущенный тест, отсутствие явного PASS
+или ошибка sudo блокируют сертификацию. На self-hosted и иных ОС повышения
+прав нет. TCC, права продукта и проверка TLS pin не изменяются. Этот тест
+не подтверждает наличие разрешения Local Network у обычного пользователя macOS.

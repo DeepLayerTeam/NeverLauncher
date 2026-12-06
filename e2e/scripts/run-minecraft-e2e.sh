@@ -952,6 +952,49 @@ build_join_body() {
   jq -cn --arg username "$PLAYER_USERNAME" --arg server "$server_id" --arg profile "$PROFILE_ID" --arg token "$MINECRAFT_ACCESS_TOKEN" --arg channel "$E2E_CHANNEL" '{username:$username,serverId:$server,projectId:"e2e-project",profileId:$profile,channel:$channel,minecraftAccessToken:$token}'
 }
 
+# A used one-time ticket is already denied before /session/invalidate. Issue
+# another real ticket, prove it is active in PostgreSQL, revoke it, and verify
+# that this very ticket was invalidated without being consumed. Do not equate
+# an idempotent zero-count response with evidence of a revocation.
+revoke_fresh_join() {
+  local id="$1" issued="$2" revoked="$3" ticket before after body
+  [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]] || return 1
+  json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$(build_join_body "$id")" > "$issued" || return 1
+  ticket="$(jq -er --arg server "$id" '.data | select(.oneTime == true and .ticketVersion == 2 and .join.serverId == $server and .join.status == "active" and .join.id == .ticketId) | .ticketId | select(type == "string" and test("^jt_[A-Za-z0-9_-]{16,128}$"))' "$issued")" || return 1
+  # Only the constrained ticket and server IDs above are interpolated in SQL.
+  before="$(psql "$DB_DSN" -Atqc "SELECT status FROM server_bridge_join_tickets_v2 WHERE id='$ticket' AND server_id='$id' AND consumed_at IS NULL AND expires_at > now()")" || return 1
+  [[ "$before" == active ]] || { echo '[e2e] билет перед отзывом не является действующим' >&2; return 1; }
+  body="$(jq -cn --arg id "$id" '{serverId:$id,reason:"e2e-revoke"}')"
+  json_post "$API/api/v1/session/invalidate" "$ACCESS_TOKEN" "$body" > "$revoked" || return 1
+  jq -e '.data.status == "invalidated" and (.data.invalidated | type == "number" and . >= 1)' "$revoked" >/dev/null || {
+    echo '[e2e] API не подтвердил отзыв действующего билета' >&2; return 1;
+  }
+  after="$(psql "$DB_DSN" -Atqc "SELECT status FROM server_bridge_join_tickets_v2 WHERE id='$ticket' AND server_id='$id' AND consumed_at IS NULL AND invalidated_at IS NOT NULL")" || return 1
+  [[ "$after" == invalidated ]] || { echo '[e2e] точный билет не отозван в PostgreSQL' >&2; return 1; }
+}
+
+# Count exact events in this service's current log, not a prefix of a longer
+# username. Require a new marker after each protocol probe, not old history.
+count_join_events() {
+  local service="$1" outcome="$2"
+  [[ "$PLAYER_USERNAME" =~ ^[A-Za-z0-9_]{3,16}$ && "$outcome" =~ ^(allowed|denied)$ ]] || return 1
+  compose logs --no-color "$service" 2>&1 | awk -v marker="launcher.join.$outcome username=$PLAYER_USERNAME" '
+    { n=index($0, marker); if (n && substr($0,n+length(marker),1) !~ /[A-Za-z0-9_]/) count++ }
+    END { print count+0 }'
+}
+wait_new_join_event() {
+  local service="$1" outcome="$2" previous="$3" current
+  [[ "$previous" =~ ^[0-9]+$ ]] || return 1
+  for _ in $(seq 1 45); do
+    current="$(count_join_events "$service" "$outcome")" || return 1
+    [[ "$current" =~ ^[0-9]+$ ]] || return 1
+    if (( current > previous )); then return 0; fi
+    sleep 1
+  done
+  echo "[e2e] $service: не получено новое событие $outcome после сетевой проверки" >&2
+  return 1
+}
+
 printf '[e2e] создание реального сеанса Launcher и подключение клиента Minecraft к Paper 1.21.1\n'
 json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$(build_join_body paper-e2e-p3)" > "$RUNTIME_DIR/join-paper-real-client.json"
 jq -e '.data.oneTime == true and .data.ticketVersion == 2 and (.data.ticketId | startswith("jt_")) and .data.join.issuedIdentityEpoch >= 1 and (.data.join.issuedKeyFingerprint | length) == 64' "$RUNTIME_DIR/join-paper-real-client.json" >/dev/null
@@ -1130,10 +1173,11 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
 fi
 
 printf '[e2e] отзыв сеанса Launcher и проверка запрета последующих подключений\n'
-json_post "$API/api/v1/session/invalidate" "$ACCESS_TOKEN" '{"serverId":"paper-e2e-p3","reason":"e2e-revoke"}' > "$RUNTIME_DIR/revoke-paper-real-client.json"
+revoke_fresh_join paper-e2e-p3 "$RUNTIME_DIR/join-paper-revocation-target.json" "$RUNTIME_DIR/revoke-paper-real-client.json"
 validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" deny
+paper_deny_before="$(count_join_events paper denied)"
 python3 "$ROOT/e2e/scripts/minecraft-login-probe.py" --port 25571 --username "$PLAYER_USERNAME" > "$RUNTIME_DIR/probe-paper-deny.txt"
-wait_log paper "launcher.join.denied username=$PLAYER_USERNAME"
+wait_new_join_event paper denied "$paper_deny_before"
 if [[ "$MODE" == "full" ]]; then
   record_live_serverbridge_04113 paper paper-e2e-p3 25571
 fi
@@ -1157,7 +1201,7 @@ if [[ "$MODE" == "full" ]]; then
 
   printf '[e2e] сохранение протокольных проверок разрешения/отзыва для Velocity и всех серверных мостов\n'
   flow_for_server() {
-    local id="$1" key="$2" plugin_sha="$3" service="$4" port="$5" join_body revoke_body
+    local id="$1" key="$2" plugin_sha="$3" service="$4" port="$5" join_body allow_before deny_before
     local -a allow_probe_mode=() deny_probe_mode=()
     case "$service" in
       forge)
@@ -1189,14 +1233,14 @@ if [[ "$MODE" == "full" ]]; then
         ;;
     esac
     join_body="$(build_join_body "$id")"
-    revoke_body="$(jq -cn --arg id "$id" '{serverId:$id,reason:"e2e-revoke"}')"
     json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$join_body" > "$RUNTIME_DIR/join-$id.json"
     validate_join "$id" "$key" "$plugin_sha" allow
     validate_join "$id" "$key" "$plugin_sha" deny
     json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$join_body" > "$RUNTIME_DIR/join-$id-fresh.json"
+    allow_before="$(count_join_events "$service" allowed)"
     python3 "$ROOT/e2e/scripts/minecraft-login-probe.py" --port "$port" --username "$PLAYER_USERNAME" "${allow_probe_mode[@]}" > "$RUNTIME_DIR/probe-$id-allow.txt"
-    wait_log "$service" "launcher.join.allowed username=$PLAYER_USERNAME"
-    json_post "$API/api/v1/session/invalidate" "$ACCESS_TOKEN" "$revoke_body" > "$RUNTIME_DIR/revoke-$id.json"
+    wait_new_join_event "$service" allowed "$allow_before"
+    revoke_fresh_join "$id" "$RUNTIME_DIR/join-$id-revocation-target.json" "$RUNTIME_DIR/revoke-$id.json"
     validate_join "$id" "$key" "$plugin_sha" deny
     case "$service" in
       velocity|bungeecord|waterfall)
@@ -1213,8 +1257,9 @@ if [[ "$MODE" == "full" ]]; then
         sleep "${LAUNCHER_E2E_BUKKIT_RECONNECT_COOLDOWN_SECONDS:-5}"
         ;;
     esac
+    deny_before="$(count_join_events "$service" denied)"
     python3 "$ROOT/e2e/scripts/minecraft-login-probe.py" --port "$port" --username "$PLAYER_USERNAME" "${deny_probe_mode[@]}" > "$RUNTIME_DIR/probe-$id-deny.txt"
-    wait_log "$service" "launcher.join.denied username=$PLAYER_USERNAME"
+    wait_new_join_event "$service" denied "$deny_before"
     record_live_serverbridge_04113 "$service" "$id" "$port"
   }
   flow_for_server velocity-e2e-p3 "$VELOCITY_NODE_KEY" "$VELOCITY_BRIDGE_SHA" velocity 25570

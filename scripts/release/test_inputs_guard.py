@@ -36,6 +36,16 @@ class InputsGuardTests(unittest.TestCase):
                      'e2e/scripts/migration_catalog.py',
                      'e2e/scripts/test_migration_catalog.py',
                      'e2e/scripts/run-serverbridge-v2-migration-e2e.sh',
+                     'scripts/certification/run_integration_variant2.py',
+                     'scripts/certification/test_integration_variant2.py',
+                     'scripts/certification/run_lan_security.py',
+                     'scripts/certification/test_lan_security.py',
+                     'e2e/scripts/bridge_probe.py',
+                     'e2e/scripts/minecraft-login-probe.py',
+                     'serverbridge/live_matrix.py',
+                     'serverbridge/tests/test_live_matrix.py',
+                     'scripts/acceptance/guard_device_bridge_real.py',
+                     'scripts/acceptance/test_guard_device_bridge_real.py',
                      'services/api/internal/dbmigrate/migration_names.json'):
             self.assertIn(path, baseline['files'])
     def test_version_change_fails_closed(self):

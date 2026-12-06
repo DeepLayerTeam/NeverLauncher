@@ -6,6 +6,10 @@
 
 import importlib.util
 import json
+import socket
+import subprocess
+import sys
+import threading
 import tempfile
 import unittest
 from pathlib import Path
@@ -81,6 +85,42 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(proof["bridgeJarSha256"], rec.digest(self.artifact))
         self.assertEqual(len(self.recorded), 4)
         self.assertEqual(proof["observations"]["denyAfterRevocation"], True)
+
+    def test_actual_probe_output_matches_recorder_contract(self):
+        # Exercise the actual probe executable against a local TCP peer, not
+        # a separately hard-coded representation of its stdout.
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            listener.settimeout(8)
+            port = listener.getsockname()[1]
+            def peer():
+                with listener.accept()[0] as connection:
+                    connection.settimeout(5)
+                    connection.recv(4096)
+            worker = threading.Thread(target=peer, daemon=True)
+            worker.start()
+            result = subprocess.run(
+                [sys.executable, str(SOURCE.with_name("minecraft-login-probe.py")),
+                 "--port", str(port), "--username", "E2EPlayer"],
+                capture_output=True, text=True, timeout=10, check=True,
+            )
+            worker.join(timeout=8)
+            self.assertFalse(worker.is_alive())
+        match = rec.PROBE.search(result.stdout)
+        self.assertIsNotNone(match, result.stdout)
+        self.assertEqual(match.groups(), (str(port), "E2EPlayer"))
+
+    def test_probe_wrong_player_or_port_rejected(self):
+        for port, player in ((25571, "E2EPlayer"), (25570, "OtherPlayer")):
+            with self.subTest(port=port, player=player):
+                (self.runtime / "probe-velocity-e2e-p3-deny.txt").write_text(
+                    f"probe host=127.0.0.1 port={port} username={player} responseBytes=0 terminal=reset"
+                )
+                with mock.patch.object(rec.subprocess, "run", side_effect=self.docker):
+                    with self.assertRaisesRegex(ValueError, "сетевой проверки deny"):
+                        rec.record("velocity", "velocity-e2e-p3", 25570, "E2EPlayer",
+                                   self.runtime, "a" * 64, "0.41.13", artifact=self.artifact)
 
     def test_missing_docker_java_process_is_a_failure(self):
         def no_java(argv, **kwargs):
