@@ -245,7 +245,11 @@ require(
         'capture_health_evidence "$service"',
         "spigot|paper|purpur|folia)",
         "LAUNCHER_E2E_BUKKIT_RECONNECT_COOLDOWN_SECONDS:-5",
-        'wait_log "$service" "launcher.join.denied username=$PLAYER_USERNAME"',
+        'allow_before="$(count_join_events "$service" allowed)"',
+        'wait_new_join_event "$service" allowed "$allow_before"',
+        'revoke_fresh_join "$id"',
+        'deny_before="$(count_join_events "$service" denied)"',
+        'wait_new_join_event "$service" denied "$deny_before"',
         "launcher-spigot-bridge.jar",
         "launcher-folia-bridge.jar",
         'FOLIA_SOURCE_COMMIT="2e7bc0721af95196c85500c7bb136aeea0bc12ce"',
@@ -376,13 +380,19 @@ require(
 )
 
 
-allow_marker = 'wait_log "$service" "launcher.join.allowed username=$PLAYER_USERNAME"'
-deny_marker = 'wait_log "$service" "launcher.join.denied username=$PLAYER_USERNAME"'
+allow_marker = 'wait_new_join_event "$service" allowed "$allow_before"'
+deny_marker = 'wait_new_join_event "$service" denied "$deny_before"'
 cooldown_marker = "LAUNCHER_E2E_BUKKIT_RECONNECT_COOLDOWN_SECONDS:-5"
+flow = runtime_e2e[runtime_e2e.index("  flow_for_server() {"):runtime_e2e.index("  flow_for_server velocity-e2e-p3")]
 if not (
-    runtime_e2e.index(allow_marker)
-    < runtime_e2e.index(cooldown_marker)
-    < runtime_e2e.index(deny_marker)
+    flow.index('allow_before="$(count_join_events "$service" allowed)"')
+    < flow.index('> "$RUNTIME_DIR/probe-$id-allow.txt"')
+    < flow.index(allow_marker)
+    < flow.index('revoke_fresh_join "$id"')
+    < flow.index(cooldown_marker)
+    < flow.index('deny_before="$(count_join_events "$service" denied)"')
+    < flow.index('> "$RUNTIME_DIR/probe-$id-deny.txt"')
+    < flow.index(deny_marker)
 ):
     raise SystemExit(
         "Пауза перед повторным подключением в E2E семейства Bukkit не расположена между проверками разрешённого и запрещённого сетевого доступа"

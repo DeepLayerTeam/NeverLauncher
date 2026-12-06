@@ -993,12 +993,12 @@
       "size": 6243
     },
     "cli/internal/lanmdns/listen_darwin.go": {
-      "sha256": "bb70c773cf7bc4d9f4a2abbb50fc9a0b385e9836510354c327978aa04be534de",
-      "size": 1947
+      "sha256": "6d96a3f961d943ab74a9bb3a537fbbe172c904e44cf94ee2afc5f8c8ee356e48",
+      "size": 1901
     },
     "cli/internal/lanmdns/listen_darwin_test.go": {
-      "sha256": "95140e3c93a8a1e676f447760e845f59725cdbfcbae65bb728252c286ccfab3e",
-      "size": 1095
+      "sha256": "e8c7557642f6d8a6cfbadcb885c48455faa660a627af6902a70651971b150231",
+      "size": 1498
     },
     "cli/internal/lanmdns/listen_other.go": {
       "sha256": "37bef3525d27f4a294a49c8e1194fd94aafb92db17e21f8879b9c747bfc7c91b",
@@ -1081,8 +1081,8 @@
       "size": 3437
     },
     "e2e/scripts/minecraft-login-probe.py": {
-      "sha256": "699f06f44a994a72db72a389fe7b2fdb1a5f4c6505bbf6bc26b5295d5b9679df",
-      "size": 20647
+      "sha256": "a8163b5bb9235320cdd54434c6b7faac3e0d628080fc81adcce53fa66badb276",
+      "size": 20575
     },
     "e2e/scripts/observe_loader_native.py": {
       "sha256": "aba24a3abff08e42d0316759f0c1e0f29970b66a418521acd0dcc8a68269dd5f",
@@ -1229,8 +1229,8 @@
       "size": 15300
     },
     "e2e/scripts/test_record_serverbridge_runtime.py": {
-      "sha256": "c8349df509a722a1195e7d94b52795ce26deb3b1d9c56675c6a8ada24f4ea9dd",
-      "size": 9845
+      "sha256": "f775b9170fda8c2d73e310df895b5d6389f3e8d1ed8e3ca3c082d448f76872dc",
+      "size": 8236
     },
     "e2e/scripts/test_staged_matching.py": {
       "sha256": "039b1cccb6bba2792a65e74ec1924e8e8c76ba086f53adf3fb1ffaa6bdb3c9fe",
@@ -1413,8 +1413,8 @@
       "size": 13241
     },
     "scripts/certification/run_lan_security.py": {
-      "sha256": "d5e870be13425c316dbff6f6c07c424c6fbe25b010dfd7a262c72cc9605963af",
-      "size": 2587
+      "sha256": "e3e7fc52f970dd75ad7d08c49e547ddd9eb9226f73ac7776f1e74816992ed974",
+      "size": 2688
     },
     "scripts/certification/test_integration.py": {
       "sha256": "0fa343cce6721d1f7ff3d30988be29cdf995ae78f931a93f83536f1d2386abf2",
@@ -1425,8 +1425,8 @@
       "size": 4537
     },
     "scripts/certification/test_lan_security.py": {
-      "sha256": "b9661660c57eae4d690cfe1300e8c2ee8399ba1413ca54d449eabe6aae6c0ef5",
-      "size": 2427
+      "sha256": "fe8d87de9e7bd83443c62e824b2ac68f6bcc4bd8b0f1c2c6bbb0d38ae7522d4f",
+      "size": 3334
     },
     "scripts/ci/build-minio.sh": {
       "sha256": "e88b28a4afc8ff0dadb58d21128ceee89681a853440ef9f393a48f25b31053e3",

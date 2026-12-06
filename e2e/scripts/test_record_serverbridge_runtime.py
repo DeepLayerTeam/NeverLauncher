@@ -107,9 +107,11 @@ class RecorderTests(unittest.TestCase):
             )
             worker.join(timeout=8)
             self.assertFalse(worker.is_alive())
-        match = rec.PROBE.search(result.stdout)
-        self.assertIsNotNone(match, result.stdout)
-        self.assertEqual(match.groups(), (str(port), "E2EPlayer"))
+        # Use the same fail-closed parser as the recorder, including its
+        # endpoint and terminal-state validation, not a retired regex.
+        self.assertTrue(rec.probe_matches(result.stdout, port, "E2EPlayer"), result.stdout)
+        self.assertFalse(rec.probe_matches(result.stdout, port + 1 if port < 65535 else port - 1, "E2EPlayer"))
+        self.assertFalse(rec.probe_matches(result.stdout, port, "OtherPlayer"))
 
     def test_probe_wrong_player_or_port_rejected(self):
         for port, player in ((25571, "E2EPlayer"), (25570, "OtherPlayer")):

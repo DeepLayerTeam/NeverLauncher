@@ -16,7 +16,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = './internal/lanmdns'
-LIVE_NAMES = ('TestLiveLANPublishDiscoverAndPinnedTLS0429', 'TestDarwinMDNSSocketScopedToJoinedInterface')
+LIVE_NAMES = ('TestLiveLANPublishDiscoverAndPinnedTLS0429', 'TestDarwinMDNSSocketUsesJoinedMulticastInterface')
 LIVE_PATTERN = '^(' + '|'.join(LIVE_NAMES) + ')$'
 
 
@@ -31,6 +31,7 @@ def checked(command, required=()):
         return 1
     for name in required:
         if not re.search(rb'(?m)^--- PASS: ' + name.encode('ascii') + rb' \(', result.stdout):
+            print(f'LAN certification: missing PASS for required test {name}', file=sys.stderr)
             return 1
     return 0
 

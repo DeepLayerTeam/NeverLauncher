@@ -1,10 +1,24 @@
 import os
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 import subprocess
 from run_lan_security import run, checked, LIVE_NAMES, LIVE_PATTERN
 
 class LANRunnerTests(unittest.TestCase):
+    def test_required_names_reference_actual_go_tests(self):
+        package = Path(__file__).resolve().parents[2] / 'cli/internal/lanmdns'
+        for name, filename in zip(LIVE_NAMES, ('lan_live_test.go', 'listen_darwin_test.go')):
+            with self.subTest(name=name):
+                self.assertIn(f'func {name}(t *testing.T)', (package / filename).read_text(encoding='utf8'))
+
+    def test_hosted_live_requires_both_pass_markers(self):
+        only_first = f'--- PASS: {LIVE_NAMES[0]} (1.00s)\nPASS\n'.encode()
+        both = f'--- PASS: {LIVE_NAMES[0]} (1.00s)\n--- PASS: {LIVE_NAMES[1]} (1.00s)\nPASS\n'.encode()
+        for output, expected in ((only_first, 1), (both, 0)):
+            with patch('run_lan_security.subprocess.run', return_value=subprocess.CompletedProcess([], 0, stdout=output)):
+                self.assertEqual(checked(['go'], LIVE_NAMES), expected)
+
     def test_requires_live_fixture(self):
         with patch.dict(os.environ, {}, clear=True), patch('run_lan_security.checked') as check:
             self.assertEqual(run(), 2)
