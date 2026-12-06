@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from observe_loader_native import observe, verify
+from observe_loader_native import observe, online, verify
 from live_join import run_binding
 from staged_matching import file_sha256
 
@@ -18,6 +18,19 @@ class LoaderNativeWitnessTests(unittest.TestCase):
                                   'There are 1 of a max of 20 players online: NL_Cert_Client',
                                   'The time is 124'])
         self.assertEqual(observe(proc, query, lambda _: None)['tickAfter'], 124)
+
+    def test_decorated_list_requires_exact_selector_and_advancing_ticks(self):
+        proc = Mock(); proc.poll.return_value = None
+        query = Mock(side_effect=['There are 1 of a max of 20 players online: [Team] NL_Cert_Client',
+                                  'Test passed, count: 1', 'The time is 100',
+                                  'There are 1 of a max of 20 players online: [Team] NL_Cert_Client',
+                                  'Test passed, count: 1', 'The time is 125'])
+        self.assertEqual(observe(proc, query, lambda _: None)['tickAfter'], 125)
+        self.assertEqual(query.call_args_list[1].args[0],
+                         'execute if entity @a[name=NL_Cert_Client,limit=1]')
+        for response in ('Test failed', 'Test passed, count: 0', 'Test passed, count: 2',
+                         'unknown command: Test passed, count: 1', 'Test passed, count: 1 fake'):
+            self.assertFalse(online(Mock(side_effect=['There are 1 of 20 players online: Other', response])))
 
     def test_other_player_and_stalled_world_are_rejected(self):
         proc = Mock(); proc.poll.return_value = None

@@ -19,12 +19,22 @@ from process_group import group_flags, kill_tree
 from staged_matching import parse_gametime, player_online, file_sha256
 
 
+def online(query):
+    # Forge can decorate list output with team/display names. A targeted
+    # vanilla selector is an independent, exact-name RCON observation, not
+    # a fallback to the historical "joined" line in a server log.
+    if player_online(query('list'), PLAYER):
+        return True
+    response = query(f'execute if entity @a[name={PLAYER},limit=1]').strip()
+    return re.fullmatch(r'Test passed, count: 1', response) is not None
+
+
 def observe(client, query, sleep=time.sleep):
-    if client.poll() is not None or not player_online(query('list'), PLAYER):
+    if client.poll() is not None or not online(query):
         return None
     before = parse_gametime(query('time query gametime'))
     sleep(1.2)
-    if client.poll() is not None or not player_online(query('list'), PLAYER):
+    if client.poll() is not None or not online(query):
         return None
     after = parse_gametime(query('time query gametime'))
     if client.poll() is not None or after <= before:
@@ -79,16 +89,20 @@ def run(args):
         return proc.stdout
 
     witness = None
+    attempts = 0
+    observation_errors = {}
     with args.client.open('xb') as output:
         proc = subprocess.Popen(args.command, stdin=subprocess.DEVNULL, stdout=output, **group_flags())
         try:
             deadline = time.monotonic() + args.seconds + 180
             while proc.poll() is None and time.monotonic() < deadline:
                 if witness is None:
+                    attempts += 1
                     try:
                         witness = observe(proc, query)
-                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-                        pass
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        name = type(exc).__name__
+                        observation_errors[name] = observation_errors.get(name, 0) + 1
                 time.sleep(.35)
             if proc.poll() is None:
                 raise TimeoutError('Внешний лимит запуска клиента истёк')
@@ -99,6 +113,7 @@ def run(args):
                 kill_tree(proc)
                 proc.wait(timeout=15)
     if witness is None:
+        print(f'[loader-native] RCON attempts={attempts}, errors={observation_errors}', file=sys.stderr)
         raise RuntimeError('Нет одновременного наблюдения реального игрока и игровых тиков')
     atomically_write(args.witness, {'schema': 'launcher.loader-native-witness/1', **run_binding(),
                                     **witness, 'profileId': args.profile,

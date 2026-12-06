@@ -13112,7 +13112,7 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 398,
+          "line": 408,
           "evidence": "\"недопустимый тип ServerBridge обошёл ограничение PostgreSQL\","
         }
       ]
@@ -13327,7 +13327,7 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 280,
+          "line": 290,
           "evidence": "\"некорректный тип прокси обошёл ограничение PostgreSQL\","
         }
       ]

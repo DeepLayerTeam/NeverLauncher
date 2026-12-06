@@ -845,7 +845,26 @@ else
   LOADER_NATIVE_CLIENT_PROFILE_ID="$(jq -er --arg loader "$LOADER" '.[ $loader ].profileId' "$CLIENT_PACKAGE")"
   export LAUNCHER_E2E_RESOLVED_LOADER_VERSION="$RESOLVED_LOADER_VERSION"
   export LAUNCHER_E2E_LOADER_CLIENT_PROFILE_ID="$LOADER_NATIVE_CLIENT_PROFILE_ID"
+  # Fabric 1.21.1 produces the intermediary game JAR during its trusted
+  # first launch. A clean signed release must contain those exact bytes;
+  # never relax Guard's module allowlist for a mutable cache.
+  if [[ "$LOADER" == fabric && "$MINECRAFT_VERSION" == 1.21.1 ]]; then
+    python3 "$ROOT/e2e/scripts/seal_fabric_remap.py" preflight \
+      --package "$CLIENT_PACKAGE" --root "$RUNTIME_DIR/materialized-client" \
+      --receipt "$RUNTIME_DIR/fabric-remap-preflight.json"
+  fi
   bash "$ROOT/e2e/scripts/run-loader-native-e2e.sh"
+  if [[ "$LOADER" == fabric && "$MINECRAFT_VERSION" == 1.21.1 ]]; then
+    python3 "$ROOT/e2e/scripts/seal_fabric_remap.py" seal \
+      --package "$CLIENT_PACKAGE" --root "$RUNTIME_DIR/materialized-client" \
+      --receipt "$RUNTIME_DIR/fabric-remap-preflight.json" \
+      --runtime "$RUNTIME_DIR" --cli "$RUNTIME_DIR/nl"
+    "$RUNTIME_DIR/nl" client verify --package "$CLIENT_PACKAGE" \
+      --client-dir "$RUNTIME_DIR/materialized-client" \
+      --output "$RUNTIME_DIR/materialized-client-verify.json"
+    jq -e '.status == "valid" and .verify.valid == true and .verify.missing == [] and .verify.corrupted == []' \
+      "$RUNTIME_DIR/materialized-client-verify.json" >/dev/null
+  fi
 fi
 
 printf '[e2e] загрузка полного реального пакета Minecraft через канонический /api/v1 и публикация подписанного неизменяемого выпуска\n'

@@ -142,6 +142,8 @@ SOURCES = (
     'e2e/scripts/bridge_heartbeat.py',
     'e2e/scripts/test_bridge_heartbeat.py',
     'e2e/scripts/run-minecraft-e2e.sh',
+    'e2e/scripts/seal_fabric_remap.py',
+    'e2e/scripts/test_seal_fabric_remap.py',
     'e2e/scripts/test_minecraft_e2e_trust.py',
     'e2e/scripts/game_cycle.py',
     'e2e/scripts/test_game_cycle.py',
