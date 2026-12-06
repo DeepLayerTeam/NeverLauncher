@@ -874,6 +874,46 @@ pub async fn certify_vanilla_compatibility(
     matching_server: Option<String>,
     matching_server_port: Option<u16>,
 ) -> Result<VanillaCompatibilityProbeResult, String> {
+    certify_vanilla_compatibility_with_connect_mode(
+        root, version, java_path, required_java_major, max_runtime_seconds,
+        matching_server, matching_server_port, false,
+    ).await
+}
+
+fn legacy_menu_connect_allowed(version: &str, host: Option<&str>, port: Option<u16>) -> bool {
+    cfg!(target_os = "linux") && matches!(version, "1.16.4" | "1.16.5" | "1.17")
+        && host == Some("127.0.0.1") && port.is_some_and(|value| value != 0)
+}
+
+#[cfg(test)]
+#[test]
+fn legacy_menu_connect_is_scoped_to_exact_loopback_versions() {
+    for version in ["1.16.4", "1.16.5", "1.17"] {
+        assert_eq!(legacy_menu_connect_allowed(version, Some("127.0.0.1"), Some(25565)), cfg!(target_os = "linux"));
+    }
+    assert!(!legacy_menu_connect_allowed("1.17.1", Some("127.0.0.1"), Some(25565)));
+    assert!(!legacy_menu_connect_allowed("1.17", Some("example.com"), Some(25565)));
+    assert!(!legacy_menu_connect_allowed("1.17", Some("127.0.0.1"), Some(0)));
+    assert!(!legacy_menu_connect_allowed("1.17", None, None));
+}
+
+/// The three affected legacy clients can initialize their direct-connect screen
+/// before resources are ready. The isolated Linux CI harness can instead use
+/// the real multiplayer menu, with the same loopback endpoint and server witness.
+/// This is deliberately unavailable to authenticated/production launch paths.
+pub async fn certify_vanilla_compatibility_with_connect_mode(
+    root: &Path,
+    version: &str,
+    java_path: String,
+    required_java_major: u32,
+    max_runtime_seconds: u64,
+    matching_server: Option<String>,
+    matching_server_port: Option<u16>,
+    connect_via_menu: bool,
+) -> Result<VanillaCompatibilityProbeResult, String> {
+    if connect_via_menu && !legacy_menu_connect_allowed(version, matching_server.as_deref(), matching_server_port) {
+        return Err("Подключение через меню допускается только для изолированной сертификации Linux Vanilla 1.16.4/1.16.5/1.17 на loopback".to_string());
+    }
     if required_java_major == 0 {
         return Err("Для сертификации Vanilla требуется обязательная основная версия Java".to_string());
     }
@@ -930,7 +970,16 @@ pub async fn certify_vanilla_compatibility(
         if port == 0 {
             return Err("Для сертификации Vanilla порт игрового сервера должен быть больше нуля".to_string());
         }
-        if minecraft_supports_quick_play_for_resolution(&version, &resolution.inheritance_chain) {
+        if connect_via_menu {
+            // The UI driver will select the preconfigured server after the
+            // block atlas is ready. Refuse inherited auto-connect arguments.
+            if game_args.iter().any(|arg| {
+                let flag = arg.split('=').next().unwrap_or(arg.as_str());
+                matches!(flag, "--server" | "--port" | "--quickPlayMultiplayer" | "--quickPlayRealms" | "--quickPlaySingleplayer")
+            }) {
+                return Err("Неожиданные параметры автоматического подключения в профиле меню".to_string());
+            }
+        } else if minecraft_supports_quick_play_for_resolution(&version, &resolution.inheritance_chain) {
             // Minecraft 1.20+ убрал старые параметры подключения --server/--port.
             // Используйте штатный Quick Play для настоящего соединения; проверка
             // соответствия сервера всё равно требует доказательств в серверном журнале.

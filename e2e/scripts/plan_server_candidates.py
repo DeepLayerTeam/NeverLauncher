@@ -85,10 +85,12 @@ def missing_official_vanilla(row, folder, run_id, commit, version, run_attempt=N
     return 'отсутствуют проверяемые сведения downloads.server' in log.read_text(encoding='utf-8', errors='replace')
 
 
-def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, version, run_attempt=None):
+def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, version, run_attempt=None, loader_family="all"):
     require(re.fullmatch(r'[1-9][0-9]*', run_id) and re.fullmatch(r'[0-9a-f]{40}', commit), 'Invalid source run identity')
     require(run_attempt is None or (type(run_attempt) is int and run_attempt > 0), 'Invalid source run attempt')
-    rows = {r['id']: r for r in bounded_json(Path(targets_path))['targets']}
+    require(loader_family in ('all', 'vanilla', 'fabric', 'quilt', 'forge', 'neoforge'), 'Invalid candidate loader family')
+    rows = {r['id']: r for r in bounded_json(Path(targets_path))['targets']
+            if loader_family == 'all' or r['loader'] == loader_family}
     images = bounded_json(Path(images_path))
     overrides = bounded_json(Path(overrides_path))
     specs = {}
@@ -150,12 +152,14 @@ def main():
     parser.add_argument('--commit', required=True)
     parser.add_argument('--run-attempt', type=int, help='Exact completed source attempt; recommended for CI')
     parser.add_argument('--version', required=True)
+    parser.add_argument('--loader-family', choices=('all', 'vanilla', 'fabric', 'quilt', 'forge', 'neoforge'), default='all',
+                        help='Prepare one loader family as a separate reviewable batch; does not change certification targets')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
-    specs, missing = plan(args.targets, args.artifacts, args.images, args.overrides, args.run_id, args.commit, args.version, args.run_attempt)
+    specs, missing = plan(args.targets, args.artifacts, args.images, args.overrides, args.run_id, args.commit, args.version, args.run_attempt, args.loader_family)
     args.report.write_text(json.dumps({'sourceRunId': args.run_id, 'sourceCommit': args.commit, 'sourceRunAttempt': args.run_attempt,
-        'candidateCount': len(specs), 'unpreparedModdedTargets': {k: v for k, v in missing.items() if not k.startswith('vanilla-')},
+        'loaderFamily': args.loader_family, 'candidateCount': len(specs), 'unpreparedModdedTargets': {k: v for k, v in missing.items() if not k.startswith('vanilla-')},
         'unpreparedVanillaTargets': {k: v for k, v in missing.items() if k.startswith('vanilla-')},
         'approval': 'required', 'legacyVanilla': 'requires explicitly verified source'}, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     require(specs, 'No candidates could be prepared; inspect the plan report')

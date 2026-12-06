@@ -102,6 +102,20 @@ class PlanTests(unittest.TestCase):
         self.write(folder / 'compatibility-result.json', result)
         self.assertEqual(self.run_plan(), ({}, {}))
 
+    def test_loader_family_batches_do_not_silently_accept_unselected_overrides(self):
+        other = {**self.row, 'id': 'quilt-1.21-linux-x64', 'loader': 'quilt'}
+        self.write(self.targets, {'targets': [self.row, other]})
+        args = (self.targets, self.artifacts, self.images, self.overrides, self.run_id, self.commit, '1.3.0')
+        specs, missing = plan(*args, loader_family='fabric')
+        self.assertEqual(list(specs), [self.row['id']])
+        self.assertEqual(missing, {})
+        self.assertIn(other['id'], plan(*args, loader_family='all')[1])
+        self.write(self.overrides, {other['id']: {'image': self.image, 'loaderVersion': '0.20.2', 'serverEntry': 'server.jar'}})
+        with self.assertRaises(RuntimeError):
+            plan(*args, loader_family='fabric')
+        with self.assertRaises(RuntimeError):
+            plan(*args, loader_family='unknown')
+
     def test_explicit_override_is_validated(self):
         self.write(self.overrides, {self.row['id']: {'image': self.image, 'serverEntry': 'server.jar', 'loaderVersion': '0.20.2'}})
         self.assertEqual(self.run_plan()[0][self.row['id']]['loaderVersion'], '0.20.2')

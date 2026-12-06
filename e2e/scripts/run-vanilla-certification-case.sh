@@ -121,11 +121,26 @@ certification_live_start vanilla "" "$NL_BIN" "$RUNTIME_DIR/materialized-client"
 printf '[vanilla-cert] Запуск реального клиента Mojang на Java %s для %s/%s\n' "$JAVA_MAJOR" "$TARGET_OS" "$TARGET_ARCH"
 export LAUNCHER_RESOLUTION_WIDTH=854
 export LAUNCHER_RESOLUTION_HEIGHT=480
-certification_run_client "$TARGET_OS" "$RUNTIME_BIN" "$RUNTIME_DIR/vanilla-certification.json" \
-  certify-vanilla --root "$RUNTIME_DIR/materialized-client" --version "$MINECRAFT_VERSION" \
-  --java "$JAVA_BIN" --required-java-major "$JAVA_MAJOR" \
-  --server 127.0.0.1 --server-port "$LIVE_JOIN_SERVER_PORT" \
-  --max-runtime-seconds "$MAX_RUNTIME_SECONDS"
+client_args=(certify-vanilla --root "$RUNTIME_DIR/materialized-client" --version "$MINECRAFT_VERSION"
+  --java "$JAVA_BIN" --required-java-major "$JAVA_MAJOR"
+  --server 127.0.0.1 --server-port "$LIVE_JOIN_SERVER_PORT"
+  --max-runtime-seconds "$MAX_RUNTIME_SECONDS")
+if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^(1\.16\.[45]|1\.17)$ ]]; then
+  command -v xdotool >/dev/null 2>&1 || { echo '[legacy-menu] xdotool is required' >&2; exit 1; }
+  printf 'guiScale:2\nfullscreen:false\nlang:en_us\n' >> "$CLIENT_OPTIONS"
+  export LIBGL_ALWAYS_SOFTWARE=1
+  # Direct --server/--port can open ConnectScreen before resources exist in
+  # these clients. The real GUI selects the only preconfigured loopback server
+  # after the existing resource gate detects the atlas. All witnesses remain mandatory.
+  xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+    python3 "$ROOT/e2e/scripts/connect_legacy_vanilla_menu.py" \
+    --root "$RUNTIME_DIR/materialized-client" --version "$MINECRAFT_VERSION" \
+    --port "$LIVE_JOIN_SERVER_PORT" --proxy "$RUNTIME_DIR/resource-ready-proxy.json" \
+    --seconds "$MAX_RUNTIME_SECONDS" -- "$RUNTIME_BIN" "${client_args[@]}" \
+    --connect-via-menu true > "$RUNTIME_DIR/vanilla-certification.json"
+else
+  certification_run_client "$TARGET_OS" "$RUNTIME_BIN" "$RUNTIME_DIR/vanilla-certification.json" "${client_args[@]}"
+fi
 certification_live_finish vanilla "" "$MINECRAFT_VERSION"
 
 python3 - "$RUNTIME_DIR/vanilla-certification.json" "$MINECRAFT_VERSION" "$JAVA_MAJOR" <<'PY'

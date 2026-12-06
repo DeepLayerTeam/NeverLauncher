@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from observe_loader_native import observe, online, verify
+from observe_loader_native import observe, online, online_tick, verify
 from live_join import run_binding
 from staged_matching import file_sha256
 
@@ -13,20 +13,17 @@ from staged_matching import file_sha256
 class LoaderNativeWitnessTests(unittest.TestCase):
     def test_online_and_advancing_ticks(self):
         proc = Mock(); proc.poll.return_value = None
-        query = Mock(side_effect=['There are 1 of a max of 20 players online: NL_Cert_Client',
-                                  'The time is 100',
-                                  'There are 1 of a max of 20 players online: NL_Cert_Client',
-                                  'The time is 124'])
+        query = Mock(side_effect=['The time is 100', 'The time is 124'])
         self.assertEqual(observe(proc, query, lambda _: None)['tickAfter'], 124)
 
     def test_decorated_list_requires_exact_selector_and_advancing_ticks(self):
         proc = Mock(); proc.poll.return_value = None
-        query = Mock(side_effect=['There are 1 of a max of 20 players online: [Team] NL_Cert_Client',
+        query = Mock(side_effect=['Unknown command', 'There are 1 of a max of 20 players online: [Team] NL_Cert_Client',
                                   'Test passed, count: 1', 'The time is 100',
-                                  'There are 1 of a max of 20 players online: [Team] NL_Cert_Client',
+                                  'Unknown command', 'There are 1 of a max of 20 players online: [Team] NL_Cert_Client',
                                   'Test passed, count: 1', 'The time is 125'])
         self.assertEqual(observe(proc, query, lambda _: None)['tickAfter'], 125)
-        self.assertEqual(query.call_args_list[1].args[0],
+        self.assertEqual(query.call_args_list[2].args[0],
                          'execute if entity @a[name=NL_Cert_Client,limit=1]')
         for response in ('Test failed', 'Test passed, count: 0', 'Test passed, count: 2',
                          'unknown command: Test passed, count: 1', 'Test passed, count: 1 fake'):
@@ -35,14 +32,30 @@ class LoaderNativeWitnessTests(unittest.TestCase):
     def test_other_player_and_stalled_world_are_rejected(self):
         proc = Mock(); proc.poll.return_value = None
         self.assertIsNone(observe(proc, lambda _: 'There are 1 of a max of 20 players online: Other', lambda _: None))
-        query = Mock(side_effect=['There are 1 of 20 players online: NL_Cert_Client', 'The time is 100',
-                                  'There are 1 of 20 players online: NL_Cert_Client', 'The time is 100'])
+        query = Mock(side_effect=['The time is 100', 'The time is 100'])
         self.assertIsNone(observe(proc, query, lambda _: None))
 
     def test_client_exits_during_observation(self):
         proc = Mock(); proc.poll.side_effect = [None, 1]
-        query = Mock(side_effect=['There are 1 of 20 players online: NL_Cert_Client', 'The time is 100'])
+        query = Mock(return_value='The time is 100')
         self.assertIsNone(observe(proc, query, lambda _: None))
+
+    def test_conditional_tick_requires_exact_selector_and_full_response(self):
+        query = Mock(return_value='The time is 1337')
+        self.assertEqual(online_tick(query), 1337)
+        query.assert_called_once_with('execute if entity @a[name=NL_Cert_Client,limit=1] run time query gametime')
+        for reply in ('Test failed', 'error: The time is 1337', 'The time is 1337 fake', 'The time is -1'):
+            diagnostic = {}
+            q = Mock(side_effect=[reply, 'There are 0 of a max of 20 players online:', 'Test failed'])
+            self.assertIsNone(online_tick(q, diagnostic))
+            self.assertEqual(diagnostic, {'conditional_tick_unrecognized': 1, 'no_online_confirmation': 1})
+
+    def test_conditional_observation_rejects_disconnect_and_stale_ticks(self):
+        proc = Mock(); proc.poll.return_value = None
+        q = Mock(side_effect=['The time is 1337', 'Test failed', 'There are 0 of a max of 20 players online:', 'Test failed'])
+        self.assertIsNone(observe(proc, q, lambda _: None))
+        q = Mock(side_effect=['The time is 1337', 'The time is 1337'])
+        self.assertIsNone(observe(proc, q, lambda _: None))
 
     def test_inconclusive_requires_bound_witness_and_no_crash(self):
         with tempfile.TemporaryDirectory() as root:

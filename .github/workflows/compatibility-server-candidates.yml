@@ -16,6 +16,12 @@ on:
         type: string
         required: false
         default: '{}'
+      loader_family:
+        description: 'Optional: acquire one loader family as a separate reviewable batch (requires source_run_id)'
+        type: choice
+        options: [all, vanilla, fabric, quilt, forge, neoforge]
+        default: all
+        required: true
       accept_minecraft_eula:
         description: 'Подтверждаю EULA и право на получение и хранение дистрибутивов в CI'
         type: boolean
@@ -38,6 +44,7 @@ jobs:
           ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
           IMAGE_MAP_JSON: ${{ inputs.image_map_json }}
+          LOADER_FAMILY: ${{ inputs.loader_family }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -56,8 +63,10 @@ jobs:
             python3 e2e/scripts/plan_server_candidates.py --artifacts "$RUNNER_TEMP/client-evidence" \
               --images "$RUNNER_TEMP/images.json" --overrides "$RUNNER_TEMP/overrides.json" \
               --run-id "$SOURCE_RUN_ID" --run-attempt "$source_attempt" --commit "$source_sha" --version "$(cat VERSION)" \
+              --loader-family "$LOADER_FAMILY" \
               --output "$RUNNER_TEMP/candidates.json" --report "$RUNNER_TEMP/candidate-plan.json"
           else
+            [[ "$LOADER_FAMILY" == all ]] || { echo 'loader_family requires source_run_id' >&2; exit 2; }
             cp "$RUNNER_TEMP/overrides.json" "$RUNNER_TEMP/candidates.json"
           fi
           matrix="$(python3 e2e/scripts/build_server_candidates.py --spec "$RUNNER_TEMP/candidates.json" --plan)"

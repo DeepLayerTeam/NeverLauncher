@@ -29,15 +29,43 @@ def online(query):
     return re.fullmatch(r'Test passed, count: 1', response) is not None
 
 
-def observe(client, query, sleep=time.sleep):
-    if client.poll() is not None or not online(query):
+# An exact, server-side selector makes the tick observation independent of
+# the textual representation of player names and of the standalone `execute`
+# success message. In particular Forge can return different RCON feedback
+# than Vanilla. A failed selector cannot run the nested time command.
+CONDITIONAL_TIME = re.compile(r'(?:The time is|Game time is)\s+(\d+)\s*', re.IGNORECASE)
+
+
+def online_tick(query, diagnostic=None):
+    command = f'execute if entity @a[name={PLAYER},limit=1] run time query gametime'
+    reply = query(command).strip()
+    match = CONDITIONAL_TIME.fullmatch(reply)
+    if match:
+        return int(match.group(1))
+    if diagnostic is not None:
+        # Do not log raw RCON output (which may contain other player names).
+        diagnostic['conditional_tick_unrecognized'] = diagnostic.get('conditional_tick_unrecognized', 0) + 1
+    # Keep the older explicit online check as a fail-closed compatibility path.
+    if not online(query):
+        if diagnostic is not None:
+            diagnostic['no_online_confirmation'] = diagnostic.get('no_online_confirmation', 0) + 1
         return None
-    before = parse_gametime(query('time query gametime'))
+    return parse_gametime(query('time query gametime'))
+
+
+def observe(client, query, sleep=time.sleep, diagnostic=None):
+    if client.poll() is not None:
+        return None
+    before = online_tick(query, diagnostic)
+    if before is None:
+        return None
     sleep(1.2)
-    if client.poll() is not None or not online(query):
+    if client.poll() is not None:
         return None
-    after = parse_gametime(query('time query gametime'))
-    if client.poll() is not None or after <= before:
+    after = online_tick(query, diagnostic)
+    if after is None or client.poll() is not None or after <= before:
+        if diagnostic is not None and after is not None and after <= before:
+            diagnostic['ticks_not_advanced'] = diagnostic.get('ticks_not_advanced', 0) + 1
         return None
     return {'username': PLAYER, 'playerOnlineViaRcon': True,
             'tickBefore': before, 'tickAfter': after}
@@ -91,6 +119,7 @@ def run(args):
     witness = None
     attempts = 0
     observation_errors = {}
+    observation_diagnostics = {}
     with args.client.open('xb') as output:
         proc = subprocess.Popen(args.command, stdin=subprocess.DEVNULL, stdout=output, **group_flags())
         try:
@@ -99,7 +128,7 @@ def run(args):
                 if witness is None:
                     attempts += 1
                     try:
-                        witness = observe(proc, query)
+                        witness = observe(proc, query, diagnostic=observation_diagnostics)
                     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                         name = type(exc).__name__
                         observation_errors[name] = observation_errors.get(name, 0) + 1
@@ -113,7 +142,7 @@ def run(args):
                 kill_tree(proc)
                 proc.wait(timeout=15)
     if witness is None:
-        print(f'[loader-native] RCON attempts={attempts}, errors={observation_errors}', file=sys.stderr)
+        print(f'[loader-native] RCON attempts={attempts}, errors={observation_errors}, observations={observation_diagnostics}', file=sys.stderr)
         raise RuntimeError('Нет одновременного наблюдения реального игрока и игровых тиков')
     atomically_write(args.witness, {'schema': 'launcher.loader-native-witness/1', **run_binding(),
                                     **witness, 'profileId': args.profile,

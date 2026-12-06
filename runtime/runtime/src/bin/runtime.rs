@@ -1,5 +1,5 @@
 use runtime::{
-    build_launch_plan, certify_vanilla_compatibility, check_files, check_files_with_preset, download_missing_files_with_preset, ensure_managed_java, ensure_managed_java_from_distribution, launch_with_timeout_matching_authenticated, load_manifest,
+    build_launch_plan, certify_vanilla_compatibility_with_connect_mode, check_files, check_files_with_preset, download_missing_files_with_preset, ensure_managed_java, ensure_managed_java_from_distribution, launch_with_timeout_matching_authenticated, load_manifest,
     resolve_compatibility, verify_manifest_signature, CompatibilityContext, Manifest, MinecraftLaunchCredentials,
 };
 use serde_json::json;
@@ -253,7 +253,12 @@ async fn command_certify_vanilla(args: &[String]) -> Result<serde_json::Value, S
     let matching_server_port = optional_flag(args, "--server-port")
         .map(|value| value.parse::<u16>().map_err(|_| "Параметр --server-port должен задавать порт TCP от 1 до 65535".to_string()))
         .transpose()?;
-    let result = certify_vanilla_compatibility(
+    let connect_via_menu = match optional_flag(args, "--connect-via-menu").as_deref() {
+        None if !args.iter().any(|arg| arg == "--connect-via-menu") => false,
+        Some("true") => true,
+        _ => return Err("--connect-via-menu requires true".to_string()),
+    };
+    let result = certify_vanilla_compatibility_with_connect_mode(
         &root,
         &version,
         java,
@@ -261,6 +266,7 @@ async fn command_certify_vanilla(args: &[String]) -> Result<serde_json::Value, S
         max_runtime_seconds,
         matching_server,
         matching_server_port,
+        connect_via_menu,
     )
     .await?;
     serde_json::to_value(result).map_err(|err| err.to_string())
