@@ -1029,8 +1029,8 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "afdaf90dfb2ef749494dc5ee749be94680457a12f97ba56c4cb34fa589737dba",
-      "size": 1388163
+      "sha256": "29e1c494937e9f4a3d276a8f71fc01c67c6119c10f63eef65a4e5ffeaa74912d",
+      "size": 1388571
     },
     "e2e/docker-compose.federation-e2e.yml": {
       "sha256": "8fdac8ce7cafccf477dee1df7906c3f379d1531f5ef574a760b1334a32b675ea",
@@ -1149,8 +1149,8 @@
       "size": 13156
     },
     "e2e/scripts/run-minecraft-e2e.sh": {
-      "sha256": "cc49295154ccae5056f6448a8ea5efcdb2cd9e57bb4a65c46c6d874e17ce2f7c",
-      "size": 100117
+      "sha256": "110841a3d51a32dfb6903aef2eb214f5847b0c261ff11178eacdb78bda4005e4",
+      "size": 102752
     },
     "e2e/scripts/run-one-time-join-ticket-migration-e2e.sh": {
       "sha256": "3a60f2d1de9b90bf42628fb5ca8c19457e8a21f76544a25fb727976a96379e62",
@@ -1185,8 +1185,8 @@
       "size": 5732
     },
     "e2e/scripts/seal_fabric_remap.py": {
-      "sha256": "669e08408e874f69f90aa9292a89a9091ae12d51983812ea34a372a9aebeece5",
-      "size": 8853
+      "sha256": "6063e81c59bec2e429fd2382f2a04a816a2b70fb6fe6e715b56354e3dc335210",
+      "size": 9565
     },
     "e2e/scripts/serverbridge-node-crypto.sh": {
       "sha256": "20830ce81188206da13b570423a4391468f415885076ceeefc0c7a40ea880a5a",
@@ -1233,8 +1233,8 @@
       "size": 4537
     },
     "e2e/scripts/test_minecraft_e2e_trust.py": {
-      "sha256": "421d5e3ec8f792b3ea99a6f4ade0cdb43a1d2947ea884603c81a9011e2f0c832",
-      "size": 20656
+      "sha256": "a5f6976887b6861c62588d60029fda2cf8e3c3af4e736cd088e9fab7622b5ecc",
+      "size": 27398
     },
     "e2e/scripts/test_observe_loader_native.py": {
       "sha256": "0accd2165492bee286135cd4c4b9d96a051ecd80afaa418de613c41e18a8047a",
@@ -1265,8 +1265,8 @@
       "size": 4154
     },
     "e2e/scripts/test_seal_fabric_remap.py": {
-      "sha256": "4b7a2626dbdf39802a0934a9aa54fc85aee6839b8195a57055ab0e4452fcd527",
-      "size": 6851
+      "sha256": "90976e3c91836ae38a707ebec6b1d60f809843393e93841f3c2a96a086144b63",
+      "size": 7813
     },
     "e2e/scripts/test_staged_matching.py": {
       "sha256": "039b1cccb6bba2792a65e74ec1924e8e8c76ba086f53adf3fb1ffaa6bdb3c9fe",

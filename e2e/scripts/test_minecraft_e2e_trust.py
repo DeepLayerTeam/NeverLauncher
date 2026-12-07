@@ -105,6 +105,114 @@ class MinecraftE2ETrustTests(unittest.TestCase):
                 signed.write_text(canonical + ' ')
                 self.assertNotEqual(subprocess.run(verify, capture_output=True).returncode, 0)
 
+    def test_bound_refresh_rotates_same_session_and_rejects_bad_response(self):
+        import base64
+        import hashlib
+        requests = []
+        # The real shell helper signs a proof over the exact backend contract.
+        # A local HTTP server independently verifies ECDSA and simulates
+        # rotation; it is not evidence of live Backend or game certification.
+        def der_integer(raw):
+            raw = raw.lstrip(b'\x00') or b'\x00'
+            if raw[0] & 128:
+                raw = b'\x00' + raw
+            return b'\x02' + bytes([len(raw)]) + raw
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key = root / 'key.pem'
+            public = root / 'public.pem'
+            subprocess.run(['openssl', 'genpkey', '-algorithm', 'EC', '-pkeyopt',
+                            'ec_paramgen_curve:P-256', '-out', str(key)], check=True)
+            subprocess.run(['openssl', 'pkey', '-in', str(key), '-pubout', '-out', str(public)], check=True)
+
+            class Handler(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                    token = body['refreshToken']
+                    sig = base64.urlsafe_b64decode(body['deviceSignature'] + '==')
+                    self.server.testcase.assertEqual(len(sig), 64)
+                    encoded = der_integer(sig[:32]) + der_integer(sig[32:])
+                    (root/'sig').write_bytes(b'\x30' + bytes([len(encoded)]) + encoded)
+                    canonical = ('Launcher Session Device Binding v1\npurpose=refresh\n'
+                                 'user=fixture-user\nsession=fixture-session\ndevice=fixture-device\n'
+                                 'binding-epoch=2\nrefresh-token-sha256=' + hashlib.sha256(token.encode()).hexdigest() + '\n')
+                    result = subprocess.run(['openssl','dgst','-sha256','-verify',str(public),
+                                             '-signature',str(root/'sig')], input=canonical.encode(), capture_output=True)
+                    valid = (result.returncode == 0 and self.path == '/api/v1/auth/refresh'
+                             and body['deviceId'] == 'fixture-device' and not self.headers.get('Authorization'))
+                    requests.append((token, valid))
+                    mode = self.server.mode
+                    session = dict(id='fixture-session', userId='fixture-user', trustedDeviceId='fixture-device',
+                                   bindingEpoch=2, status='active', deviceTrustState='verified')
+                    if mode == 'wrong-binding':
+                        session['bindingEpoch'] = 3
+                    if mode == 'wrong-session':
+                        session['id'] = 'another-session'
+                    if mode == 'unverified':
+                        session['deviceTrustState'] = 'unverified'
+                    new_token = token + '-next' if mode != 'reuse' else token
+                    data = {'data': {'status': 'rotated', 'session': session,
+                                     'tokens': {'accessToken': 'fresh-access', 'refreshToken': new_token}}}
+                    if mode == 'no-access':
+                        del data['data']['tokens']['accessToken']
+                    status = 200 if valid and mode != 'unauthorized' else 401
+                    self.send_response(status)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps(data).encode())
+                def log_message(self, *_):
+                    pass
+
+            start = SCRIPT.index('json_post() {')
+            helpers = SCRIPT[start:SCRIPT.index('materialize_pinned_bytesocks_dependency()', start)]
+            start = SCRIPT.index('refresh_hw_session() {')
+            helpers += SCRIPT[start:SCRIPT.index('build_join_body()', start)]
+            setup = r'''API="$1"; RUNTIME_DIR="$2"; HW_KEY="$2/key.pem"; DEVICE_CRYPTO="$3"
+            E2E_USER_AGENT=Launcher-E2E/test; HW_USER_ID=fixture-user; HW_SESSION=fixture-session
+            HW_DEVICE=fixture-device; HW_EPOCH=2; HW_REFRESH=old-refresh; ACCESS_TOKEN=old-access
+            HW_LAST_REFRESH=$SECONDS
+            '''
+            with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+                server.testcase = self
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    args = (f'http://127.0.0.1:{server.server_port}', tmp, str(HERE/'device-trust-crypto.py'))
+                    server.mode = 'ok'
+                    result = shell(setup + helpers + r'''
+                    refresh_hw_session
+                    [[ "$ACCESS_TOKEN" == old-access && "$HW_REFRESH" == old-refresh ]]
+                    HW_LAST_REFRESH=$((SECONDS - 481))
+                    refresh_hw_session
+                    [[ "$ACCESS_TOKEN" == fresh-access && "$HW_REFRESH" == old-refresh-next ]]
+                    refresh_hw_session
+                    refresh_hw_session force
+                    [[ "$ACCESS_TOKEN" == fresh-access && "$HW_REFRESH" == old-refresh-next-next ]]
+                    ''', *args)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(requests, [('old-refresh', True), ('old-refresh-next', True)])
+                    for mode in ('wrong-binding', 'wrong-session', 'unverified', 'reuse', 'no-access', 'unauthorized'):
+                        with self.subTest(mode=mode):
+                            server.mode = mode
+                            previous = len(requests)
+                            result = shell(setup + helpers + r'''
+                            if refresh_hw_session force; then exit 9; fi
+                            [[ "$ACCESS_TOKEN" == old-access && "$HW_REFRESH" == old-refresh ]]
+                            ''', *args)
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(requests[previous:], [('old-refresh', True)])
+                    previous = len(requests)
+                    result = shell(setup + helpers + r'''
+                    HW_KEY="$RUNTIME_DIR/missing.pem"
+                    if refresh_hw_session force; then exit 9; fi
+                    [[ "$ACCESS_TOKEN" == old-access && "$HW_REFRESH" == old-refresh ]]
+                    ''', *args)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(len(requests), previous)
+                finally:
+                    server.shutdown(); thread.join(timeout=3)
+
     def test_native_build_requires_both_sibling_executables_before_upload(self):
         start = SCRIPT.index('RUNTIME_TARGET_DIR=')
         end = SCRIPT.index('readonly RUNTIME_BIN GUARD_BIN', start) + len('readonly RUNTIME_BIN GUARD_BIN')

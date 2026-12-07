@@ -324,8 +324,10 @@ sign_payload() {
   # Контракты подтверждения Device/Guard завершаются переводом строки; подстановка Bash
   # удаляет завершающий LF, поэтому восстановите ровно один значимый для протокола перевод.
   printf '%s\n' "$payload" > "$file"
-  python3 "$DEVICE_CRYPTO" sign --algorithm "$algorithm" --key "$key" --payload "$file"
+  local rc=0
+  python3 "$DEVICE_CRYPTO" sign --algorithm "$algorithm" --key "$key" --payload "$file" || rc=$?
   rm -f "$file"
+  return "$rc"
 }
 
 materialize_pinned_bytesocks_dependency() {
@@ -845,19 +847,19 @@ else
   LOADER_NATIVE_CLIENT_PROFILE_ID="$(jq -er --arg loader "$LOADER" '.[ $loader ].profileId' "$CLIENT_PACKAGE")"
   export LAUNCHER_E2E_RESOLVED_LOADER_VERSION="$RESOLVED_LOADER_VERSION"
   export LAUNCHER_E2E_LOADER_CLIENT_PROFILE_ID="$LOADER_NATIVE_CLIENT_PROFILE_ID"
-  # Fabric 1.21.1 produces the intermediary game JAR during its trusted
+  # Fabric and Quilt 1.21.1 produce the intermediary game JAR during their trusted
   # first launch. A clean signed release must contain those exact bytes;
   # never relax Guard's module allowlist for a mutable cache.
-  if [[ "$LOADER" == fabric && "$MINECRAFT_VERSION" == 1.21.1 ]]; then
-    python3 "$ROOT/e2e/scripts/seal_fabric_remap.py" preflight \
+  if [[ ( "$LOADER" == fabric || "$LOADER" == quilt ) && "$MINECRAFT_VERSION" == 1.21.1 ]]; then
+    python3 "$ROOT/e2e/scripts/seal_fabric_remap.py" preflight --loader "$LOADER" \
       --package "$CLIENT_PACKAGE" --root "$RUNTIME_DIR/materialized-client" \
-      --receipt "$RUNTIME_DIR/fabric-remap-preflight.json"
+      --receipt "$RUNTIME_DIR/${LOADER}-remap-preflight.json"
   fi
   bash "$ROOT/e2e/scripts/run-loader-native-e2e.sh"
-  if [[ "$LOADER" == fabric && "$MINECRAFT_VERSION" == 1.21.1 ]]; then
-    python3 "$ROOT/e2e/scripts/seal_fabric_remap.py" seal \
+  if [[ ( "$LOADER" == fabric || "$LOADER" == quilt ) && "$MINECRAFT_VERSION" == 1.21.1 ]]; then
+    python3 "$ROOT/e2e/scripts/seal_fabric_remap.py" seal --loader "$LOADER" \
       --package "$CLIENT_PACKAGE" --root "$RUNTIME_DIR/materialized-client" \
-      --receipt "$RUNTIME_DIR/fabric-remap-preflight.json" \
+      --receipt "$RUNTIME_DIR/${LOADER}-remap-preflight.json" \
       --runtime "$RUNTIME_DIR" --cli "$RUNTIME_DIR/nl"
     "$RUNTIME_DIR/nl" client verify --package "$CLIENT_PACKAGE" \
       --client-dir "$RUNTIME_DIR/materialized-client" \
@@ -915,6 +917,7 @@ OPTIONS
 printf '[e2e] протокольная проверка сеанса Minecraft с P-256 и Guard (фикстура, не нативная аппаратная аттестация)\n'
 HW_LOGIN="$(json_post "$API/api/v1/auth/login" '' "$(jq -cn --arg email "$ADMIN_EMAIL" --arg password "$ADMIN_PASSWORD" '{email:$email,password:$password,deviceId:"minecraft-compat-guard"}')")"
 HW_ACCESS_PRE="$(jq -er '.data.tokens.accessToken' <<<"$HW_LOGIN")"
+HW_REFRESH="$(jq -er '.data.tokens.refreshToken | select(type == "string" and length > 0)' <<<"$HW_LOGIN")"
 HW_USER_ID="$(jq -er '.data.session.userId' <<<"$HW_LOGIN")"
 HW_KEY="$RUNTIME_DIR/device-hardware-p256.pem"
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$HW_KEY" >/dev/null 2>&1
@@ -966,6 +969,34 @@ jq -e --arg v "$VERSION" --arg gh "$GUARD_SHA" --arg lh "$LAUNCHER_SHA" '.data.i
 # Все дальнейшие запросы соединения, аннулирования и топологии должны использовать тот же аппаратно
 # аттестованный сеанс Launcher, которому принадлежит токен Minecraft с проверенной целостностью.
 ACCESS_TOKEN="$HW_ACCESS_ATTESTED"
+HW_LAST_REFRESH=$SECONDS
+# The full bridge matrix and world backup may exceed the 15-minute JWT TTL.
+# Rotate the original refresh family using the same P-256 device and epoch;
+# re-login would detach the existing Minecraft token from its parent session.
+refresh_hw_session() {
+  local mode="${1:-due}" hash payload signature request response next_access next_refresh
+  if [[ "$mode" == due ]] && (( SECONDS - HW_LAST_REFRESH < 480 )); then
+    return 0
+  fi
+  hash="$(printf '%s' "$HW_REFRESH" | sha256sum | awk '{print $1}')" || return 1
+  payload="$(printf 'Launcher Session Device Binding v1\npurpose=refresh\nuser=%s\nsession=%s\ndevice=%s\nbinding-epoch=%s\nrefresh-token-sha256=%s\n' "$HW_USER_ID" "$HW_SESSION" "$HW_DEVICE" "$HW_EPOCH" "$hash")" || return 1
+  signature="$(sign_payload p256 "$HW_KEY" "$payload")" || return 1
+  [[ -n "$signature" ]] || return 1
+  request="$(jq -cn --arg refresh "$HW_REFRESH" --arg device "$HW_DEVICE" --arg sig "$signature" '{refreshToken:$refresh,deviceId:$device,deviceSignature:$sig}')" || return 1
+  # No automatic retry: reusing a rotated refresh token compromises its family.
+  response="$(json_post "$API/api/v1/auth/refresh" '' "$request")" || return 1
+  jq -e --arg user "$HW_USER_ID" --arg session "$HW_SESSION" --arg device "$HW_DEVICE" --argjson epoch "$HW_EPOCH" '
+    .data.status == "rotated" and (.data.session | .id == $session and .userId == $user and
+    .trustedDeviceId == $device and .bindingEpoch == $epoch and .status == "active" and .deviceTrustState == "verified")' <<<"$response" >/dev/null || {
+    echo '[e2e] refresh изменил привязку аппаратного сеанса' >&2; return 1;
+  }
+  next_access="$(jq -er '.data.tokens.accessToken | select(type == "string" and length > 0)' <<<"$response")" || return 1
+  next_refresh="$(jq -er '.data.tokens.refreshToken | select(type == "string" and length > 0)' <<<"$response")" || return 1
+  [[ "$next_refresh" != "$HW_REFRESH" ]] || { echo '[e2e] refresh не был ротирован' >&2; return 1; }
+  ACCESS_TOKEN="$next_access"
+  HW_REFRESH="$next_refresh"
+  HW_LAST_REFRESH=$SECONDS
+}
 build_join_body() {
   local server_id="$1"
   jq -cn --arg username "$PLAYER_USERNAME" --arg server "$server_id" --arg profile "$PROFILE_ID" --arg token "$MINECRAFT_ACCESS_TOKEN" --arg channel "$E2E_CHANNEL" '{username:$username,serverId:$server,projectId:"e2e-project",profileId:$profile,channel:$channel,minecraftAccessToken:$token}'
@@ -1078,6 +1109,7 @@ IFS='|' read -r redemption_version issued_epoch fingerprint_match redeemed_epoch
 [[ "$redemption_version" == "2" && "$fingerprint_match" == "true" && "$redeemed_epoch" == "$issued_epoch" && "$nonce_hash_len" == "64" && "$redeemed_ip_present" == "true" ]] || { echo "[e2e] недействительное подтверждение использования одноразового билета: $redemption_state" >&2; exit 1; }
 # Проба протокола выше уже израсходовала одноразовый билет. Выдайте новый для настоящего
 # соединения Minecraft; единственным получателем должен быть серверный плагин.
+refresh_hw_session
 json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$(build_join_body paper-e2e-p3)" > "$RUNTIME_DIR/join-paper-real-client-fresh.json"
 jq -e '.data.oneTime == true and .data.ticketVersion == 2 and (.data.ticketId | startswith("jt_"))' "$RUNTIME_DIR/join-paper-real-client-fresh.json" >/dev/null
 
@@ -1109,6 +1141,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
   cycle_args=(--root "$ROOT" --work "$RUNTIME_DIR" --package "$CLIENT_PACKAGE" --cli "$RUNTIME_DIR/nl" --version "$VERSION" --profile "$PROFILE_ID")
   python3 "$ROOT/e2e/scripts/game_cycle.py" prepare "${cycle_args[@]}" \
     --source "$RUNTIME_DIR/materialized-client" --release "$RELEASE_VERSION"
+  refresh_hw_session
   python3 "$ROOT/e2e/scripts/publish-client-package.py" \
     --api "$API" --token "$ACCESS_TOKEN" \
     --package "$RUNTIME_DIR/cycle-package-update.json" \
@@ -1150,6 +1183,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
     local stage="$1" manifest="$2" before_allowed before_joined after_allowed after_joined
     before_allowed="$(cycle_join_counts allowed)"
     before_joined="$(cycle_join_counts joined)"
+    refresh_hw_session
     json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$(build_join_body paper-e2e-p3)" \
       > "$RUNTIME_DIR/cycle-ticket-${stage}.json"
     jq -e '.data.oneTime == true and .data.ticketVersion == 2 and (.data.ticketId | startswith("jt_"))' \
@@ -1195,6 +1229,7 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head
 fi
 
 printf '[e2e] отзыв сеанса Launcher и проверка запрета последующих подключений\n'
+refresh_hw_session
 revoke_fresh_join paper-e2e-p3 "$RUNTIME_DIR/join-paper-revocation-target.json" "$RUNTIME_DIR/revoke-paper-real-client.json"
 validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" deny
 paper_deny_before="$(count_join_events paper denied)"
@@ -1213,6 +1248,7 @@ if [[ "$MODE" == "full" ]]; then
   velocity_runtime="$(psql "$DB_DSN" -Atqc "SELECT runtime_id FROM server_bridge_nodes_v2 WHERE id='velocity-e2e-p3' AND status='active' AND protocol_version=3 AND runtime_epoch>0")"
   paper_runtime="$(psql "$DB_DSN" -Atqc "SELECT runtime_id FROM server_bridge_nodes_v2 WHERE id='paper-e2e-p3' AND status='active' AND protocol_version=3 AND runtime_epoch>0")"
   [[ "$velocity_runtime" =~ ^[0-9a-f]{64}$ && "$paper_runtime" =~ ^[0-9a-f]{64}$ ]] || exit 1
+  refresh_hw_session
   json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$(build_join_body velocity-e2e-p3)" > "$RUNTIME_DIR/join-velocity-handoff-source.json"
   correlation="$(jq -er '.data.join | select(.protocolVersion == 3) | .sessionCorrelationId | select(type=="string" and test("^[0-9a-f]{64}$"))' "$RUNTIME_DIR/join-velocity-handoff-source.json")"
   validate_join velocity-e2e-p3 "$VELOCITY_NODE_KEY" "$VELOCITY_BRIDGE_SHA" allow "$velocity_runtime"
@@ -1265,6 +1301,7 @@ if [[ "$MODE" == "full" ]]; then
         ;;
     esac
     join_body="$(build_join_body "$id")"
+    refresh_hw_session
     json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$join_body" > "$RUNTIME_DIR/join-$id.json"
     validate_join "$id" "$key" "$plugin_sha" allow
     validate_join "$id" "$key" "$plugin_sha" deny
@@ -1272,6 +1309,7 @@ if [[ "$MODE" == "full" ]]; then
     allow_before="$(count_join_events "$service" allowed)"
     python3 "$ROOT/e2e/scripts/minecraft-login-probe.py" --port "$port" --username "$PLAYER_USERNAME" "${allow_probe_mode[@]}" > "$RUNTIME_DIR/probe-$id-allow.txt"
     wait_new_join_event "$service" allowed "$allow_before"
+    refresh_hw_session
     revoke_fresh_join "$id" "$RUNTIME_DIR/join-$id-revocation-target.json" "$RUNTIME_DIR/revoke-$id.json"
     validate_join "$id" "$key" "$plugin_sha" deny
     case "$service" in
@@ -1339,6 +1377,8 @@ if [[ "$MODE" == "full" && "$(printf '%s\n' '0.29.0' "$VERSION" | sort -V | head
     --output "$RUNTIME_DIR/world-backup-0290.json"
 fi
 
+# Refresh explicitly after the long backup; keep the exact authenticated session.
+refresh_hw_session force
 curl -fsS -H "User-Agent: $E2E_USER_AGENT" -H "Authorization: Bearer $ACCESS_TOKEN" "$API/api/v1/server-bridge/diagnostics" > "$RUNTIME_DIR/bridge-diagnostics.json"
 jq -e '.data.protocolVersion == 3 and .data.summary.protocolVersion == 3 and .data.supportedProtocolVersions == [3,2] and .data.summary.supportedProtocolVersions == [3,2] and .data.summary.sourceOfTruth == "postgresql"' "$RUNTIME_DIR/bridge-diagnostics.json" >/dev/null
 serverbridge_nodes="$(psql "$DB_DSN" -Atqc 'SELECT count(*) FROM server_bridge_nodes_v2')"
