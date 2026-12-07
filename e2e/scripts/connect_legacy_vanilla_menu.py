@@ -71,7 +71,7 @@ def find_window(version: str) -> str | None:
     return ids[0]
 
 
-def navigate(window: str) -> None:
+def navigate(window: str, version: str) -> None:
     geometry = xdotool('getwindowgeometry', '--shell', window)
     width = re.search(r'^WIDTH=(\d+)$', geometry, re.MULTILINE)
     height = re.search(r'^HEIGHT=(\d+)$', geometry, re.MULTILINE)
@@ -81,9 +81,19 @@ def navigate(window: str) -> None:
     xdotool('windowfocus', '--sync', window)
     xdotool('mousemove', '--window', window, str(menu[0]), str(menu[1]), 'click', '1')
     time.sleep(2)
-    # Double-click the only configured server, not a hard-coded protocol probe.
-    xdotool('mousemove', '--window', window, str(server[0]), str(server[1]),
-             'click', '--repeat', '2', '--delay', '100', '1')
+    # Select the actual preconfigured server. Older clients may ignore a
+    # rapid second click while the server list is still loading; use the
+    # explicit Join Server button on 1.16.x, retaining 1.17's verified path.
+    if version in ('1.16.4', '1.16.5'):
+        xdotool('mousemove', '--window', window, str(server[0]), str(server[1]), 'click', '1')
+        time.sleep(2)
+        # Join Server is the first 100-wide button at GUI height - 52.
+        join_x = ((int(width[1]) + 1) // 2 // 2 - 104) * 2
+        join_y = ((int(height[1]) + 1) // 2 - 42) * 2
+        xdotool('mousemove', '--window', window, str(join_x), str(join_y), 'click', '1')
+    else:
+        xdotool('mousemove', '--window', window, str(server[0]), str(server[1]),
+                 'click', '--repeat', '2', '--delay', '100', '1')
 
 
 def resources_ready(path: Path, version: str, port: int) -> bool:
@@ -106,7 +116,10 @@ def run(args) -> int:
     if not os.environ.get('DISPLAY'):
         raise RuntimeError('Menu certification must run on the isolated Xvfb display')
     prepare_servers(args.root, args.port)
-    proc = subprocess.Popen(args.command, stdin=subprocess.DEVNULL)
+    # xvfb-run may merge stderr into its own stdout on hosted runners. Keep
+    # machine-readable Runtime output on a separate, exclusive file descriptor.
+    with args.output.open('xb') as output:
+        proc = subprocess.Popen(args.command, stdin=subprocess.DEVNULL, stdout=output)
     try:
         deadline = time.monotonic() + args.seconds
         while proc.poll() is None and time.monotonic() < deadline:
@@ -117,7 +130,7 @@ def run(args) -> int:
                     # Give the genuine title screen time to become interactive.
                     time.sleep(5)
                     if proc.poll() is None and find_window(args.version) == window:
-                        navigate(window)
+                        navigate(window, args.version)
                         print('[legacy-menu] real multiplayer menu selected', file=sys.stderr, flush=True)
                         return proc.wait(timeout=args.seconds + 20)
             time.sleep(.25)
@@ -142,6 +155,7 @@ def main() -> int:
     p.add_argument('--port', required=True, type=int)
     p.add_argument('--proxy', required=True, type=Path)
     p.add_argument('--seconds', required=True, type=int)
+    p.add_argument('--output', required=True, type=Path)
     p.add_argument('command', nargs=argparse.REMAINDER)
     args = p.parse_args()
     if args.command[:1] == ['--']:

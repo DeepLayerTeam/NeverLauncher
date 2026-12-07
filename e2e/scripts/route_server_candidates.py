@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Route multiple independently approved candidate batches to exact CI targets.
+
+Only metadata is downloaded in matrix planning. Every runner still verifies
+its selected manifest and actual server ZIP again with fetch_server_bundle.
+No target is removed and no result is certified here.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+from fetch_server_bundle import ASSET, REPO, download_artifact, verify_candidate_run
+from live_join import ID, SHA, file_sha256, no_duplicates, read_json, require
+
+RUN = re.compile(r'[1-9][0-9]{0,19}\Z')
+ENTRY = re.compile(r'[A-Za-z0-9._-]{1,80}\Z')
+VERSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9._+-]{0,95}\Z')
+
+
+def route(matrix, sources, repo, *, verify_run=verify_candidate_run, downloader=download_artifact):
+    require(type(matrix) is dict and type(matrix.get('include')) is list, 'Invalid compatibility matrix')
+    rows = matrix['include']
+    require(all(type(row) is dict and type(row.get('id')) is str and ID.fullmatch(row['id']) for row in rows), 'Invalid target identity')
+    by_id = {row['id']: row for row in rows}
+    require(len(by_id) == len(rows), 'Duplicate matrix target')
+    require(all(not ({'serverCandidateRun', 'serverPinsSha256'} & set(row)) for row in rows), 'Matrix contains untrusted route fields')
+    require(type(sources) is list and len(sources) <= 64, 'Expected at most 64 candidate sources')
+    require(type(repo) is str and REPO.fullmatch(repo), 'Invalid GitHub repository')
+    runs = set()
+    routes = {}
+    for source in sources:
+        require(type(source) is dict and set(source) == {'runId', 'manifestSha256'}, 'Invalid candidate source')
+        run, digest = source['runId'], source['manifestSha256']
+        require(type(run) is str and RUN.fullmatch(run) and run not in runs, 'Invalid or duplicate candidate run ID')
+        require(type(digest) is str and SHA.fullmatch(digest), 'Expected independently approved manifest SHA-256')
+        runs.add(run)
+        verify_run(repo, run)
+        with tempfile.TemporaryDirectory(prefix='nl-approved-candidate-') as tmp:
+            folder = Path(tmp)
+            downloader(repo, run, 'server-candidate-manifest', folder)
+            manifest = folder / ASSET
+            require(manifest.is_file() and not manifest.is_symlink() and manifest.stat().st_size <= 8 * 1024**2, 'Missing or unsafe candidate manifest')
+            require(file_sha256(manifest) == digest, 'Candidate manifest SHA-256 mismatch')
+            doc = read_json(manifest)
+            require(type(doc) is dict and doc.get('schema') == 'launcher.compatibility-server/0.52.4', 'Invalid candidate manifest schema')
+            targets = doc.get('targets')
+            require(type(targets) is dict and targets, 'Empty candidate manifest')
+            for target, entry in targets.items():
+                require(target in by_id and target not in routes, 'Unknown or duplicate approved target: ' + target)
+                row = by_id[target]
+                require(row.get('scope') == 'client' and not row.get('matchingServer'), 'Invalid approved target scope: ' + target)
+                require(type(entry) is dict and set(entry) == {'loader', 'minecraft', 'loaderVersion', 'file', 'sha256', 'serverEntry'}, 'Invalid approved entry: ' + target)
+                require(entry['loader'] == row.get('loader') and entry['minecraft'] == row.get('minecraft'), 'Approved loader or Minecraft mismatch: ' + target)
+                version = entry['loaderVersion']
+                require(type(version) is str and ((row['loader'] == 'vanilla' and version == '') or
+                    (row['loader'] != 'vanilla' and VERSION.fullmatch(version) and version not in ('latest', 'latest-stable', 'stable', 'recommended'))), 'Approved loader version is not exact: ' + target)
+                require(row.get('loaderVersion', '') in ('', 'latest', 'latest-stable', version), 'Approved loader selector mismatch: ' + target)
+                require(entry['file'] == target + '.zip' and type(entry['sha256']) is str and SHA.fullmatch(entry['sha256']), 'Invalid approved ZIP: ' + target)
+                point = entry['serverEntry']
+                require(type(point) is str and ENTRY.fullmatch(point) and point.endswith(('.jar', '.sh', '.bat')), 'Invalid approved server entry: ' + target)
+                require((row['os'] == 'windows' and not point.endswith('.sh')) or (row['os'] != 'windows' and not point.endswith('.bat')), 'Approved server entry platform mismatch: ' + target)
+                routes[target] = {'serverCandidateRun': run, 'serverPinsSha256': digest}
+    # No approved source is not success: the corresponding real client job
+    # still executes and its existing fail-closed server verification applies.
+    return {**matrix, 'include': [{**row, **routes.get(row['id'], {})} for row in rows]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', required=True)
+    parser.add_argument('--sources', type=Path, required=True)
+    args = parser.parse_args()
+    require(args.sources.is_file() and not args.sources.is_symlink() and args.sources.stat().st_size <= 65536, 'Invalid approved sources file')
+    matrix = json.load(sys.stdin, object_pairs_hook=no_duplicates)
+    sources = read_json(args.sources)
+    result = route(matrix, sources, args.repo)
+    if sources:
+        routed = sum('serverCandidateRun' in row for row in result['include'])
+        print(f'Approved source routing: {routed}/{len(result["include"])} targets; remaining targets still execute', file=sys.stderr)
+    print(json.dumps(result, separators=(',', ':')))
+
+
+if __name__ == '__main__':
+    main()

@@ -122,7 +122,18 @@ fn last_known_good(root: &Path) -> Result<Option<Journal>, String> {
     }
     Ok(valid)
 }
-fn lock(root: &Path) -> Result<fs::File, String> {
+// Explicitly release exclusive locks on scope exit. On Unix flock belongs to
+// the open file description, which can temporarily be inherited by a child
+// during concurrent process creation (before close-on-exec takes effect).
+// Dropping only our descriptor can keep the lock alive in that interval.
+struct ExclusiveReleaseLock(fs::File);
+impl Drop for ExclusiveReleaseLock {
+    fn drop(&mut self) {
+        let _ = FileExt::unlock(&self.0);
+    }
+}
+
+fn lock(root: &Path) -> Result<ExclusiveReleaseLock, String> {
     fs::create_dir_all(root).map_err(|e| e.to_string())?;
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     safe_dir(&root, &base(&root))?;
@@ -130,7 +141,7 @@ fn lock(root: &Path) -> Result<fs::File, String> {
     file_ownership::ensure_no_symlinks(&root, &path)?;
     let file = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path).map_err(|e| e.to_string())?;
     file.try_lock_exclusive().map_err(|e| format!("Файлы релиза заняты (возможно, запущен Minecraft): {e}"))?;
-    Ok(file)
+    Ok(ExclusiveReleaseLock(file))
 }
 fn validate_release(release: &Release, key: &str) -> Result<(), String> {
     validate_id(&release.id)?;
@@ -1166,6 +1177,18 @@ mod tests {
         assert_eq!(fs::read(root.join("mods/core.jar")).unwrap(),b"CORE");
         assert!(!root.join("mods/sodium.jar").exists());
         assert!(!root.join("mods/shader.jar").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn exclusive_release_lock_is_released_even_with_duplicate_descriptor() {
+        let root = std::env::temp_dir().join(format!("nl-lock-{}-{:x}", std::process::id(), rand::random::<u64>()));
+        let guard = lock(&root).unwrap();
+        let inherited = guard.0.try_clone().unwrap();
+        assert!(lock(&root).is_err());
+        drop(guard);
+        let next = lock(&root).expect("exclusive release lock must end with its owner");
+        drop(next);
+        drop(inherited);
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

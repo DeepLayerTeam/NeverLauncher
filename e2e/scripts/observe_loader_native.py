@@ -8,6 +8,8 @@ No RCON password or raw command response is exported.
 from __future__ import annotations
 
 import argparse
+import ipaddress
+import json
 import re
 import subprocess
 import sys
@@ -16,7 +18,7 @@ from pathlib import Path
 
 from live_join import PLAYER, atomically_write, read_json, run_binding
 from process_group import group_flags, kill_tree
-from staged_matching import parse_gametime, player_online, file_sha256
+from staged_matching import Rcon, parse_gametime, player_online, file_sha256
 
 
 def online(query):
@@ -102,6 +104,34 @@ def verify(client_path, witness_path, profile, java, port):
     return witness
 
 
+def container_rcon(container, env_file, inspect=subprocess.run):
+    """Connect to the actual dedicated container's private bridge address.
+
+    Unlike rcon-cli, this preserves the authenticated response payload exactly,
+    including Forge's multiline RCON replies. No host RCON port is published.
+    The generated fixture secret is read locally, not passed on the command line.
+    """
+    if not re.fullmatch(r'[0-9a-f]{12,64}', container):
+        raise ValueError('Недопустимый ID контейнера')
+    if not env_file.is_file() or env_file.is_symlink() or env_file.stat().st_size > 1024 * 1024:
+        raise ValueError('Недопустимый файл изолированного окружения')
+    prefix = 'LAUNCHER_E2E_RCON_PASSWORD='
+    passwords = [line[len(prefix):] for line in env_file.read_text(encoding='utf-8').splitlines()
+                 if line.startswith(prefix)]
+    if len(passwords) != 1 or not re.fullmatch(r'[A-Za-z0-9_-]{32,128}', passwords[0]):
+        raise ValueError('Недопустимый пароль изолированного RCON')
+    result = inspect(['docker', 'inspect', '--format', '{{json .NetworkSettings.Networks}}', container],
+                     capture_output=True, text=True, timeout=10, check=True)
+    networks = json.loads(result.stdout)
+    if not isinstance(networks, dict) or len(networks) != 1:
+        raise ValueError('Ожидается единственная изолированная сеть сервера')
+    network = next(iter(networks.values()))
+    host = ipaddress.IPv4Address(network['IPAddress'])
+    if not any(host in ipaddress.IPv4Network(cidr) for cidr in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')):
+        raise ValueError('RCON должен использовать приватный адрес Docker')
+    return Rcon(25575, passwords[0], host=str(host))
+
+
 def run(args):
     if not re.fullmatch(r'[0-9a-f]{12,64}', args.container):
         raise ValueError('Недопустимый ID контейнера')
@@ -110,11 +140,9 @@ def run(args):
     if args.witness.exists() or args.witness.is_symlink():
         raise ValueError('Устаревшее наблюдение нативного клиента')
 
-    def query(command):
-        # RCON uses the container's existing secret and is never published on the host.
-        proc = subprocess.run(['docker', 'exec', args.container, 'rcon-cli', command],
-                              capture_output=True, text=True, timeout=5, check=True)
-        return proc.stdout
+    # Direct Source RCON keeps server identity and authentication while removing
+    # the intermediary CLI's output formatting from the evidence path.
+    query = container_rcon(args.container, args.env_file).query
 
     witness = None
     attempts = 0
@@ -154,6 +182,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--container', required=True)
     parser.add_argument('--profile', required=True)
+    parser.add_argument('--env-file', required=True, type=Path)
     parser.add_argument('--seconds', required=True, type=int)
     parser.add_argument('--client', required=True, type=Path)
     parser.add_argument('--witness', required=True, type=Path)

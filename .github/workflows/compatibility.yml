@@ -15,6 +15,10 @@ on:
         description: 'ID завершённого запуска кандидатов (вместо тега release)'
         type: string
         required: false
+      server_candidate_sources_json:
+        description: 'JSON list of independently approved candidate batches (runId, manifestSha256); instead of a single source'
+        type: string
+        required: false
       server_pins_sha256:
         description: 'Независимо утверждённый SHA-256 манифеста выбранного источника'
         type: string
@@ -50,20 +54,34 @@ jobs:
           MANUAL_TAG: ${{ inputs.server_release_tag }}
           MANUAL_RUN: ${{ inputs.server_candidate_run_id }}
           MANUAL_SHA: ${{ inputs.server_pins_sha256 }}
+          MANUAL_SOURCES: ${{ inputs.server_candidate_sources_json }}
           CONFIG_TAG: ${{ vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
           CONFIG_RUN: ${{ vars.LAUNCHER_E2E_SERVER_CANDIDATE_RUN_ID }}
           CONFIG_SHA: ${{ vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
+          CONFIG_SOURCES: ${{ vars.LAUNCHER_E2E_SERVER_CANDIDATE_SOURCES_JSON }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           # A manual override is one independently approved pair, never a mix
           # of an input tag and a repository-variable digest (or vice versa).
           python3 - <<'PYTHON'
+          import json
           import os
           import re
-          manual = (os.environ['MANUAL_TAG'], os.environ['MANUAL_RUN'], os.environ['MANUAL_SHA'])
-          configured = (os.environ['CONFIG_TAG'], os.environ['CONFIG_RUN'], os.environ['CONFIG_SHA'])
-          tag, run, digest = manual if any(manual) else configured
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'e2e/scripts')
+          from live_join import no_duplicates
+          manual = (os.environ['MANUAL_TAG'], os.environ['MANUAL_RUN'], os.environ['MANUAL_SHA'], os.environ['MANUAL_SOURCES'])
+          configured = (os.environ['CONFIG_TAG'], os.environ['CONFIG_RUN'], os.environ['CONFIG_SHA'], os.environ['CONFIG_SOURCES'])
+          tag, run, digest, raw_sources = manual if any(manual) else configured
+          if raw_sources and (tag or run or digest):
+              raise SystemExit('Choose multiple approved candidate sources OR one source and digest')
+          sources = json.loads(raw_sources, object_pairs_hook=no_duplicates) if raw_sources else []
+          if raw_sources and (type(sources) is not list or not 1 <= len(sources) <= 64):
+              raise SystemExit('Expected 1–64 independently approved candidate sources')
+          Path(os.environ['RUNNER_TEMP'], 'approved-server-sources.json').write_text(json.dumps(sources), encoding='utf-8')
           if (tag and run) or bool(tag or run) != bool(digest):
               raise SystemExit('Specify exactly one server source (release tag or candidate run) and its independently approved manifest SHA-256')
           if tag and (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', tag) or '..' in tag):
@@ -72,7 +90,7 @@ jobs:
               raise SystemExit('Invalid candidate run ID')
           if digest and not re.fullmatch(r'[0-9a-f]{64}', digest):
               raise SystemExit('Invalid approved manifest SHA-256')
-          if not (tag or run):
+          if not (tag or run or sources):
               print('::warning::No approved server source configured; modded and historical Vanilla targets require independently approved local server bundles. The real compatibility gate remains mandatory.')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'server_tag={tag}\nserver_run={run}\nserver_sha={digest}\n')
@@ -90,12 +108,13 @@ jobs:
           python3 e2e/scripts/test_staged_matching.py
           python3 e2e/scripts/test_observe_loader_native.py
           python3 e2e/scripts/test_fetch_server_bundle.py
+          python3 e2e/scripts/test_route_server_candidates.py
           python3 e2e/scripts/test_assemble_candidate_pins.py
           python3 e2e/scripts/test_prepare_server_bundle.py
           python3 e2e/scripts/test_build_server_candidates.py
           python3 e2e/scripts/test_plan_server_candidates.py
           python3 e2e/scripts/test_merge_server_candidates.py
-          full_matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json)"
+          full_matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json | python3 e2e/scripts/route_server_candidates.py --repo "$GITHUB_REPOSITORY" --sources "$RUNNER_TEMP/approved-server-sources.json")"
           matrix="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[:mid]},separators=(",",":")))' <<<"$full_matrix")"
           matrix_b="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[mid:]},separators=(",",":")))' <<<"$full_matrix")"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
@@ -239,12 +258,12 @@ jobs:
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
       - name: Загрузить утверждённый серверный комплект для временного CI runner
         id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '')
+        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '' || matrix.serverCandidateRun)
         env:
           GH_TOKEN: ${{ github.token }}
           SERVER_RELEASE_TAG: ${{ needs.matrix-plan.outputs.server_tag }}
-          SERVER_CANDIDATE_RUN: ${{ needs.matrix-plan.outputs.server_run }}
-          SERVER_PINS_SHA256: ${{ needs.matrix-plan.outputs.server_sha }}
+          SERVER_CANDIDATE_RUN: ${{ matrix.serverCandidateRun || needs.matrix-plan.outputs.server_run }}
+          SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 || needs.matrix-plan.outputs.server_sha }}
           SERVER_TARGET: ${{ matrix.id }}
         shell: bash
         run: |
@@ -322,6 +341,7 @@ jobs:
             e2e/runtime/vanilla-certification.json
             e2e/runtime/resource-ready-proxy.json
             e2e/runtime/resource-ready-proxy.log
+            e2e/runtime/legacy-menu.log
             e2e/runtime/fabric-install.json
             e2e/runtime/fabric-certification.json
             e2e/runtime/quilt-install.json
@@ -509,12 +529,12 @@ jobs:
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
       - name: Загрузить утверждённый серверный комплект для временного CI runner
         id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '')
+        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '' || matrix.serverCandidateRun)
         env:
           GH_TOKEN: ${{ github.token }}
           SERVER_RELEASE_TAG: ${{ needs.matrix-plan.outputs.server_tag }}
-          SERVER_CANDIDATE_RUN: ${{ needs.matrix-plan.outputs.server_run }}
-          SERVER_PINS_SHA256: ${{ needs.matrix-plan.outputs.server_sha }}
+          SERVER_CANDIDATE_RUN: ${{ matrix.serverCandidateRun || needs.matrix-plan.outputs.server_run }}
+          SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 || needs.matrix-plan.outputs.server_sha }}
           SERVER_TARGET: ${{ matrix.id }}
         shell: bash
         run: |
@@ -592,6 +612,7 @@ jobs:
             e2e/runtime/vanilla-certification.json
             e2e/runtime/resource-ready-proxy.json
             e2e/runtime/resource-ready-proxy.log
+            e2e/runtime/legacy-menu.log
             e2e/runtime/fabric-install.json
             e2e/runtime/fabric-certification.json
             e2e/runtime/quilt-install.json

@@ -5,12 +5,30 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from observe_loader_native import observe, online, online_tick, verify
+from observe_loader_native import container_rcon, observe, online, online_tick, verify
 from live_join import run_binding
 from staged_matching import file_sha256
 
 
 class LoaderNativeWitnessTests(unittest.TestCase):
+    def test_container_rcon_uses_private_exact_network_and_local_secret(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'fixture.env'
+            password = 'a' * 48
+            path.write_text('LAUNCHER_E2E_RCON_PASSWORD=' + password + '\n')
+            inspect = Mock(return_value=Mock(stdout=json.dumps({'e2e_default': {'IPAddress': '172.18.0.2'}})))
+            rcon = container_rcon('b' * 64, path, inspect)
+            self.assertEqual((rcon.host, rcon.port, rcon.password), ('172.18.0.2', 25575, password))
+            self.assertNotIn(password, repr(inspect.call_args))
+            for network in ({}, {'a': {'IPAddress': '8.8.8.8'}}, {'a': {'IPAddress': '127.0.0.1'}},
+                            {'a': {'IPAddress': '172.18.0.2'}, 'b': {'IPAddress': '172.19.0.2'}}):
+                inspect.return_value.stdout = json.dumps(network)
+                with self.assertRaises(ValueError):
+                    container_rcon('b' * 64, path, inspect)
+            path.write_text('LAUNCHER_E2E_RCON_PASSWORD=weak\n')
+            with self.assertRaises(ValueError):
+                container_rcon('b' * 64, path, inspect)
+
     def test_online_and_advancing_ticks(self):
         proc = Mock(); proc.poll.return_value = None
         query = Mock(side_effect=['The time is 100', 'The time is 124'])

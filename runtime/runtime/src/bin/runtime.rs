@@ -1,6 +1,6 @@
 use runtime::{
     build_launch_plan, certify_vanilla_compatibility_with_connect_mode, check_files, check_files_with_preset, download_missing_files_with_preset, ensure_managed_java, ensure_managed_java_from_distribution, launch_with_timeout_matching_authenticated, load_manifest,
-    resolve_compatibility, verify_manifest_signature, CompatibilityContext, Manifest, MinecraftLaunchCredentials,
+    resolve_compatibility, verify_manifest_signature, CompatibilityContext, Manifest, MinecraftLaunchCredentials, VanillaCompatibilityConnection,
 };
 use serde_json::json;
 use std::{collections::HashMap, env, path::{Path, PathBuf}, process::ExitCode};
@@ -264,9 +264,7 @@ async fn command_certify_vanilla(args: &[String]) -> Result<serde_json::Value, S
         java,
         required_java_major,
         max_runtime_seconds,
-        matching_server,
-        matching_server_port,
-        connect_via_menu,
+        VanillaCompatibilityConnection { matching_server, matching_server_port, connect_via_menu },
     )
     .await?;
     serde_json::to_value(result).map_err(|err| err.to_string())

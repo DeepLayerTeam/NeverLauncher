@@ -106,7 +106,7 @@ export LAUNCHER_RESOLUTION_HEIGHT=480
 export LIBGL_ALWAYS_SOFTWARE=1
 observer_rc=0
 python3 "$ROOT/e2e/scripts/observe_loader_native.py" \
-  --container "$CONTAINER_ID" --profile "$CLIENT_PROFILE_ID" --seconds "$MAX_RUNTIME_SECONDS" \
+  --container "$CONTAINER_ID" --env-file "$ENV_FILE" --profile "$CLIENT_PROFILE_ID" --seconds "$MAX_RUNTIME_SECONDS" \
   --client "$RUNTIME_DIR/loader-native-client.json" --witness "$RUNTIME_DIR/loader-native-witness.json" -- \
   xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
   cargo run --quiet --manifest-path "$ROOT/runtime/runtime/Cargo.toml" --bin runtime -- certify-vanilla \

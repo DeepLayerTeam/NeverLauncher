@@ -139,11 +139,12 @@ def verify_matching_server(
 
 
 class Rcon:
-    """Minecraft Source RCON с аутентификацией каждого подключения через loopback."""
+    """Authenticated Minecraft Source RCON (loopback by default)."""
 
-    def __init__(self, port, password):
+    def __init__(self, port, password, *, host="127.0.0.1"):
         self.port = port
         self.password = password
+        self.host = host
 
     @staticmethod
     def recv_exact(sock, count):
@@ -174,7 +175,7 @@ class Rcon:
         return req, kind, body[8:-2].decode("utf-8", "replace")
 
     def query(self, command_text):
-        with socket.create_connection(("127.0.0.1", self.port), timeout=2) as sock:
+        with socket.create_connection((self.host, self.port), timeout=2) as sock:
             sock.settimeout(3)
             self.send(sock, 5, 3, self.password)
             # Исходный RCON может прислать ответ type=0 до подтверждения аутентификации type=2.

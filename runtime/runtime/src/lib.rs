@@ -876,7 +876,7 @@ pub async fn certify_vanilla_compatibility(
 ) -> Result<VanillaCompatibilityProbeResult, String> {
     certify_vanilla_compatibility_with_connect_mode(
         root, version, java_path, required_java_major, max_runtime_seconds,
-        matching_server, matching_server_port, false,
+        VanillaCompatibilityConnection { matching_server, matching_server_port, connect_via_menu: false },
     ).await
 }
 
@@ -897,6 +897,13 @@ fn legacy_menu_connect_is_scoped_to_exact_loopback_versions() {
     assert!(!legacy_menu_connect_allowed("1.17", None, None));
 }
 
+/// Endpoint and connection mode for an isolated compatibility probe.
+pub struct VanillaCompatibilityConnection {
+    pub matching_server: Option<String>,
+    pub matching_server_port: Option<u16>,
+    pub connect_via_menu: bool,
+}
+
 /// The three affected legacy clients can initialize their direct-connect screen
 /// before resources are ready. The isolated Linux CI harness can instead use
 /// the real multiplayer menu, with the same loopback endpoint and server witness.
@@ -907,10 +914,9 @@ pub async fn certify_vanilla_compatibility_with_connect_mode(
     java_path: String,
     required_java_major: u32,
     max_runtime_seconds: u64,
-    matching_server: Option<String>,
-    matching_server_port: Option<u16>,
-    connect_via_menu: bool,
+    connection: VanillaCompatibilityConnection,
 ) -> Result<VanillaCompatibilityProbeResult, String> {
+    let VanillaCompatibilityConnection { matching_server, matching_server_port, connect_via_menu } = connection;
     if connect_via_menu && !legacy_menu_connect_allowed(version, matching_server.as_deref(), matching_server_port) {
         return Err("Подключение через меню допускается только для изолированной сертификации Linux Vanilla 1.16.4/1.16.5/1.17 на loopback".to_string());
     }

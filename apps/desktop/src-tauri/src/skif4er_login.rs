@@ -264,7 +264,19 @@ mod tests {
             assert!(!response.contains("private-code"));
         }
         assert_eq!(task.await.unwrap().unwrap().as_str(), "private-code");
-        assert!(tokio::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port)).await.is_err());
+        // The callback task has consumed the only valid code and dropped the
+        // listener. Concurrent fork/exec on Darwin can briefly retain the
+        // underlying descriptor. Require actual refusal, within a hard limit.
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                match tokio::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port)).await {
+                    Err(err) if err.kind() == std::io::ErrorKind::ConnectionRefused => break,
+                    Err(err) => panic!("unexpected callback socket error: {err}"),
+                    Ok(socket) => drop(socket),
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }).await.expect("one-shot callback listener must close");
     }
     #[test] fn validates_origin_and_callback() {
         let state = "abcdefghijklmnopqrstuvwxyz1234567890";

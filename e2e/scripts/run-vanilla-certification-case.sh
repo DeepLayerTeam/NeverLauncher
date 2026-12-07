@@ -136,8 +136,9 @@ if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^(1\.16\.[45]|1\.17)$ ]];
     python3 "$ROOT/e2e/scripts/connect_legacy_vanilla_menu.py" \
     --root "$RUNTIME_DIR/materialized-client" --version "$MINECRAFT_VERSION" \
     --port "$LIVE_JOIN_SERVER_PORT" --proxy "$RUNTIME_DIR/resource-ready-proxy.json" \
-    --seconds "$MAX_RUNTIME_SECONDS" -- "$RUNTIME_BIN" "${client_args[@]}" \
-    --connect-via-menu true > "$RUNTIME_DIR/vanilla-certification.json"
+    --seconds "$MAX_RUNTIME_SECONDS" --output "$RUNTIME_DIR/vanilla-certification.json" \
+    -- "$RUNTIME_BIN" "${client_args[@]}" --connect-via-menu true \
+    > "$RUNTIME_DIR/legacy-menu.log" 2>&1
 else
   certification_run_client "$TARGET_OS" "$RUNTIME_BIN" "$RUNTIME_DIR/vanilla-certification.json" "${client_args[@]}"
 fi
