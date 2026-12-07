@@ -9263,61 +9263,61 @@
         {
           "category": "postgresql-sql-dialect",
           "line": 1021,
-          "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" expect=\"$4\""
+          "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" expect=\"$4\" runtime_id=\"${5:-}\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1032,
+          "line": 1035,
           "evidence": "# PostgreSQL, подписанные зарегистрированным узлом Paper. Все должны отклоняться ДО"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1035,
+          "line": 1038,
           "evidence": "local case_id=\"$1\" reported_uuid=\"$2\" reported_username=\"$3\" reported_project=\"$4\" reported_profile=\"$5\" reported_channel=\"$6\" reported_server=\"$7\" expected_reason=\"$8\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1073,
+          "line": 1076,
           "evidence": "redemption_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT ticket_version,issued_identity_epoch,(issued_key_fingerprint=redeemed_key_fingerprint)::text,redeemed_identity_epoch,length("
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1138,
+          "line": 1141,
           "evidence": "local kind=\"$1\" log"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1147,
+          "line": 1150,
           "evidence": "local stage=\"$1\" manifest=\"$2\" before_allowed before_joined after_allowed after_joined"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1214,
+          "line": 1227,
           "evidence": "handoff_state=\"$(psql \"$DB_DSN\" -AtF '|' -qc \"SELECT status,(source_node_id='velocity-e2e-p3')::text,(target_node_id='paper-e2e-p3')::text,length(redeemed_nonce_hash),(consumed_at "
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1219,
+          "line": 1232,
           "evidence": "jq -e '.data.sourceOfTruth == \"postgresql\" and .data.mode == \"runtime-learned-zero-patch\" and ([.data.items[] | select(.sourceNodeId == \"velocity-e2e-p3\" and .targetNodeId == \"pape"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1223,
+          "line": 1236,
           "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" service=\"$4\" port=\"$5\" join_body allow_before deny_before"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 1287,
+          "line": 1300,
           "evidence": "local id=\"$1\" key=\"$2\" plugin_sha=\"$3\" service=\"$4\" port=\"$5\""
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1330,
+          "line": 1343,
           "evidence": "jq -e '.data.protocolVersion == 3 and .data.summary.protocolVersion == 3 and .data.supportedProtocolVersions == [3,2] and .data.summary.supportedProtocolVersions == [3,2] and .data"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 1334,
+          "line": 1347,
           "evidence": "(( serverbridge_nodes \u003e= required_nodes )) || { echo \"[e2e] не найдены ожидаемые узлы PostgreSQL ServerBridge\" \u003e\u00262; exit 1; }"
         }
       ]
@@ -9627,13 +9627,13 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 80,
-          "evidence": "local key=\"$1\" node_id=\"$2\" method=\"$3\" url=\"$4\" body=\"$5\" out=\"$6\""
+          "line": 86,
+          "evidence": "local key=\"$1\" node_id=\"$2\" method=\"$3\" url=\"$4\" body=\"$5\" out=\"$6\" runtime_id=\"${7:-}\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 93,
-          "evidence": "body_hash=\"$(printf '%s' \"$body\" | sha256sum | awk '{print $1}')\""
+          "line": 99,
+          "evidence": "body_hash=\"$(printf '%s' \"$body\" | sha256sum | awk '{print $1}')\" || return 1"
         }
       ]
     },
@@ -9677,57 +9677,67 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 45,
+          "line": 66,
+          "evidence": "body = r'''source \"$1\""
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 68,
+          "evidence": "serverbridge_node_signed_request \"$2\" velocity-e2e-p3 POST \"$3\" \"$body\" \"$4\" \"$5\"'''"
+        },
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 119,
           "evidence": "result = shell('''ROOT=\"$1\"; mode=\"$2\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 87,
+          "line": 161,
           "evidence": "result = shell('YGGDRASIL_RSA_KEY=\"$1\"\\n' + generation +"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 127,
+          "line": 201,
           "evidence": "body = 'API=\"$1\"; VERSION=\"$2\"; YGGDRASIL_PUBLIC_KEY=\"$3\"; E2E_USER_AGENT=regression\\n' + preflight"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 156,
+          "line": 230,
           "evidence": "body = ('ROOT=\"$1\"; RUNTIME_DIR=\"$2\"; DB_DSN=fixture; ADMIN_EMAIL=admin@launcher.local; '"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 157,
+          "line": 231,
           "evidence": "'psql() { local sql; sql=$(cat); [[ \"$*\" == *\"fixture_uuid='+expected+'\"* \u0026\u0026 \"$sql\" == *\"INSERT INTO minecraft_profiles\"* ]] || return 7; printf \"%s\\n\" \"$3\"; };\\n')"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 161,
+          "line": 235,
           "evidence": "check = body.replace('\"$3\"; };', '\"'+returned+'\"; };')"
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 171,
+          "line": 245,
           "evidence": "# fixture output is accepted as proof of a real PostgreSQL server."
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 172,
+          "line": 246,
           "evidence": "fixture = r'''API=http://test; ACCESS_TOKEN=fixture; DB_DSN=fixture; mode=\"$1\"; work=\"$2\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 173,
+          "line": 247,
           "evidence": "build_join_body() { printf '%s' \"$1\"; }"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 175,
+          "line": 249,
           "evidence": "case \"$1\" in"
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 207,
+          "line": 281,
           "evidence": "fixture = r'''PLAYER_USERNAME=E2EOwner; mode=\"$1\"; work=\"$2\""
         }
       ]

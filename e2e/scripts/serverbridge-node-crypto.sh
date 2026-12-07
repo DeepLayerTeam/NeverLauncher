@@ -76,32 +76,48 @@ PY
   printf '%s\n' "$signature"
 }
 
+# The v3 fixture uses the same node key and current runtime ID as the actual
+# registered plugin, never a fabricated heartbeat or a downgraded signature.
+serverbridge_v3_features() {
+  printf '%s\n' '["protocol.capability-negotiation","protocol.feature-flags","topology.routing-v2","session.player-lifecycle-v3","security.protocol-v3-signing-domain","security.capability-downgrade-protection","security.command-signatures-v3","security.event-signatures-v3","security.runtime-instance-binding-v3","security.online-key-rotation-v1"]'
+}
+
 serverbridge_node_signed_request() {
-  local key="$1" node_id="$2" method="$3" url="$4" body="$5" out="$6"
-  local timestamp nonce target body_hash canonical signature
-  timestamp="$(date +%s)"
-  nonce="$(python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(24)).decode().rstrip("="))')"
-  target="$(python3 - "$url" <<'PY'
+  local key="$1" node_id="$2" method="$3" url="$4" body="$5" out="$6" runtime_id="${7:-}"
+  local timestamp nonce target body_hash canonical signature fingerprint profile digest encoded_node
+  timestamp="$(date +%s)" || return 1
+  nonce="$(python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(24)).decode().rstrip("="))')" || return 1
+  target="$(python3 - "$url" <<'PYURL'
 import sys, urllib.parse
 u = urllib.parse.urlsplit(sys.argv[1])
 t = u.path or "/"
 if u.query:
     t += "?" + u.query
 print(t)
-PY
-)"
-  body_hash="$(printf '%s' "$body" | sha256sum | awk '{print $1}')"
-  canonical="$(printf 'Launcher-ServerBridge-Node-v1\n%s\n%s\n%s\n%s\n%s\n%s' "$node_id" "${method^^}" "$target" "$timestamp" "$nonce" "$body_hash")"
-  signature="$(serverbridge_node_sign "$key" "$canonical")"
-
+PYURL
+)" || return 1
+  body_hash="$(printf '%s' "$body" | sha256sum | awk '{print $1}')" || return 1
+  fingerprint="$(serverbridge_node_public "$key" | python3 -c 'import base64,hashlib,sys; s=sys.stdin.read().strip(); d=base64.urlsafe_b64decode(s+"="*((4-len(s)%4)%4)); assert len(d)==32; print(hashlib.sha256(d).hexdigest())')" || return 1
+  local extra=()
+  if [[ -n "$runtime_id" ]]; then
+    [[ "$runtime_id" =~ ^[0-9a-f]{64}$ ]] || return 1
+    profile=serverbridge3-security-01912
+    digest="$(serverbridge_v3_features | python3 -c 'import json,sys,hashlib; fs=sorted(f for f in json.load(sys.stdin) if f.startswith("security.")); assert len(fs)==6; print(hashlib.sha256("\n".join(["Launcher-ServerBridge-Protocol-v3","capabilities","3","serverbridge3-security-01912",*fs]).encode()).hexdigest())')" || return 1
+    encoded_node="$(python3 -c 'import base64,sys; print(base64.urlsafe_b64encode(sys.argv[1].encode()).decode().rstrip("="))' "$node_id")" || return 1
+    canonical="$(printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' Launcher-ServerBridge-Protocol-v3 node-request 3 "$profile" "$encoded_node" "$fingerprint" "${method^^}" "$target" "$timestamp" "$nonce" "$runtime_id" "$digest" "$body_hash")"
+    extra=(-H 'X-Launcher-Protocol-Version: 3' -H "X-Launcher-Security-Profile: $profile" -H "X-Launcher-Runtime-Id: $runtime_id" -H "X-Launcher-Capability-Digest: $digest")
+  else
+    canonical="$(printf 'Launcher-ServerBridge-Node-v1\n%s\n%s\n%s\n%s\n%s\n%s' "$node_id" "${method^^}" "$target" "$timestamp" "$nonce" "$body_hash")"
+  fi
+  signature="$(serverbridge_node_sign "$key" "$canonical")" || return 1
   local args=(-sS -o "$out" -w '%{http_code}' -X "${method^^}"
     -H "X-Launcher-Node-Id: $node_id"
-    -H "X-Launcher-Node-Key-Fingerprint: $(serverbridge_node_public "$key" | python3 -c 'import base64,hashlib,sys; s=sys.stdin.read().strip(); d=base64.urlsafe_b64decode(s+"="*((4-len(s)%4)%4)); print(hashlib.sha256(d).hexdigest())')"
+    -H "X-Launcher-Node-Key-Fingerprint: $fingerprint"
     -H "X-Launcher-Node-Timestamp: $timestamp"
     -H "X-Launcher-Node-Nonce: $nonce"
     -H "X-Launcher-Node-Signature: $signature")
   if [[ -n "$body" ]]; then
     args+=(-H 'Content-Type: application/json' --data-binary "$body")
   fi
-  curl "${args[@]}" "$url"
+  curl "${args[@]}" "${extra[@]}" "$url"
 }

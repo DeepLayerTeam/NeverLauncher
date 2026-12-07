@@ -31,6 +31,80 @@ def policy(script):
 
 
 class MinecraftE2ETrustTests(unittest.TestCase):
+    def test_v3_handoff_request_is_runtime_bound_and_cryptographically_signed(self):
+        import base64
+        import hashlib
+        requests = []
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                requests.append((self.path, dict(self.headers.items()),
+                                 self.rfile.read(int(self.headers['Content-Length']))))
+                self.send_response(201)
+                self.end_headers()
+                self.wfile.write(b'{}')
+            def log_message(self, *_):
+                pass
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key, public = root/'key.pem', root/'public.pem'
+            subprocess.run(['openssl', 'genpkey', '-algorithm', 'ED25519', '-out', str(key)], check=True)
+            subprocess.run(['openssl', 'pkey', '-in', str(key), '-pubout', '-out', str(public)], check=True)
+            der = subprocess.check_output(['openssl', 'pkey', '-pubin', '-in', str(public), '-outform', 'DER'])
+            fingerprint = hashlib.sha256(der[-32:]).hexdigest()
+            features = sorted(('security.protocol-v3-signing-domain', 'security.capability-downgrade-protection',
+                               'security.command-signatures-v3', 'security.event-signatures-v3',
+                               'security.runtime-instance-binding-v3', 'security.online-key-rotation-v1'))
+            domain = 'Launcher-ServerBridge-Protocol-v3'
+            profile = 'serverbridge3-security-01912'
+            digest = hashlib.sha256('\n'.join([domain, 'capabilities', '3', profile, *features]).encode()).hexdigest()
+            runtime_id = 'a' * 64
+            with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    url = f'http://127.0.0.1:{server.server_port}/api/v1/server-bridge/handoff?test=1'
+                    body = r'''source "$1"
+                    body="$(jq -cn --argjson features "$(serverbridge_v3_features)" '{protocolVersion:3,features:$features,username:"E2EOwner",targetServer:"paper-e2e-p3",sessionCorrelationId:("b"*64)}')"
+                    serverbridge_node_signed_request "$2" velocity-e2e-p3 POST "$3" "$body" "$4" "$5"'''
+                    for runtime, success in ((runtime_id, True), (runtime_id, True), ('bad', False), ('', True)):
+                        result = shell(body, str(HERE/'serverbridge-node-crypto.sh'), str(key), url, str(root/'reply.json'), runtime)
+                        self.assertEqual(result.returncode == 0, success, result.stderr)
+                        if success:
+                            self.assertEqual(result.stdout, '201')
+                    self.assertEqual(len(requests), 3)
+                finally:
+                    server.shutdown(); thread.join(timeout=3)
+            nonces = set()
+            for i, (path, headers, raw) in enumerate(requests):
+                h = {k.lower(): v for k,v in headers.items()}
+                self.assertEqual(h['x-launcher-node-key-fingerprint'], fingerprint)
+                nonce = h['x-launcher-node-nonce']
+                self.assertNotIn(nonce, nonces); nonces.add(nonce)
+                hash_body = hashlib.sha256(raw).hexdigest()
+                if i < 2:
+                    self.assertEqual(h['x-launcher-protocol-version'], '3')
+                    self.assertEqual(h['x-launcher-security-profile'], profile)
+                    self.assertEqual(h['x-launcher-runtime-id'], runtime_id)
+                    self.assertEqual(h['x-launcher-capability-digest'], digest)
+                    data = json.loads(raw)
+                    self.assertTrue(set(features) <= set(data['features']))
+                    self.assertTrue({'topology.routing-v2','session.player-lifecycle-v3'} <= set(data['features']))
+                    canonical = '\n'.join([domain, 'node-request', '3', profile,
+                        base64.urlsafe_b64encode(b'velocity-e2e-p3').decode().rstrip('='), fingerprint, 'POST', path,
+                        h['x-launcher-node-timestamp'], nonce, runtime_id, digest, hash_body])
+                else:
+                    self.assertNotIn('x-launcher-security-profile', h)
+                    canonical = '\n'.join(['Launcher-ServerBridge-Node-v1', 'velocity-e2e-p3', 'POST', path,
+                                          h['x-launcher-node-timestamp'], nonce, hash_body])
+                signed, sig = root/'canonical', root/'sig'
+                signed.write_text(canonical)
+                encoded = h['x-launcher-node-signature']
+                sig.write_bytes(base64.urlsafe_b64decode(encoded + '='*((4-len(encoded)%4)%4)))
+                verify = ['openssl','pkeyutl','-verify','-rawin','-pubin','-inkey',str(public),'-in',str(signed),'-sigfile',str(sig)]
+                self.assertEqual(subprocess.run(verify, capture_output=True).returncode, 0)
+                signed.write_text(canonical + ' ')
+                self.assertNotEqual(subprocess.run(verify, capture_output=True).returncode, 0)
+
     def test_native_build_requires_both_sibling_executables_before_upload(self):
         start = SCRIPT.index('RUNTIME_TARGET_DIR=')
         end = SCRIPT.index('readonly RUNTIME_BIN GUARD_BIN', start) + len('readonly RUNTIME_BIN GUARD_BIN')

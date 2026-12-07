@@ -1029,8 +1029,8 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "200582a16fda1c0ebb1b7fdc11bc966eff0b0f24771871c883b677926ee09bcb",
-      "size": 1387755
+      "sha256": "afdaf90dfb2ef749494dc5ee749be94680457a12f97ba56c4cb34fa589737dba",
+      "size": 1388163
     },
     "e2e/docker-compose.federation-e2e.yml": {
       "sha256": "8fdac8ce7cafccf477dee1df7906c3f379d1531f5ef574a760b1334a32b675ea",
@@ -1149,8 +1149,8 @@
       "size": 13156
     },
     "e2e/scripts/run-minecraft-e2e.sh": {
-      "sha256": "3e4449b08c8c1d188a32d2b97be6c124f8030e4063a3fcfbdd1467f3d77ae3d0",
-      "size": 97974
+      "sha256": "cc49295154ccae5056f6448a8ea5efcdb2cd9e57bb4a65c46c6d874e17ce2f7c",
+      "size": 100117
     },
     "e2e/scripts/run-one-time-join-ticket-migration-e2e.sh": {
       "sha256": "3a60f2d1de9b90bf42628fb5ca8c19457e8a21f76544a25fb727976a96379e62",
@@ -1187,6 +1187,10 @@
     "e2e/scripts/seal_fabric_remap.py": {
       "sha256": "669e08408e874f69f90aa9292a89a9091ae12d51983812ea34a372a9aebeece5",
       "size": 8853
+    },
+    "e2e/scripts/serverbridge-node-crypto.sh": {
+      "sha256": "20830ce81188206da13b570423a4391468f415885076ceeefc0c7a40ea880a5a",
+      "size": 6517
     },
     "e2e/scripts/staged_matching.py": {
       "sha256": "c83d2ee831f11662bdfafd15ee5fb935dda622a9b648004c304109d6e0623249",
@@ -1229,8 +1233,8 @@
       "size": 4537
     },
     "e2e/scripts/test_minecraft_e2e_trust.py": {
-      "sha256": "a1f43c426a8c5c16c195d2975a9583a30f548a49c76a3888cbeba39a536cce98",
-      "size": 15522
+      "sha256": "421d5e3ec8f792b3ea99a6f4ade0cdb43a1d2947ea884603c81a9011e2f0c832",
+      "size": 20656
     },
     "e2e/scripts/test_observe_loader_native.py": {
       "sha256": "0accd2165492bee286135cd4c4b9d96a051ecd80afaa418de613c41e18a8047a",
@@ -1401,8 +1405,8 @@
       "size": 19497
     },
     "runtime/runtime/src/lib.rs": {
-      "sha256": "a6b377cf59d463bddc2855df6a0f3ef375647f0ef3e36a058359f1e68a32e722",
-      "size": 152702
+      "sha256": "33f7b1968897408f11b1c1b883b7ba4b1a3c66e867850fd29528283c4e032c81",
+      "size": 156908
     },
     "runtime/runtime/src/transactional_release.rs": {
       "sha256": "ede6ee3701dc3b7144adb8b152a67e885d808749b379a0cf9f35fe3ff522a6a7",
@@ -1653,8 +1657,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "7e51edcdfdf1678ca8f4c32d7415bbe2f3f77a3f39b646e5a1c87962dc778fd0",
-      "size": 14528
+      "sha256": "8e4487acfe9a7cc6d11b4f0539c04bb42b2554721ea3078538f682ab34fa5db4",
+      "size": 14575
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

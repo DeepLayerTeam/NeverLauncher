@@ -1426,6 +1426,10 @@ pub(crate) async fn create_launch_plan_with_credentials(manifest: &Manifest, roo
         }
         let classpath_entries = resolution.classpath.iter().map(|path| safe_join(root, path).map(|value| value.to_string_lossy().to_string())).collect::<Result<Vec<_>, _>>()?;
         let mut jvm_args = resolution.jvm_args;
+        // ModLauncher metadata may select a bootstrap module path while
+        // retaining a main class. Lift it into the structured plan before
+        // appending publisher arguments, which still may not set any path.
+        let modulepath_entries = extract_compatibility_modulepath(&mut jvm_args, &classpath_entries)?;
         jvm_args.extend(manifest.runtime.jvm_args.clone());
         let mut game_args = resolution.game_args;
         game_args.extend(manifest.minecraft.game_args.clone());
@@ -1434,7 +1438,7 @@ pub(crate) async fn create_launch_plan_with_credentials(manifest: &Manifest, roo
             working_directory: game_dir.to_string_lossy().to_string(),
             main_class: resolution.main_class,
             classpath_entries,
-            modulepath_entries: Vec::new(),
+            modulepath_entries,
             main_module: String::new(),
             environment_allowlist: Vec::new(),
             restrict_java_environment: false,
@@ -1690,7 +1694,9 @@ fn tokio_path_exists119(path: &Path) -> bool { std::fs::metadata(path).is_ok() }
 
 fn redacted_command_preview119(plan: &LaunchPlan, access_token: Option<&str>) -> String {
     let cp = if plan.classpath_entries.is_empty() { String::new() } else { format!("-cp {} ", join_classpath(&plan.classpath_entries)) };
-    let entry = if plan.main_module.is_empty() { format!("{}{}", cp, plan.main_class) } else { format!("{}--module-path {} -m {}", cp, join_classpath(&plan.modulepath_entries), plan.main_module) };
+    let mp = if plan.modulepath_entries.is_empty() { String::new() } else { format!("--module-path {} ", join_classpath(&plan.modulepath_entries)) };
+    let target = if plan.main_module.is_empty() { plan.main_class.clone() } else { format!("-m {}", plan.main_module) };
+    let entry = format!("{cp}{mp}{target}");
     let raw = format!("{} {} {} {}", plan.java_executable, plan.jvm_args.join(" "), entry, plan.game_args.join(" "));
     match access_token.filter(|v| !v.is_empty()) { Some(token) => raw.replace(token, "[REDACTED]"), None => raw }
 }
@@ -1811,6 +1817,44 @@ fn validate_memory_arguments_0223(mem: &MemoryInfo, args: &[String]) -> Result<(
     Ok(())
 }
 
+// The compatibility resolver has already substituted the installed library
+// directory. Accept only individual JARs present in its resolved classpath;
+// no directories, wildcards, external paths, or repeated path switches.
+// verify_launch_inputs_0227 then verifies their signed hashes and symlink
+// ancestry together with the version metadata immediately before launch.
+fn extract_compatibility_modulepath(args: &mut Vec<String>, classpath: &[String]) -> Result<Vec<String>, String> {
+    let mut remaining = Vec::new();
+    let mut modulepath = Vec::new();
+    let mut iter = args.iter();
+    let mut seen_switch = false;
+    while let Some(arg) = iter.next() {
+        let value = match arg.as_str() {
+            "-p" | "--module-path" => Some(iter.next().ok_or("Отсутствует значение module-path")?.as_str()),
+            _ => arg.strip_prefix("--module-path="),
+        };
+        if let Some(value) = value {
+            if seen_switch || value.is_empty() {
+                return Err("Пустой или повторный module-path в метаданных".into());
+            }
+            seen_switch = true;
+            for path in std::env::split_paths(value) {
+                let resolved = classpath.iter().find(|item| Path::new(item.as_str()) == path.as_path())
+                    .filter(|item| item.to_ascii_lowercase().ends_with(".jar"))
+                    .ok_or_else(|| format!("Неразрешённый JAR module-path: {}", path.display()))?;
+                if modulepath.contains(resolved) {
+                    return Err("Повторный JAR module-path".into());
+                }
+                modulepath.push(resolved.clone());
+            }
+            if modulepath.is_empty() { return Err("Пустой module-path в метаданных".into()); }
+        } else {
+            remaining.push(arg.clone());
+        }
+    }
+    *args = remaining;
+    Ok(modulepath)
+}
+
 fn apply_explicit_paths_0223(m: &Manifest, root: &Path, plan: &mut LaunchPlan) -> Result<(), String> {
     let launch = &m.runtime.launch;
     for name in launch.classpath_entries.iter().chain(launch.modulepath_entries.iter()) {
@@ -1821,7 +1865,12 @@ fn apply_explicit_paths_0223(m: &Manifest, root: &Path, plan: &mut LaunchPlan) -
     if !launch.classpath_entries.is_empty() {
         plan.classpath_entries = launch.classpath_entries.iter().map(|v| safe_join(root, v).map(|p| p.to_string_lossy().to_string())).collect::<Result<Vec<_>, _>>()?;
     }
-    plan.modulepath_entries = launch.modulepath_entries.iter().map(|v| safe_join(root, v).map(|p| p.to_string_lossy().to_string())).collect::<Result<Vec<_>, _>>()?;
+    if !launch.modulepath_entries.is_empty() {
+        if !plan.modulepath_entries.is_empty() {
+            return Err("Явный modulepath не может переопределять путь из метаданных совместимости".into());
+        }
+        plan.modulepath_entries = launch.modulepath_entries.iter().map(|v| safe_join(root, v).map(|p| p.to_string_lossy().to_string())).collect::<Result<Vec<_>, _>>()?;
+    }
     plan.main_module = launch.main_module.clone();
     if !plan.main_module.is_empty() && launch.classpath_entries.is_empty() {
         // Модули не должны незаметно возвращаться в старый classpath.
@@ -2506,6 +2555,32 @@ mod tests {
         std::fs::create_dir_all(&isolated).expect("создать каталог нативных библиотек");
         assert_eq!(platform_natives_directory(&root).await, isolated);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn compatibility_modulepath_requires_resolved_jars_and_keeps_other_arguments() {
+        let libs = vec!["libraries/bootstrap.jar".to_string(), "libraries/secure.jar".to_string()];
+        for switch in ["-p", "--module-path"] {
+            let mut args = vec!["-Dexample=true".into(), switch.into(), join_classpath(&libs), "--add-modules".into(), "ALL-MODULE-PATH".into()];
+            assert_eq!(extract_compatibility_modulepath(&mut args, &libs).unwrap(), libs);
+            assert_eq!(args, vec!["-Dexample=true", "--add-modules", "ALL-MODULE-PATH"]);
+        }
+        let mut equals = vec![format!("--module-path={}", join_classpath(&libs))];
+        assert_eq!(extract_compatibility_modulepath(&mut equals, &libs).unwrap(), libs);
+        assert!(equals.is_empty());
+        for mut args in [
+            vec!["-p".into()],
+            vec!["-p".into(), "".into()],
+            vec!["-p".into(), "libraries/../outside.jar".into()],
+            vec!["-p".into(), "libraries/*".into()],
+            vec!["-p".into(), join_classpath(&[libs[0].clone(), libs[0].clone()])],
+            vec!["-p".into(), libs[0].clone(), "--module-path".into(), libs[1].clone()],
+        ] {
+            assert!(extract_compatibility_modulepath(&mut args, &libs).is_err());
+        }
+        // Raw publisher/component overrides are still rejected by the normal gate.
+        let mem = MemoryInfo { minimum_mb: 0, recommended_mb: 0, maximum_mb: 0 };
+        assert!(validate_memory_arguments_0223(&mem, &["-p".into(), libs[0].clone()]).is_err());
     }
 
     #[test]

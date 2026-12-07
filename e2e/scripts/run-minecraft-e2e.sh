@@ -1018,10 +1018,13 @@ printf '[e2e] создание реального сеанса Launcher и по�
 json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$(build_join_body paper-e2e-p3)" > "$RUNTIME_DIR/join-paper-real-client.json"
 jq -e '.data.oneTime == true and .data.ticketVersion == 2 and (.data.ticketId | startswith("jt_")) and .data.join.issuedIdentityEpoch >= 1 and (.data.join.issuedKeyFingerprint | length) == 64' "$RUNTIME_DIR/join-paper-real-client.json" >/dev/null
 validate_join() {
-  local id="$1" key="$2" plugin_sha="$3" expect="$4"
+  local id="$1" key="$2" plugin_sha="$3" expect="$4" runtime_id="${5:-}"
   local out="$RUNTIME_DIR/validate-${id}-${expect}.json" code body
   body="$(jq -cn --arg id "$id" --arg username "$PLAYER_USERNAME" --arg project "e2e-project" --arg profile "$PROFILE_ID" --arg version "$VERSION" --arg sha "$plugin_sha" --arg channel "$E2E_CHANNEL" '{protocolVersion:2,serverId:$id,username:$username,projectId:$project,profileId:$profile,channel:$channel,pluginVersion:$version,pluginSha256:$sha}')"
-  code="$(serverbridge_node_signed_request "$key" "$id" POST "$API/api/v1/server-bridge/validate-join" "$body" "$out")"
+  if [[ -n "$runtime_id" ]]; then
+    body="$(jq -ce --argjson features "$(serverbridge_v3_features)" --arg uuid "$PLAYER_AUTHORIZED_UUID" '.protocolVersion=3 | .features=$features | .uuid=$uuid' <<<"$body")" || return 1
+  fi
+  code="$(serverbridge_node_signed_request "$key" "$id" POST "$API/api/v1/server-bridge/validate-join" "$body" "$out" "$runtime_id")" || return 1
   if [[ "$expect" == allow ]]; then
     [[ "$code" == 200 ]] && jq -e '.data.allowed == true and (.data.nodeKeyFingerprint|length)==64 and .data.identityEpoch >= 1' "$out" >/dev/null
   else
@@ -1203,14 +1206,24 @@ fi
 
 if [[ "$MODE" == "full" ]]; then
   printf '[e2e] проверка прокси без изменений → одноразовая передача Backend и топология, обнаруженная при выполнении\n'
+  # These are the current runtime identities established by real signed
+  # plugin heartbeats, not synthetic registration or direct DB mutations.
+  wait_bridge_routable velocity velocity-e2e-p3
+  wait_bridge_routable paper paper-e2e-p3
+  velocity_runtime="$(psql "$DB_DSN" -Atqc "SELECT runtime_id FROM server_bridge_nodes_v2 WHERE id='velocity-e2e-p3' AND status='active' AND protocol_version=3 AND runtime_epoch>0")"
+  paper_runtime="$(psql "$DB_DSN" -Atqc "SELECT runtime_id FROM server_bridge_nodes_v2 WHERE id='paper-e2e-p3' AND status='active' AND protocol_version=3 AND runtime_epoch>0")"
+  [[ "$velocity_runtime" =~ ^[0-9a-f]{64}$ && "$paper_runtime" =~ ^[0-9a-f]{64}$ ]] || exit 1
   json_post "$API/api/v1/session/join" "$ACCESS_TOKEN" "$(build_join_body velocity-e2e-p3)" > "$RUNTIME_DIR/join-velocity-handoff-source.json"
-  validate_join velocity-e2e-p3 "$VELOCITY_NODE_KEY" "$VELOCITY_BRIDGE_SHA" allow
-  handoff_body="$(jq -cn --arg username "$PLAYER_USERNAME" --arg target "paper-e2e-p3" '{protocolVersion:2,username:$username,targetServer:$target}')"
-  handoff_code="$(serverbridge_node_signed_request "$VELOCITY_NODE_KEY" velocity-e2e-p3 POST "$API/api/v1/server-bridge/handoff" "$handoff_body" "$RUNTIME_DIR/handoff-velocity-paper.json")"
+  correlation="$(jq -er '.data.join | select(.protocolVersion == 3) | .sessionCorrelationId | select(type=="string" and test("^[0-9a-f]{64}$"))' "$RUNTIME_DIR/join-velocity-handoff-source.json")"
+  validate_join velocity-e2e-p3 "$VELOCITY_NODE_KEY" "$VELOCITY_BRIDGE_SHA" allow "$velocity_runtime"
+  jq -e --arg c "$correlation" '.data.sessionCorrelationId == $c and .data.sessionLifecycle == "active" and .data.authorization == "direct-ticket"' "$RUNTIME_DIR/validate-velocity-e2e-p3-allow.json" >/dev/null
+  handoff_body="$(jq -cn --arg username "$PLAYER_USERNAME" --arg target "paper-e2e-p3" --arg correlation "$correlation" --argjson features "$(serverbridge_v3_features)" '{protocolVersion:3,features:$features,username:$username,targetServer:$target,sessionCorrelationId:$correlation}')"
+  handoff_code="$(serverbridge_node_signed_request "$VELOCITY_NODE_KEY" velocity-e2e-p3 POST "$API/api/v1/server-bridge/handoff" "$handoff_body" "$RUNTIME_DIR/handoff-velocity-paper.json" "$velocity_runtime")"
   [[ "$handoff_code" == 201 ]] || { echo "[e2e] ожидался HTTP 201 для передачи сеанса, получено: $handoff_code" >&2; cat "$RUNTIME_DIR/handoff-velocity-paper.json" >&2; exit 1; }
-  jq -e '.data.status == "handoff-created" and .data.oneTime == true and (.data.handoffId | startswith("ho_")) and .data.sourceNodeId == "velocity-e2e-p3" and .data.targetNodeId == "paper-e2e-p3"' "$RUNTIME_DIR/handoff-velocity-paper.json" >/dev/null
-  validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" allow
-  validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" deny
+  jq -e --arg c "$correlation" --arg source "$velocity_runtime" --arg target "$paper_runtime" '.data.status == "handoff-created" and .data.protocolVersion == 3 and .data.oneTime == true and (.data.handoffId | startswith("ho_")) and .data.sourceNodeId == "velocity-e2e-p3" and .data.targetNodeId == "paper-e2e-p3" and .data.sessionCorrelationId == $c and .data.sourceRuntimeId == $source and .data.targetRuntimeId == $target and .data.sourceRuntimeEpoch > 0 and .data.targetRuntimeEpoch > 0 and .data.transferSequence > 0' "$RUNTIME_DIR/handoff-velocity-paper.json" >/dev/null
+  validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" allow "$paper_runtime"
+  jq -e --arg c "$correlation" '.data.sessionCorrelationId == $c and .data.authorization == "proxy-handoff" and .data.transferSequence > 0 and .data.trustIntegrityRechecked == true' "$RUNTIME_DIR/validate-paper-e2e-p3-allow.json" >/dev/null
+  validate_join paper-e2e-p3 "$PAPER_NODE_KEY" "$PAPER_BRIDGE_SHA" deny "$paper_runtime"
   handoff_state="$(psql "$DB_DSN" -AtF '|' -qc "SELECT status,(source_node_id='velocity-e2e-p3')::text,(target_node_id='paper-e2e-p3')::text,length(redeemed_nonce_hash),(consumed_at IS NOT NULL)::text FROM server_bridge_handoffs_v2 WHERE username_normalized=lower('$PLAYER_USERNAME') ORDER BY created_at DESC LIMIT 1")"
   [[ "$handoff_state" == consumed\|true\|true\|64\|true ]] || { echo "[e2e] неверное состояние использованного билета передачи сеанса: $handoff_state" >&2; exit 1; }
   topology_count="$(psql "$DB_DSN" -Atqc "SELECT count(*) FROM server_bridge_topology_edges_v2 WHERE source_node_id='velocity-e2e-p3' AND target_node_id='paper-e2e-p3' AND status='active'")"
