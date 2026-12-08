@@ -60,10 +60,19 @@ class LegacyMenuTests(unittest.TestCase):
         self.assertEqual(cmd.call_args_list[3].args, ('mousemove', '--window', '12345', '427', '100', 'click', '--repeat', '2', '--delay', '100', '1'))
 
     def test_legacy_116_uses_explicit_join_button(self):
-        with patch.object(menu, 'xdotool', side_effect=['WIDTH=854\nHEIGHT=480', '', '', '', '']) as cmd, patch.object(menu.time, 'sleep'):
+        with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'):
             menu.navigate('12345', '1.16.5')
-        self.assertEqual(cmd.call_args_list[3].args, ('mousemove', '--window', '12345', '427', '100', 'click', '1'))
-        self.assertEqual(cmd.call_args_list[4].args, ('mousemove', '--window', '12345', '218', '396', 'click', '1'))
+        calls = [call.args for call in cmd.call_args_list]
+        self.assertIn(('mousemove', '--window', '12345', '427', '284', 'mousedown', '1'), calls)
+        self.assertIn(('mousemove', '--window', '12345', '427', '100', 'mousedown', '1'), calls)
+        self.assertIn(('mousemove', '--window', '12345', '218', '396', 'mousedown', '1'), calls)
+        self.assertEqual(calls.count(('mouseup', '1')), 3)
+
+    def test_held_click_releases_button_when_interrupted(self):
+        with patch.object(menu, 'xdotool') as cmd, patch.object(menu.time, 'sleep', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                menu.held_click('12345', (427, 284))
+        self.assertEqual(cmd.call_args_list[-1].args, ('mouseup', '1'))
 
     def test_runtime_json_is_written_to_separate_descriptor(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(menu.os.environ, {'DISPLAY': ':99'}):

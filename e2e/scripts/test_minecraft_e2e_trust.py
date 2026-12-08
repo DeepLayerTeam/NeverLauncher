@@ -412,7 +412,7 @@ class MinecraftE2ETrustTests(unittest.TestCase):
                   "runtime-launch-minecraft.json", "health-paper.json", "bridge-diagnostics.json"}
         full_only = {"folia-runtime.json", "spark-paper-build.json", "bytesocks-build.json",
                      *(f"health-{service}.json" for service in
-                       ("velocity", "bungeecord", "waterfall", "spigot", "purpur", "folia", "fabric", "forge", "neoforge"))}
+                       ("velocity", "bungeecord", "waterfall", "spigot", "purpur", "folia", "fabric", "quilt", "forge", "neoforge"))}
         native = {"loader-native-server.json", "loader-native-client.json", "loader-native-witness.json",
                   "loader-native-server.log", "loader-native-server-artifacts.txt",
                   "loader-native-server-process.txt", "health-loader-native.json"}

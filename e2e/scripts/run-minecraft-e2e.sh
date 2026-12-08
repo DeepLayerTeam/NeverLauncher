@@ -121,8 +121,8 @@ rm -rf "$RUNTIME_DIR"
 GUARD_SHA="$(printf 'a%.0s' {1..64})"
 LAUNCHER_SHA="$(printf 'b%.0s' {1..64})"
 GUARD_RELEASE_ALLOWLIST_JSON="$(jq -cn --arg version "$VERSION" --arg guard "$GUARD_SHA" --arg launcher "$LAUNCHER_SHA" '{schemaVersion:"2.0",releases:{($version):{protocolVersion:4,platforms:{windows:{signingMode:"authenticode",artifacts:[{guardSha256:$guard,launcherSha256:$launcher,requireAuthenticode:true}],runtimeProfiles:[{javaMajor:21,moduleSetSha256:("d" * 64)}]},linux:{signingMode:"integrity-only",artifacts:[{guardSha256:$guard,launcherSha256:$launcher}]},macos:{signingMode:"developer-id-notarized",artifacts:[{guardSha256:$guard,launcherSha256:$launcher}]}}}}}')"
-mkdir -p "$RUNTIME_DIR/plugins/velocity" "$RUNTIME_DIR/plugins/bungeecord" "$RUNTIME_DIR/plugins/waterfall" "$RUNTIME_DIR/plugins/spigot" "$RUNTIME_DIR/plugins/paper" "$RUNTIME_DIR/plugins/purpur" "$RUNTIME_DIR/plugins/folia" "$RUNTIME_DIR/plugins/fabric" "$RUNTIME_DIR/plugins/forge" "$RUNTIME_DIR/plugins/neoforge" \
-  "$RUNTIME_DIR/node-identities/velocity" "$RUNTIME_DIR/node-identities/bungeecord" "$RUNTIME_DIR/node-identities/waterfall" "$RUNTIME_DIR/node-identities/spigot" "$RUNTIME_DIR/node-identities/paper" "$RUNTIME_DIR/node-identities/purpur" "$RUNTIME_DIR/node-identities/folia" "$RUNTIME_DIR/node-identities/fabric" "$RUNTIME_DIR/node-identities/forge" "$RUNTIME_DIR/node-identities/neoforge" "$RUNTIME_DIR/node-keys" \
+mkdir -p "$RUNTIME_DIR/plugins/velocity" "$RUNTIME_DIR/plugins/bungeecord" "$RUNTIME_DIR/plugins/waterfall" "$RUNTIME_DIR/plugins/spigot" "$RUNTIME_DIR/plugins/paper" "$RUNTIME_DIR/plugins/purpur" "$RUNTIME_DIR/plugins/folia" "$RUNTIME_DIR/plugins/fabric" "$RUNTIME_DIR/plugins/quilt" "$RUNTIME_DIR/plugins/forge" "$RUNTIME_DIR/plugins/neoforge" \
+  "$RUNTIME_DIR/node-identities/velocity" "$RUNTIME_DIR/node-identities/bungeecord" "$RUNTIME_DIR/node-identities/waterfall" "$RUNTIME_DIR/node-identities/spigot" "$RUNTIME_DIR/node-identities/paper" "$RUNTIME_DIR/node-identities/purpur" "$RUNTIME_DIR/node-identities/folia" "$RUNTIME_DIR/node-identities/fabric" "$RUNTIME_DIR/node-identities/quilt" "$RUNTIME_DIR/node-identities/forge" "$RUNTIME_DIR/node-identities/neoforge" "$RUNTIME_DIR/node-keys" \
   "$RUNTIME_DIR/client" "$RUNTIME_DIR/materialized-client" "$RUNTIME_DIR/folia-runtime"
 # Fixture only: the API runs with production rules, including a separate RSA
 # signer for Yggdrasil. Keep its private key outside the Docker build context.
@@ -591,6 +591,7 @@ if [[ "$MODE" == "full" ]]; then
   cp "$ROOT/artifacts/plugins/launcher-purpur-bridge-${VERSION}.jar" "$RUNTIME_DIR/plugins/purpur/launcher-purpur-bridge.jar"
   cp "$ROOT/artifacts/plugins/launcher-folia-bridge-${VERSION}.jar" "$RUNTIME_DIR/plugins/folia/launcher-folia-bridge.jar"
   cp "$ROOT/artifacts/plugins/launcher-fabric-bridge-${VERSION}.jar" "$RUNTIME_DIR/plugins/fabric/launcher-fabric-bridge.jar"
+  cp "$ROOT/artifacts/plugins/launcher-quilt-bridge-${VERSION}.jar" "$RUNTIME_DIR/plugins/quilt/launcher-quilt-bridge.jar"
   cp "$ROOT/artifacts/plugins/launcher-forge-bridge-${VERSION}.jar" "$RUNTIME_DIR/plugins/forge/launcher-forge-bridge.jar"
   cp "$ROOT/artifacts/plugins/launcher-neoforge-bridge-${VERSION}.jar" "$RUNTIME_DIR/plugins/neoforge/launcher-neoforge-bridge.jar"
   materialize_pinned_folia_runtime
@@ -693,6 +694,7 @@ SPIGOT_NODE_KEY="$RUNTIME_DIR/node-keys/spigot.pem"
 PURPUR_NODE_KEY="$RUNTIME_DIR/node-keys/purpur.pem"
 FOLIA_NODE_KEY="$RUNTIME_DIR/node-keys/folia.pem"
 FABRIC_NODE_KEY="$RUNTIME_DIR/node-keys/fabric.pem"
+QUILT_NODE_KEY="$RUNTIME_DIR/node-keys/quilt.pem"
 FORGE_NODE_KEY="$RUNTIME_DIR/node-keys/forge.pem"
 NEOFORGE_NODE_KEY="$RUNTIME_DIR/node-keys/neoforge.pem"
 serverbridge_node_generate "$PAPER_NODE_KEY" "$RUNTIME_DIR/node-identities/paper/node-identity.properties"
@@ -704,6 +706,7 @@ if [[ "$MODE" == "full" ]]; then
   serverbridge_node_generate "$PURPUR_NODE_KEY" "$RUNTIME_DIR/node-identities/purpur/node-identity.properties"
   serverbridge_node_generate "$FOLIA_NODE_KEY" "$RUNTIME_DIR/node-identities/folia/node-identity.properties"
   serverbridge_node_generate "$FABRIC_NODE_KEY" "$RUNTIME_DIR/node-identities/fabric/node-identity.properties"
+  serverbridge_node_generate "$QUILT_NODE_KEY" "$RUNTIME_DIR/node-identities/quilt/node-identity.properties"
   serverbridge_node_generate "$FORGE_NODE_KEY" "$RUNTIME_DIR/node-identities/forge/node-identity.properties"
   serverbridge_node_generate "$NEOFORGE_NODE_KEY" "$RUNTIME_DIR/node-identities/neoforge/node-identity.properties"
 fi
@@ -715,6 +718,7 @@ SPIGOT_BRIDGE_SHA=""
 PURPUR_BRIDGE_SHA=""
 FOLIA_BRIDGE_SHA=""
 FABRIC_BRIDGE_SHA=""
+QUILT_BRIDGE_SHA=""
 FORGE_BRIDGE_SHA=""
 NEOFORGE_BRIDGE_SHA=""
 if [[ "$MODE" == "full" ]]; then
@@ -725,6 +729,7 @@ if [[ "$MODE" == "full" ]]; then
   PURPUR_BRIDGE_SHA="$(sha256sum "$ROOT/artifacts/plugins/launcher-purpur-bridge-${VERSION}.jar" | awk '{print $1}')"
   FOLIA_BRIDGE_SHA="$(sha256sum "$ROOT/artifacts/plugins/launcher-folia-bridge-${VERSION}.jar" | awk '{print $1}')"
   FABRIC_BRIDGE_SHA="$(sha256sum "$ROOT/artifacts/plugins/launcher-fabric-bridge-${VERSION}.jar" | awk '{print $1}')"
+  QUILT_BRIDGE_SHA="$(sha256sum "$ROOT/artifacts/plugins/launcher-quilt-bridge-${VERSION}.jar" | awk '{print $1}')"
   FORGE_BRIDGE_SHA="$(sha256sum "$ROOT/artifacts/plugins/launcher-forge-bridge-${VERSION}.jar" | awk '{print $1}')"
   NEOFORGE_BRIDGE_SHA="$(sha256sum "$ROOT/artifacts/plugins/launcher-neoforge-bridge-${VERSION}.jar" | awk '{print $1}')"
 fi
@@ -743,6 +748,7 @@ if [[ "$MODE" == "full" ]]; then
   register_server purpur-e2e-p3 purpur "$PURPUR_NODE_KEY"
   register_server folia-e2e-p3 folia "$FOLIA_NODE_KEY"
   register_server fabric-e2e-p3 fabric "$FABRIC_NODE_KEY"
+  register_server quilt-e2e-p3 quilt "$QUILT_NODE_KEY"
   register_server forge-e2e-p3 forge "$FORGE_NODE_KEY"
   register_server neoforge-e2e-p3 neoforge "$NEOFORGE_NODE_KEY"
 fi
@@ -1347,7 +1353,7 @@ if [[ "$MODE" == "full" ]]; then
     # Heartbeat может появиться до первого здорового образца телеметрии платформы.
     # Дожидайтесь свежего подписанного снимка маршрутизации, не обходите доверие v3.
     case "$service" in
-      spigot|paper|purpur|folia|fabric|forge|neoforge)
+      spigot|paper|purpur|folia|fabric|quilt|forge|neoforge)
         wait_bridge_routable "$service" "$id" ;;
     esac
     capture_health_evidence "$service"
@@ -1363,6 +1369,7 @@ if [[ "$MODE" == "full" ]]; then
   certify_aux_bridge fabric-e2e-p3 "$FABRIC_NODE_KEY" "$FABRIC_BRIDGE_SHA" fabric 25577
   certify_aux_bridge forge-e2e-p3 "$FORGE_NODE_KEY" "$FORGE_BRIDGE_SHA" forge 25578
   certify_aux_bridge neoforge-e2e-p3 "$NEOFORGE_NODE_KEY" "$NEOFORGE_BRIDGE_SHA" neoforge 25579
+  certify_aux_bridge quilt-e2e-p3 "$QUILT_NODE_KEY" "$QUILT_BRIDGE_SHA" quilt 25581
 fi
 
 # Реальная проверка GA: после подключения настоящего клиента штатно остановите Paper,
@@ -1383,7 +1390,7 @@ curl -fsS -H "User-Agent: $E2E_USER_AGENT" -H "Authorization: Bearer $ACCESS_TOK
 jq -e '.data.protocolVersion == 3 and .data.summary.protocolVersion == 3 and .data.supportedProtocolVersions == [3,2] and .data.summary.supportedProtocolVersions == [3,2] and .data.summary.sourceOfTruth == "postgresql"' "$RUNTIME_DIR/bridge-diagnostics.json" >/dev/null
 serverbridge_nodes="$(psql "$DB_DSN" -Atqc 'SELECT count(*) FROM server_bridge_nodes_v2')"
 required_nodes=1
-[[ "$MODE" == "full" ]] && required_nodes=10
+[[ "$MODE" == "full" ]] && required_nodes=11
 (( serverbridge_nodes >= required_nodes )) || { echo "[e2e] не найдены ожидаемые узлы PostgreSQL ServerBridge" >&2; exit 1; }
 VELOCITY_HEALTH="skipped"
 BUNGEECORD_HEALTH="skipped"
@@ -1422,7 +1429,7 @@ jq -n \
   --arg forge "$FORGE_HEALTH" \
   --arg neoforge "$NEOFORGE_HEALTH" \
   --arg loaderNative "$LOADER_NATIVE_HEALTH" \
-  '{version:$version,status:"passed",mode:$mode,releaseChannel:$channel,stablePublicationVerified:false,minecraft:{version:$mc,loader:$loader,loaderSelector:$loaderSelector,resolvedLoaderVersion:$resolvedLoaderVersion,profileId:$profile,client:"actual-mojang-client",paperJoin:"passed",loaderNativeE2E:(if $loader == "vanilla" then "not-applicable" else "passed" end),loaderResolution:{lockSha256:$resolutionLockSha256,reproducibilitySha256:$resolutionReproSha256,sourceSha256:$resolutionSourceSha256,pinned:($loader != "vanilla")}},health:{velocity:$velocity,bungeecord:$bungeecord,waterfall:$waterfall,spigot:$spigot,paper:"healthy",purpur:$purpur,folia:$folia,fabric:$fabric,forge:$forge,neoforge:$neoforge,loaderNative:$loaderNative},checks:{packageVerified:true,signedManifest:true,cleanSync:true,actualClient:true,paperJoin:true,loaderNativeServer:($loader == "vanilla" or $loaderNative == "healthy"),loaderNativeClientJoin:($loader == "vanilla" or $loaderNative == "healthy"),loaderVersionMatched:($loader == "vanilla" or $loaderNative == "healthy"),bukkitFamilyRuntime:($mode == "full"),proxyFamilyRuntime:($mode == "full"),fabricServerBridge:($mode == "full"),forgeNeoForgeServerBridge:($mode == "full"),sessionRevokeDeny:true,foliaPinnedRuntime:($mode == "full"),foliaPinnedBuildDependency:($mode == "full"),bytesocksPinnedBuildDependency:($mode == "full")},evidence:(["materialized-client-verify.json","published-client-package.json","manifest.json","runtime-verify.json","runtime-sync.json","runtime-launch-minecraft.json","health-paper.json","bridge-diagnostics.json"] + (if $mode == "full" then ["folia-runtime.json","spark-paper-build.json","bytesocks-build.json","health-velocity.json","health-bungeecord.json","health-waterfall.json","health-spigot.json","health-purpur.json","health-folia.json","health-fabric.json","health-forge.json","health-neoforge.json"] else [] end) + (if $loader == "vanilla" then [] else ["loader-native-server.json","loader-native-client.json","loader-native-witness.json","loader-native-server.log","loader-native-server-artifacts.txt","loader-native-server-process.txt","health-loader-native.json"] end))}' \
+  '{version:$version,status:"passed",mode:$mode,releaseChannel:$channel,stablePublicationVerified:false,minecraft:{version:$mc,loader:$loader,loaderSelector:$loaderSelector,resolvedLoaderVersion:$resolvedLoaderVersion,profileId:$profile,client:"actual-mojang-client",paperJoin:"passed",loaderNativeE2E:(if $loader == "vanilla" then "not-applicable" else "passed" end),loaderResolution:{lockSha256:$resolutionLockSha256,reproducibilitySha256:$resolutionReproSha256,sourceSha256:$resolutionSourceSha256,pinned:($loader != "vanilla")}},health:{velocity:$velocity,bungeecord:$bungeecord,waterfall:$waterfall,spigot:$spigot,paper:"healthy",purpur:$purpur,folia:$folia,fabric:$fabric,forge:$forge,neoforge:$neoforge,loaderNative:$loaderNative},checks:{packageVerified:true,signedManifest:true,cleanSync:true,actualClient:true,paperJoin:true,loaderNativeServer:($loader == "vanilla" or $loaderNative == "healthy"),loaderNativeClientJoin:($loader == "vanilla" or $loaderNative == "healthy"),loaderVersionMatched:($loader == "vanilla" or $loaderNative == "healthy"),bukkitFamilyRuntime:($mode == "full"),proxyFamilyRuntime:($mode == "full"),fabricServerBridge:($mode == "full"),forgeNeoForgeServerBridge:($mode == "full"),sessionRevokeDeny:true,foliaPinnedRuntime:($mode == "full"),foliaPinnedBuildDependency:($mode == "full"),bytesocksPinnedBuildDependency:($mode == "full")},evidence:(["materialized-client-verify.json","published-client-package.json","manifest.json","runtime-verify.json","runtime-sync.json","runtime-launch-minecraft.json","health-paper.json","bridge-diagnostics.json"] + (if $mode == "full" then ["folia-runtime.json","spark-paper-build.json","bytesocks-build.json","health-velocity.json","health-bungeecord.json","health-waterfall.json","health-spigot.json","health-purpur.json","health-folia.json","health-fabric.json","health-quilt.json","health-forge.json","health-neoforge.json"] else [] end) + (if $loader == "vanilla" then [] else ["loader-native-server.json","loader-native-client.json","loader-native-witness.json","loader-native-server.log","loader-native-server-artifacts.txt","loader-native-server-process.txt","health-loader-native.json"] end))}' \
   > "$RUNTIME_DIR/result.json"
 if [[ "$MODE" == "full" && "$(printf '%s\n' '0.36.4' "$VERSION" | sort -V | head -1)" == "0.36.4" ]]; then
   jq -e --arg version "$VERSION" --arg sha "$GITHUB_SHA" \
@@ -1447,7 +1454,13 @@ if [[ "$MODE" == "full" ]]; then
   jq -c '.checks.liveServerBridgeCore = true | .evidence += ["live-matrix-core-04113.json"]' \
     "$RUNTIME_DIR/result.json" > "$RUNTIME_DIR/result-04113-tmp.json"
   mv "$RUNTIME_DIR/result-04113-tmp.json" "$RUNTIME_DIR/result.json"
-  echo '[e2e] Проверки реальной JVM и сети пройдены для 10 основных целей; Bukkit/Quilt/Sponge/Vanilla не сертифицируются этим набором' >&2
+  # Validate the new native target using the same evidence verifier as the full matrix.
+  python3 "$ROOT/serverbridge/live_matrix.py" --scope quilt --root "$ROOT" \
+    --runtime "$RUNTIME_DIR" --out "$RUNTIME_DIR/live-matrix-quilt.json" >/dev/null
+  jq -c '.checks.liveServerBridgeQuilt = true | .evidence += ["live-matrix-quilt.json"]' \
+    "$RUNTIME_DIR/result.json" > "$RUNTIME_DIR/result-quilt-tmp.json"
+  mv "$RUNTIME_DIR/result-quilt-tmp.json" "$RUNTIME_DIR/result.json"
+  echo '[e2e] Проверки реальной JVM и сети пройдены для 10 основных целей и Quilt; Bukkit/Sponge/Vanilla остаются вне этого набора' >&2
 fi
 # 0.50.12: сохраните реальный журнал Paper, пока Docker ещё работает. Должны
 # присутствовать и разрешение ServerBridge на вход, и настоящее соединение

@@ -37,6 +37,8 @@ CORE = {
     "forge": ("forge-e2e-p3", 25578),
     "neoforge": ("neoforge-e2e-p3", 25579),
 }
+ADDITIONAL = {"quilt": ("quilt-e2e-p3", 25581)}
+LIVE_TARGETS = CORE | ADDITIONAL
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -62,11 +64,11 @@ def verify_runtime(
     player: str,
     root: Path | None = None,
 ) -> dict:
-    if service not in CORE:
+    if service not in LIVE_TARGETS:
         raise ValueError(
             "Нет нативного исполнителя для живых серверных проверок (клиентские тесты и компиляция не подходят)"
         )
-    node_id, port = CORE[service]
+    node_id, port = LIVE_TARGETS[service]
     proof = read_json(runtime / f"live-{service}-04113.json")
     if proof.get("schemaVersion") != "1.0" or proof.get("productVersion") != version:
         raise ValueError("Версия продукта не совпадает")
@@ -164,6 +166,8 @@ def verify_runtime(
 def certify(
     root: Path, runtime: Path, scope: str = "all", player: str = DEFAULT_PLAYER
 ) -> dict:
+    if scope not in {"all", "core", "quilt"}:
+        raise ValueError("Неизвестная область живой сертификации")
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     targets = read_json(root / "serverbridge/targets.json")
     if targets.get("productVersion") != version:
@@ -172,7 +176,7 @@ def certify(
     if (
         len(ids) != 14
         or len(set(ids)) != 14
-        or set(ids) != set(CORE) | {"bukkit", "quilt", "sponge", "vanilla"}
+        or set(ids) != set(LIVE_TARGETS) | {"bukkit", "sponge", "vanilla"}
     ):
         raise ValueError("Неожиданная или неполная матрица целевых платформ ServerBridge")
     outcome = {
@@ -199,7 +203,7 @@ def certify(
         outcome["e2eError"] = str(exc)
     for target in targets["targets"]:
         name = target["id"]
-        if name not in CORE and scope == "core":
+        if (scope == "core" and name not in CORE) or (scope == "quilt" and name not in ADDITIONAL):
             outcome["cases"][name] = {
                 "status": "not-certified",
                 "reason": "Не входит в основной набор проверок среды выполнения",
@@ -217,12 +221,12 @@ def certify(
             )
         except (ValueError, KeyError, OSError, TypeError) as exc:
             outcome["cases"][name] = {"status": "not-certified", "reason": str(exc)}
-    needed = list(CORE) if scope == "core" else ids
+    needed = list(CORE) if scope == "core" else list(ADDITIONAL) if scope == "quilt" else ids
     if result is not None and all(
         outcome["cases"][name]["status"] == "passed" for name in needed
     ):
         outcome["status"] = (
-            "passed" if scope == "all" else "core-passed-not-full-matrix"
+            "passed" if scope == "all" else f"{scope}-passed-not-full-matrix"
         )
     outcome["passedCount"] = sum(
         c["status"] == "passed" for c in outcome["cases"].values()
@@ -234,7 +238,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--runtime", type=Path, default=ROOT / "e2e/runtime")
-    parser.add_argument("--scope", choices=("all", "core"), default="all")
+    parser.add_argument("--scope", choices=("all", "core", "quilt"), default="all")
     parser.add_argument("--player", default=DEFAULT_PLAYER)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
@@ -246,7 +250,7 @@ def main() -> int:
         tmp.write_text(output, encoding="utf-8")
         tmp.replace(args.out)
     print(output)
-    return 0 if result["status"] in ("passed", "core-passed-not-full-matrix") else 1
+    return 0 if result["status"] in ("passed", "core-passed-not-full-matrix", "quilt-passed-not-full-matrix") else 1
 
 
 if __name__ == "__main__":

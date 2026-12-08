@@ -71,6 +71,16 @@ def find_window(version: str) -> str | None:
     return ids[0]
 
 
+def held_click(window: str, position: tuple[int, int]) -> None:
+    # XTest can enqueue a press/release in the same frame on slow Java 8
+    # software-rendered clients. Hold the button across multiple render ticks.
+    xdotool('mousemove', '--window', window, str(position[0]), str(position[1]), 'mousedown', '1')
+    try:
+        time.sleep(.2)
+    finally:
+        xdotool('mouseup', '1')
+
+
 def navigate(window: str, version: str) -> None:
     geometry = xdotool('getwindowgeometry', '--shell', window)
     width = re.search(r'^WIDTH=(\d+)$', geometry, re.MULTILINE)
@@ -79,19 +89,19 @@ def navigate(window: str, version: str) -> None:
         raise ValueError('Could not determine Minecraft window size')
     menu, server = click_positions(int(width[1]), int(height[1]))
     xdotool('windowfocus', '--sync', window)
-    xdotool('mousemove', '--window', window, str(menu[0]), str(menu[1]), 'click', '1')
-    time.sleep(2)
-    # Select the actual preconfigured server. Older clients may ignore a
-    # rapid second click while the server list is still loading; use the
-    # explicit Join Server button on 1.16.x, retaining 1.17's verified path.
     if version in ('1.16.4', '1.16.5'):
-        xdotool('mousemove', '--window', window, str(server[0]), str(server[1]), 'click', '1')
+        held_click(window, menu)
+        time.sleep(3)
+        # Directly select the only preconfigured server and use its explicit
+        # Join Server button. No network success is inferred from clicks.
+        held_click(window, server)
         time.sleep(2)
-        # Join Server is the first 100-wide button at GUI height - 52.
         join_x = ((int(width[1]) + 1) // 2 // 2 - 104) * 2
         join_y = ((int(height[1]) + 1) // 2 - 42) * 2
-        xdotool('mousemove', '--window', window, str(join_x), str(join_y), 'click', '1')
+        held_click(window, (join_x, join_y))
     else:
+        xdotool('mousemove', '--window', window, str(menu[0]), str(menu[1]), 'click', '1')
+        time.sleep(2)
         xdotool('mousemove', '--window', window, str(server[0]), str(server[1]),
                  'click', '--repeat', '2', '--delay', '100', '1')
 

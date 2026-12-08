@@ -144,6 +144,19 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
     custom=(data.get('custom') or {}).get('launcher') or {}
     if data.get('environment')!='server' or 'quilt_loader' not in depends or custom.get('clientModRequired') is not False:
         raise SystemExit('[Launcher] Артефакт Quilt должен предназначаться только для Quilt и сервера, а clientModRequired должен быть false')
+    native=json.loads(zf.read('quilt.mod.json'))
+    q=native['quilt_loader']
+    if (q.get('id') != data['id'] or q.get('version') != data['version']
+            or q.get('entrypoints', {}).get('main') != data['entrypoints']['main']
+            or native.get('mixin') not in data['mixins']
+            or native.get('minecraft', {}).get('environment') != 'dedicated_server'
+            or q.get('intermediate_mappings') != 'net.fabricmc:intermediary'):
+        raise SystemExit('[Launcher] Нативный дескриптор Quilt не соответствует точке входа и Mixin')
+    nested = [name for name in zf.namelist() if name.startswith('META-INF/jars/bridge-common-') and name.endswith('.jar')]
+    if len(nested) != 1 or q.get('jars') != nested:
+        raise SystemExit('[Launcher] Нативный дескриптор Quilt не ссылается на точный вложенный bridge-common')
+    if not {'quilt_loader','minecraft','fabric-api','java'}.issubset({dep['id'] for dep in q.get('depends', [])}):
+        raise SystemExit('[Launcher] Неполные зависимости нативного дескриптора Quilt')
 PY_QUILT_META
 
 for platform in forge neoforge; do

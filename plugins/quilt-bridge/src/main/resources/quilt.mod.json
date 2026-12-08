@@ -4,11 +4,40 @@
     "group": "ru.launcher",
     "id": "launcher_quilt_bridge",
     "version": "${version}",
-    "metadata": {"name": "Серверный мост Launcher для Quilt", "description": "Адаптер ServerBridge для Quilt Loader"},
+    "metadata": {
+      "name": "Серверный мост Launcher для Quilt",
+      "description": "Адаптер ServerBridge для Quilt Loader"
+    },
     "depends": [
-      {"id": "quilt_loader", "versions": ">=0.26.0"},
-      {"id": "minecraft", "versions": "~1.21.1"}
+      {
+        "id": "quilt_loader",
+        "versions": ">=0.26.0"
+      },
+      {
+        "id": "minecraft",
+        "versions": "~1.21.1"
+      },
+      {
+        "id": "fabric-api",
+        "versions": "*"
+      },
+      {
+        "id": "java",
+        "versions": ">=21"
+      }
+    ],
+    "intermediate_mappings": "net.fabricmc:intermediary",
+    "entrypoints": {
+      "main": [
+        "ru.launcher.bridge.quilt.LauncherQuiltBridge"
+      ]
+    },
+    "jars": [
+      "META-INF/jars/bridge-common-${version}.jar"
     ]
   },
-  "minecraft": {"environment": "dedicated_server"}
+  "minecraft": {
+    "environment": "dedicated_server"
+  },
+  "mixin": "launcher.quilt.mixins.json"
 }
