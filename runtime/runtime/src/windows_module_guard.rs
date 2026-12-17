@@ -672,9 +672,11 @@ mod imp {
                 pid,
                 policy,
                 runtime_policy,
-                expected,
-                continuous_chain,
-                guard_sequence,
+                MonitorInitialState {
+                    expected,
+                    continuous_chain,
+                    guard_sequence,
+                },
                 task_state,
             )
             .await;
@@ -684,17 +686,26 @@ mod imp {
         Ok(WindowsModuleGuardSession { state })
     }
 
+    struct MonitorInitialState {
+        expected: HashMap<u64, String>,
+        continuous_chain: [u8; 32],
+        guard_sequence: u64,
+    }
+
     async fn monitor_loop(
         server: &mut NamedPipeServer,
         secret: &mut [u8; 32],
         pid: u32,
         policy: WindowsModuleGuardPolicy,
         runtime_policy: crate::RuntimeProcessPolicyGuard,
-        mut expected: HashMap<u64, String>,
-        mut continuous_chain: [u8; 32],
-        mut guard_sequence: u64,
+        initial: MonitorInitialState,
         state: Arc<Mutex<WindowsModuleGuardReport>>,
     ) {
+        let MonitorInitialState {
+            mut expected,
+            mut continuous_chain,
+            mut guard_sequence,
+        } = initial;
         let mut packet = [0u8; MODULE_EVENT_PACKET_LEN];
         let mut expected_sequence = lock_report(&state).last_sequence.saturating_add(1);
         let mut last_module_event = Instant::now() - RECONCILE_GRACE;

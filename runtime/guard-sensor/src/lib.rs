@@ -247,10 +247,10 @@ fn queue_module_event(reason: u32, entry: &LdrDllNotificationEntry) {
             }
             // Избегайте выделений памяти, файловых операций, примитивов
             // синхронизации и обращений к другим модулям из уведомления загрузчика.
-            for index in 0..to_copy {
+            for (index, word) in event.path[..to_copy].iter_mut().enumerate() {
                 // БЕЗОПАСНОСТЬ: UNICODE_STRING.Length ограничивает читаемые
                 // UTF-16-данные, переданные Windows-загрузчиком в callback.
-                event.path[index] = unsafe { *name.buffer.add(index) };
+                *word = unsafe { *name.buffer.add(index) };
             }
         }
     }

@@ -186,7 +186,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_LOAD_LIBRARY_A,
             name: "LoadLibraryA",
             c_name: b"LoadLibraryA\0",
-            replacement: hook_load_library_a as usize,
+            replacement: hook_load_library_a as *const () as usize,
             canonical: &ORIGINAL_LOAD_LIBRARY_A,
             optional: false,
         },
@@ -194,7 +194,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_LOAD_LIBRARY_W,
             name: "LoadLibraryW",
             c_name: b"LoadLibraryW\0",
-            replacement: hook_load_library_w as usize,
+            replacement: hook_load_library_w as *const () as usize,
             canonical: &ORIGINAL_LOAD_LIBRARY_W,
             optional: false,
         },
@@ -202,7 +202,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_LOAD_LIBRARY_EX_A,
             name: "LoadLibraryExA",
             c_name: b"LoadLibraryExA\0",
-            replacement: hook_load_library_ex_a as usize,
+            replacement: hook_load_library_ex_a as *const () as usize,
             canonical: &ORIGINAL_LOAD_LIBRARY_EX_A,
             optional: false,
         },
@@ -210,7 +210,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_LOAD_LIBRARY_EX_W,
             name: "LoadLibraryExW",
             c_name: b"LoadLibraryExW\0",
-            replacement: hook_load_library_ex_w as usize,
+            replacement: hook_load_library_ex_w as *const () as usize,
             canonical: &ORIGINAL_LOAD_LIBRARY_EX_W,
             optional: false,
         },
@@ -218,7 +218,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_VIRTUAL_ALLOC,
             name: "VirtualAlloc",
             c_name: b"VirtualAlloc\0",
-            replacement: hook_virtual_alloc as usize,
+            replacement: hook_virtual_alloc as *const () as usize,
             canonical: &ORIGINAL_VIRTUAL_ALLOC,
             optional: false,
         },
@@ -226,7 +226,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_VIRTUAL_PROTECT,
             name: "VirtualProtect",
             c_name: b"VirtualProtect\0",
-            replacement: hook_virtual_protect as usize,
+            replacement: hook_virtual_protect as *const () as usize,
             canonical: &ORIGINAL_VIRTUAL_PROTECT,
             optional: false,
         },
@@ -237,7 +237,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_VIRTUAL_ALLOC_FROM_APP,
             name: "VirtualAllocFromApp",
             c_name: b"VirtualAllocFromApp\0",
-            replacement: hook_virtual_alloc_from_app as usize,
+            replacement: hook_virtual_alloc_from_app as *const () as usize,
             canonical: &ORIGINAL_VIRTUAL_ALLOC_FROM_APP,
             optional: true,
         },
@@ -245,7 +245,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_VIRTUAL_PROTECT_FROM_APP,
             name: "VirtualProtectFromApp",
             c_name: b"VirtualProtectFromApp\0",
-            replacement: hook_virtual_protect_from_app as usize,
+            replacement: hook_virtual_protect_from_app as *const () as usize,
             canonical: &ORIGINAL_VIRTUAL_PROTECT_FROM_APP,
             optional: true,
         },
@@ -253,7 +253,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_VIRTUAL_ALLOC_2,
             name: "VirtualAlloc2",
             c_name: b"VirtualAlloc2\0",
-            replacement: hook_virtual_alloc_2 as usize,
+            replacement: hook_virtual_alloc_2 as *const () as usize,
             canonical: &ORIGINAL_VIRTUAL_ALLOC_2,
             optional: true,
         },
@@ -261,7 +261,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_NT_ALLOCATE_VIRTUAL_MEMORY,
             name: "NtAllocateVirtualMemory",
             c_name: b"NtAllocateVirtualMemory\0",
-            replacement: hook_nt_allocate_virtual_memory as usize,
+            replacement: hook_nt_allocate_virtual_memory as *const () as usize,
             canonical: &ORIGINAL_NT_ALLOCATE_VIRTUAL_MEMORY,
             optional: true,
         },
@@ -269,7 +269,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_NT_PROTECT_VIRTUAL_MEMORY,
             name: "NtProtectVirtualMemory",
             c_name: b"NtProtectVirtualMemory\0",
-            replacement: hook_nt_protect_virtual_memory as usize,
+            replacement: hook_nt_protect_virtual_memory as *const () as usize,
             canonical: &ORIGINAL_NT_PROTECT_VIRTUAL_MEMORY,
             optional: true,
         },
@@ -280,7 +280,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_VIRTUAL_ALLOC_EX,
             name: "VirtualAllocEx",
             c_name: b"VirtualAllocEx\0",
-            replacement: hook_virtual_alloc_ex as usize,
+            replacement: hook_virtual_alloc_ex as *const () as usize,
             canonical: &ORIGINAL_VIRTUAL_ALLOC_EX,
             optional: true,
         },
@@ -288,7 +288,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_VIRTUAL_PROTECT_EX,
             name: "VirtualProtectEx",
             c_name: b"VirtualProtectEx\0",
-            replacement: hook_virtual_protect_ex as usize,
+            replacement: hook_virtual_protect_ex as *const () as usize,
             canonical: &ORIGINAL_VIRTUAL_PROTECT_EX,
             optional: true,
         },
@@ -296,7 +296,7 @@ fn hook_specs() -> [HookSpec; 14] {
             id: HOOK_GET_PROC_ADDRESS,
             name: "GetProcAddress",
             c_name: b"GetProcAddress\0",
-            replacement: hook_get_proc_address as usize,
+            replacement: hook_get_proc_address as *const () as usize,
             canonical: &ORIGINAL_GET_PROC_ADDRESS,
             optional: false,
         },
@@ -639,7 +639,7 @@ fn read_hook_slot(slot: usize) -> usize {
 }
 
 fn patch_pointer(slot: usize, value: usize) -> Result<(), String> {
-    if slot % std::mem::align_of::<AtomicUsize>() != 0 {
+    if !slot.is_multiple_of(std::mem::align_of::<AtomicUsize>()) {
         return Err("Обнаружена запись IAT без требуемого выравнивания".to_string());
     }
     let mut old_protect = 0u32;
@@ -796,7 +796,7 @@ fn should_skip_module(module: &ProcessModule) -> bool {
     let inside = game_root.as_ref().is_some_and(|p| scope_contains(&path,p))
         || java_root.as_ref().is_some_and(|p|scope_contains(&path,p));
     if !inside {return true;}
-    let wrapper = hook_load_library_w as usize;
+    let wrapper = hook_load_library_w as *const () as usize;
     wrapper >= module.base && wrapper < module.base.saturating_add(module.size)
 }
 

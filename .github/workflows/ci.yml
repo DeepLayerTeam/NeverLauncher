@@ -363,7 +363,10 @@ jobs:
           components: rustfmt,clippy
           targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
       - name: Запустить интеграционные тесты Guard для Windows
+        shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           python scripts/smoke/offline/windows-production-hardening.py
           python scripts/smoke/offline/windows-protection-core-II.py
           python scripts/smoke/offline/guard-sensor.py
@@ -414,6 +417,8 @@ jobs:
       - name: Проверить транзакционное ядро обновлений
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           Push-Location cli
           go build -trimpath -o "$env:RUNNER_TEMP\nl-updater-selftest.exe" ./cmd/launcher
           Pop-Location

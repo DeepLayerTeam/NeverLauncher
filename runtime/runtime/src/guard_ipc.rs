@@ -30,8 +30,7 @@ use crate::integrity::{
 use crate::windows_policy::{
     bind_guard_to_launcher_job, ensure_windows_protection_core, prepare_guard_command,
     validate_windows_guard_policy_report, GuardLifetimeJob, WindowsProductionHardeningReport,
-    GUARD_WINDOWS_HARDENING_VERSION, GUARD_WINDOWS_PROCESS_POLICY_SCHEMA,
-    GUARD_WINDOWS_PROCESS_POLICY_VERSION,
+    GUARD_WINDOWS_HARDENING_VERSION, GUARD_WINDOWS_PROCESS_POLICY_VERSION,
 };
 #[cfg(windows)]
 use crate::windows_protection::{

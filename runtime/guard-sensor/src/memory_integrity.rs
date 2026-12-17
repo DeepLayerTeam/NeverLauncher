@@ -308,14 +308,12 @@ pub fn reconcile_and_verify() -> Result<MemoryIntegritySnapshot, String> {
                     }
                 }
             }
-            MEM_MAPPED => {
-                if !range_allowed(region, &state.allowed_mapped) {
-                    state.healthy = false;
-                    return Err(format!(
-                        "Guard: обнаружена новая отображённая исполняемая память по адресу 0x{:X} ({} байт)",
-                        region.base, region.size
-                    ));
-                }
+            MEM_MAPPED if !range_allowed(region, &state.allowed_mapped) => {
+                state.healthy = false;
+                return Err(format!(
+                    "Guard: обнаружена новая отображённая исполняемая память по адресу 0x{:X} ({} байт)",
+                    region.base, region.size
+                ));
             }
             _ => {}
         }
@@ -824,7 +822,7 @@ mod transition_coverage_tests {
 
     #[test]
     fn ring_can_retain_startup_bursts_without_relaxing_fail_closed() {
-        assert!(MEMORY_TRANSITION_RING_CAPACITY >= 32768);
+        const { assert!(MEMORY_TRANSITION_RING_CAPACITY >= 32768) };
     }
 }
 

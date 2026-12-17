@@ -20,6 +20,18 @@ class SourceExtensionsTests(unittest.TestCase):
             self.assertIn(item, items)
         self.assertFalse(any('/build/' in item for item in items if item.startswith(('sdk/', 'examples/'))))
 
+    def test_source_preserves_nested_embedded_archives(self):
+        items = source.tracked_files(ROOT)
+        source.require_embedded_files(items)
+        for path in source.REQUIRED_EMBEDDED_FILES:
+            self.assertTrue(source.safe_rel(path))
+            with zipfile.ZipFile(ROOT / path) as archive:
+                self.assertIsNone(archive.testzip())
+            with self.assertRaisesRegex(SystemExit, "go:embed"):
+                source.require_embedded_files([item for item in items if item != path])
+        self.assertIn('prestarter/go.mod', items)
+        self.assertFalse(source.safe_rel('prestarter/prestarter-test.exe'))
+
     def test_source_does_not_export_generated_or_secret_files(self):
         self.assertFalse(source.safe_rel('examples/extensions/java-host/build/package/backend/java-host.jar'))
         self.assertFalse(source.safe_rel('sdk/java/core/build/classes/Host.class'))

@@ -16,6 +16,7 @@ class InputsGuardTests(unittest.TestCase):
         self.assertIn('cli/cmd/launcher/release_supported_platform_1000.go',baseline['files'])
         self.assertIn('cli/cmd/launcher/templates/production.zip',baseline['files'])
         self.assertIn('cli/internal/dbmigrate/catalog.zip',baseline['files'])
+        self.assertIn('prestarter/cmd/installer/embedded.bundle.zip',baseline['files'])
         self.assertIn('services/api/internal/dbmigrate/sql/0115_imported_file_mirrors.sql',baseline['files'])
         self.assertIn('scripts/release/independent_current.py',baseline['files'])
         for path in ('e2e/scripts/assemble_candidate_pins.py', 'e2e/scripts/test_assemble_candidate_pins.py',

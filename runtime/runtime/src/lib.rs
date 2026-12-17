@@ -1240,7 +1240,9 @@ pub async fn launch_with_timeout_matching_authenticated(
         writeln!(log_file, "Хеш политики Guard: {}", trusted.policy_digest).map_err(|e| e.to_string())?;
     }
     guard_compatibility_0502::enforce_launch(root, &manifest.project_id, &manifest.minecraft.version, &manifest.minecraft.loader, &plan.jvm_args)?;
-    let mut live_guard = continuous_game_protection_0506::LiveGameGuard0506::new(manifest, &plan, root)?;
+    let live_guard = continuous_game_protection_0506::LiveGameGuard0506::new(manifest, &plan, root)?;
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let mut live_guard = live_guard;
     #[cfg(target_os = "linux")]
     {
         let daemon = linux_guard::GuardSupervisor::new();

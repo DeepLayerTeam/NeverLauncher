@@ -154,7 +154,9 @@ impl ProcessSupervisor {
         let trusted = trusted.map(Arc::new);
         crate::guard_compatibility_0502::enforce_launch(root,
             &manifest.project_id, &manifest.minecraft.version, &manifest.minecraft.loader, &plan.jvm_args)?;
-        let mut live_guard = crate::continuous_game_protection_0506::LiveGameGuard0506::new(manifest, &plan, root)?;
+        let live_guard = crate::continuous_game_protection_0506::LiveGameGuard0506::new(manifest, &plan, root)?;
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let mut live_guard = live_guard;
         #[cfg(target_os = "linux")]
         {
             let daemon = crate::linux_guard::GuardSupervisor::new();

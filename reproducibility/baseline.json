@@ -105,8 +105,8 @@
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "de11dc3371fa73a1b42b4683daa104f523f2c174e0dc2bf2414a9b1071bc4b2e",
-      "size": 100311
+      "sha256": "2806be91ba69407b2742571508011f01ad42bf42505b8f9108375effc3a3a4d1",
+      "size": 100533
     },
     ".github/workflows/client-factory.yml": {
       "sha256": "247fc31042e1a2bd180e5fdf9a37798924285a5d402b9381f20d0684d5d99635",
@@ -1029,8 +1029,8 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "0a41f5bfaee5b80e2f798a04b10a4d8d91b27fa8ba21b0bc2bb00b0ba738ac47",
-      "size": 1388805
+      "sha256": "fe77ee8ed6a87f175842eefc9bab3cb226632b5bc5dcdda9221e4f8a907a64b9",
+      "size": 1589222
     },
     "e2e/docker-compose.federation-e2e.yml": {
       "sha256": "8fdac8ce7cafccf477dee1df7906c3f379d1531f5ef574a760b1334a32b675ea",
@@ -1384,6 +1384,10 @@
       "sha256": "2f70badc68d8b2269116a47ff69d090fe08b0699599cd328891fcdf8db0ed8c0",
       "size": 803
     },
+    "prestarter/cmd/installer/embedded.bundle.zip": {
+      "sha256": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
+      "size": 22
+    },
     "prestarter/go.mod": {
       "sha256": "8e295fbb8c4382ceac845542e4c4c91663049af2b5ae90d5c41bd239e4f225b2",
       "size": 61
@@ -1408,6 +1412,22 @@
       "sha256": "e05f8535a1cab246d6bfdf4b27be1f7b4c7fb373b4349155a02ca438eadd2b9e",
       "size": 458
     },
+    "runtime/guard-sensor/src/hook_engine.rs": {
+      "sha256": "fdff9f571f6faaf9210ba870837971eeda17a4be891b05194f8a360079c83be0",
+      "size": 54216
+    },
+    "runtime/guard-sensor/src/jvm_awareness.rs": {
+      "sha256": "7938ff0e9cd2894e88df81f7d81106bb170c33616102d843d4c52a8f07cf9e05",
+      "size": 53481
+    },
+    "runtime/guard-sensor/src/lib.rs": {
+      "sha256": "243884c5f671794de93a74235bf03973fb9a52fb1ef02f737dea4c2cab63eaec",
+      "size": 56616
+    },
+    "runtime/guard-sensor/src/memory_integrity.rs": {
+      "sha256": "aa095db29d4ba93bf5cb5e5337556a1ff4bfa6ba1b4a75ff8e3d1379dcf8ef1d",
+      "size": 36878
+    },
     "runtime/guard-thread-probe/Cargo.toml": {
       "sha256": "c5c8f4f754397863742eaeb1888237d032a3c6c1ca1aba51d43359826640bfa4",
       "size": 473
@@ -1420,13 +1440,25 @@
       "sha256": "ad7d29ade2f9e992b0f33f203509b2c3ac1758303739f408db6b7eebabb20941",
       "size": 19497
     },
+    "runtime/runtime/src/guard_ipc.rs": {
+      "sha256": "a6d0e7a7d95d25a06a2160d9ee5f69a91b7801937a8a3d3d147b62f73b0bd955",
+      "size": 79059
+    },
     "runtime/runtime/src/lib.rs": {
-      "sha256": "33f7b1968897408f11b1c1b883b7ba4b1a3c66e867850fd29528283c4e032c81",
-      "size": 156908
+      "sha256": "c08f8e143d9c143eac89729ad122947f83079c9aff0d01738140a31e91f11dd7",
+      "size": 156999
+    },
+    "runtime/runtime/src/supervisor.rs": {
+      "sha256": "c89f11e09b2b737c273b58ffa3338fc2f3ad36d2f12b8d3562a051f3d46f5796",
+      "size": 28451
     },
     "runtime/runtime/src/transactional_release.rs": {
       "sha256": "ede6ee3701dc3b7144adb8b152a67e885d808749b379a0cf9f35fe3ff522a6a7",
       "size": 123998
+    },
+    "runtime/runtime/src/windows_module_guard.rs": {
+      "sha256": "ab1d8cce59c421e6650be177ea3a5f622a2b6aed74d893e9b9fd3b949b72e234",
+      "size": 99695
     },
     "schemas/openapi.yaml": {
       "sha256": "ade30b7aaee68f5fec430cc5bb3a0ab01d3c43bd7bf866357251d7d80a271411",
@@ -1535,6 +1567,10 @@
     "scripts/compatibility/test_vanilla_sdl3_retry_wiring.py": {
       "sha256": "923ddd9acd66162be28f28ac4eb5bf7b460d9612aeb475bcc01c4f3ebe7938c3",
       "size": 6168
+    },
+    "scripts/compatibility/test_windows_postload_provenance.py": {
+      "sha256": "71525c26781b8b5b22048ddc688661bb64a55cea7e0df8cab04e7b4e400df685",
+      "size": 19137
     },
     "scripts/ga/test_verify_game_cycle.py": {
       "sha256": "7cbbab819b28e6e2711ce40addccfb83ab5e67ff2c4a95cfba9868b6065c2083",
@@ -1673,8 +1709,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "052bb323174d7536c9b4b4594d46174508e3e4e3ab46d4f55950dfaed3c4681d",
-      "size": 14866
+      "sha256": "34621c063d6fd2d1d4452adddda597f58f065b3c2b866467cfa8783c7707b8f7",
+      "size": 15351
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -1737,8 +1773,8 @@
       "size": 7688
     },
     "scripts/release/source-package.py": {
-      "sha256": "fd5ae5c827f29f170a1a60a539391e96a587131fa4a8294c523f3cb5e9526cd9",
-      "size": 5214
+      "sha256": "fb62761a928629275c31f264d0ffbdc995c6361109b0e52cd73ddfe518733882",
+      "size": 5972
     },
     "scripts/release/staged_accept.py": {
       "sha256": "5be66875b2a3878c8b951e1aec0f9be2ee69f3789030428a29863883a3934a57",
@@ -1817,8 +1853,8 @@
       "size": 2977
     },
     "scripts/release/test_inputs_guard.py": {
-      "sha256": "195f98eee5a187651caa874905df72c55d04a7ae94cd89a6d84e8807d4207a30",
-      "size": 4239
+      "sha256": "4a4e78dd81d715732ad4351983dc5e7ae5a016e8f485c0c6b3c0636ca0f71136",
+      "size": 4327
     },
     "scripts/release/test_native_updater_feed.py": {
       "sha256": "28b1165f41453fed2fe96d26b63b0934c69c49c78d049463d0b8f3f4754d0fd2",
@@ -1849,8 +1885,8 @@
       "size": 9430
     },
     "scripts/release/test_source_extensions.py": {
-      "sha256": "f9c79b4ea6752488e13c07c42c71b0e48d650bdc89efb72205ecf9a10f04d0c0",
-      "size": 1496
+      "sha256": "c44a6c7a8e5c9f072e6d8f7d8215c991cb04890c5d807541f1355405707880ac",
+      "size": 2140
     },
     "scripts/release/test_trust_certificates.py": {
       "sha256": "16ef9e0ba7cd445eea6e3d46917f8c0ac60c4e0581da2b6a42688d520d9bf412",

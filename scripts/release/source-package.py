@@ -8,6 +8,7 @@ from pathlib import Path
 
 TOP_FILES = {
     ".gitignore",
+    ".gitattributes",
     ".env.example",
     "VERSION",
     "README.md",
@@ -28,6 +29,7 @@ TOP_DIRS = {
     "e2e",
     "tests",
     "cli",
+    "prestarter",
     "apps",
     "services",
     "deploy",
@@ -91,9 +93,17 @@ EXCLUDED_PREFIXES = {
 EXCLUDED_PATHS = {
     "cli/nl",
     "cli/nl.exe",
+    "prestarter/prestarter-test",
+    "prestarter/prestarter-test.exe",
     "services/api/launcher-api",
     "services/api/launcher-api.exe",
 }
+# Эти бинарные ресурсы являются входами go:embed, а не артефактами сборки.
+REQUIRED_EMBEDDED_FILES = frozenset({
+    "cli/internal/dbmigrate/catalog.zip",
+    "cli/cmd/launcher/templates/production.zip",
+    "prestarter/cmd/installer/embedded.bundle.zip",
+})
 SECRET_NAMES = {".env", "id_rsa", "id_ed25519", "credentials", "credentials.json"}
 SECRET_SUFFIXES = {".key", ".p12", ".pfx", ".jks", ".keystore"}
 SECRET_DIRS = {"secret", "secrets", "credential", "credentials"}
@@ -169,6 +179,12 @@ def tracked_files(root: Path) -> list[str]:
     return sorted(items)
 
 
+def require_embedded_files(files: list[str]) -> None:
+    missing = REQUIRED_EMBEDDED_FILES.difference(files)
+    if missing:
+        raise SystemExit("В поставке исходников отсутствуют обязательные go:embed ресурсы: " + ", ".join(sorted(missing)))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
@@ -180,6 +196,7 @@ def main() -> int:
     files = tracked_files(root)
     if not files:
         raise SystemExit("Список разрешённых исходных файлов пуст")
+    require_embedded_files(files)
     out.parent.mkdir(parents=True, exist_ok=True)
     write_zip(root, out, [(rel, rel) for rel in files])
     if ns.list_file:

@@ -333,12 +333,23 @@ class MaterializedWindowsLWJGLTests(unittest.TestCase):
         )
         self.assertEqual(workflow.count("distribution: temurin"), 4)
         self.assertNotIn("actions/setup-java@v4", workflow)
-        self.assertEqual(
-            workflow.count(
-                "continue-on-error: true\n        uses: actions/setup-java@v5"
-            ),
-            2,
-        )
+        # Each matrix shard retries both the target JRE and Java 21 tooling.
+        # Only the initial attempts may continue; the retry itself is mandatory.
+        import re
+        for step_id in ("target_java", "java21_tooling"):
+            self.assertEqual(workflow.count(f"id: {step_id}"), 2)
+            self.assertEqual(workflow.count(f"steps.{step_id}.outcome == 'failure'"), 2)
+            self.assertEqual(workflow.count(
+                f"id: {step_id}\n        continue-on-error: true\n        uses: actions/setup-java@v5"
+            ), 2)
+            retries = re.findall(
+                rf"(?m)^        if: [^\n]*steps\.{step_id}\.outcome == 'failure'\n((?:        [^\n]*\n)+)",
+                workflow,
+            )
+            self.assertEqual(len(retries), 2)
+            for retry in retries:
+                self.assertIn("uses: actions/setup-java@v5", retry)
+                self.assertNotIn("continue-on-error: true", retry)
 
 
 if __name__ == "__main__":
