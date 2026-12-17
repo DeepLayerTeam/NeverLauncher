@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 
 from build_server_candidates import candidate_command
-from live_join import SHA, file_sha256, read_json, require
+from live_join import ID, SHA, file_sha256, read_json, require
 
 
 def bounded_json(path):
@@ -85,12 +85,21 @@ def missing_official_vanilla(row, folder, run_id, commit, version, run_attempt=N
     return 'отсутствуют проверяемые сведения downloads.server' in log.read_text(encoding='utf-8', errors='replace')
 
 
-def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, version, run_attempt=None, loader_family="all"):
+def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, version, run_attempt=None, loader_family="all", target_ids=None):
     require(re.fullmatch(r'[1-9][0-9]*', run_id) and re.fullmatch(r'[0-9a-f]{40}', commit), 'Invalid source run identity')
     require(run_attempt is None or (type(run_attempt) is int and run_attempt > 0), 'Invalid source run attempt')
     require(loader_family in ('all', 'vanilla', 'fabric', 'quilt', 'forge', 'neoforge'), 'Invalid candidate loader family')
     rows = {r['id']: r for r in bounded_json(Path(targets_path))['targets']
             if loader_family == 'all' or r['loader'] == loader_family}
+    if target_ids is not None:
+        require(type(target_ids) is list and len(target_ids) <= 32 and all(
+            type(t) is str and ID.fullmatch(t) for t in target_ids
+        ), 'Invalid target selection: expected at most 32 target IDs')
+        require(len(set(target_ids)) == len(target_ids), 'Duplicate selected target')
+        if target_ids:
+            require(all(t in rows and rows[t]['scope'] == 'client' and not rows[t].get('matchingServer')
+                        for t in target_ids), 'Selected target is unknown, not a client, or outside loader family')
+            rows = {t: rows[t] for t in target_ids}
     images = bounded_json(Path(images_path))
     overrides = bounded_json(Path(overrides_path))
     specs = {}
@@ -108,7 +117,7 @@ def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, v
         try:
             folder = Path(artifacts) / ('compatibility-' + target)
             if row['os'] != 'linux' and not folder.is_dir():
-                if not vanilla:
+                if not vanilla or target_ids:
                     missing[target] = 'Native target requires its own verified source artifact'
                 continue
             if vanilla:
@@ -116,8 +125,12 @@ def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, v
                 # explicitly reports missing server metadata. Other Vanilla jobs
                 # continue to use their normal, official server source.
                 if not folder.is_dir() or folder.is_symlink():
+                    if target_ids:
+                        missing[target] = 'Missing or unsafe source artifact'
                     continue
                 if not missing_official_vanilla(row, folder, run_id, commit, version, run_attempt):
+                    if target_ids:
+                        missing[target] = 'No verified missing official server metadata; use an explicit reviewed override if needed'
                     continue
                 resolved = ''
             else:
@@ -154,14 +167,21 @@ def main():
     parser.add_argument('--version', required=True)
     parser.add_argument('--loader-family', choices=('all', 'vanilla', 'fabric', 'quilt', 'forge', 'neoforge'), default='all',
                         help='Prepare one loader family as a separate reviewable batch; does not change certification targets')
+    parser.add_argument('--target-ids-json', type=Path, help='JSON array of up to 32 explicit client target IDs; empty means all in family')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
-    specs, missing = plan(args.targets, args.artifacts, args.images, args.overrides, args.run_id, args.commit, args.version, args.run_attempt, args.loader_family)
+    selected = None
+    if args.target_ids_json is not None:
+        require(args.target_ids_json.is_file() and not args.target_ids_json.is_symlink() and args.target_ids_json.stat().st_size <= 8192, 'Invalid target selection file')
+        selected = read_json(args.target_ids_json)
+    specs, missing = plan(args.targets, args.artifacts, args.images, args.overrides, args.run_id, args.commit, args.version, args.run_attempt, args.loader_family, selected)
     args.report.write_text(json.dumps({'sourceRunId': args.run_id, 'sourceCommit': args.commit, 'sourceRunAttempt': args.run_attempt,
-        'loaderFamily': args.loader_family, 'candidateCount': len(specs), 'unpreparedModdedTargets': {k: v for k, v in missing.items() if not k.startswith('vanilla-')},
+        'loaderFamily': args.loader_family, 'selectedTargetIds': selected or [], 'candidateCount': len(specs), 'unpreparedModdedTargets': {k: v for k, v in missing.items() if not k.startswith('vanilla-')},
         'unpreparedVanillaTargets': {k: v for k, v in missing.items() if k.startswith('vanilla-')},
         'approval': 'required', 'legacyVanilla': 'requires explicitly verified source'}, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    if selected:
+        require(set(specs) == set(selected), 'Selected batch is incomplete; inspect the plan report')
     require(specs, 'No candidates could be prepared; inspect the plan report')
     require(len(specs) <= 256, 'Split candidate acquisition into batches of at most 256')
     args.output.write_text(json.dumps(specs, sort_keys=True, separators=(',', ':'))+'\n', encoding='utf-8')

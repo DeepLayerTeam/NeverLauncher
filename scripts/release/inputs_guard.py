@@ -51,6 +51,8 @@ SOURCES = (
     'scripts/smoke/offline/session-device-risk.py',
     'scripts/smoke/offline/notarized-macos-x64-arm64-.py',
     'scripts/smoke/offline/serverbridge-forge-neoforge.py',
+    'scripts/smoke/offline/serverbridge-security-certification.py',
+    'scripts/acceptance/test_install_upgrade_repair.py',
     'scripts/smoke/offline/guard-windows-adversarial-ci.py',
     'scripts/ci/required_jobs.py', 'scripts/ci/build-minio.sh', '.gitattributes',
     '.github/dependabot.yml',

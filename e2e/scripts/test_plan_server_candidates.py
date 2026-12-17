@@ -116,6 +116,30 @@ class PlanTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             plan(*args, loader_family='unknown')
 
+    def test_explicit_target_batch_selects_exact_ids(self):
+        other = {**self.row, 'id': 'fabric-1.21.1-linux-x64', 'minecraft': '1.21.1'}
+        self.write(self.targets, {'targets': [self.row, other]})
+        args = (self.targets, self.artifacts, self.images, self.overrides, self.run_id, self.commit, '1.3.0')
+        specs, missing = plan(*args, loader_family='fabric', target_ids=[self.row['id']])
+        self.assertEqual(list(specs), [self.row['id']])
+        self.assertEqual(missing, {})
+        self.assertIn(other['id'], plan(*args, target_ids=[])[1])
+        for invalid in ([self.row['id'], self.row['id']], ['unknown-id'], ['../unsafe'], 'all', [None]):
+            with self.subTest(invalid=invalid), self.assertRaises(RuntimeError):
+                plan(*args, target_ids=invalid)
+        with self.assertRaises(RuntimeError):
+            plan(*args, loader_family='forge', target_ids=[self.row['id']])
+        self.write(self.overrides, {other['id']: {'image': self.image, 'serverEntry': 'server.jar', 'loaderVersion': '0.20.1'}})
+        with self.assertRaises(RuntimeError):
+            plan(*args, target_ids=[self.row['id']])
+
+    def test_selected_missing_artifact_is_reported(self):
+        self.result.unlink()
+        args = (self.targets, self.artifacts, self.images, self.overrides, self.run_id, self.commit, '1.3.0')
+        specs, missing = plan(*args, target_ids=[self.row['id']])
+        self.assertFalse(specs)
+        self.assertIn(self.row['id'], missing)
+
     def test_explicit_override_is_validated(self):
         self.write(self.overrides, {self.row['id']: {'image': self.image, 'serverEntry': 'server.jar', 'loaderVersion': '0.20.2'}})
         self.assertEqual(self.run_plan()[0][self.row['id']]['loaderVersion'], '0.20.2')

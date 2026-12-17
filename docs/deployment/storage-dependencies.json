@@ -18532,7 +18532,7 @@
       "findings": [
         {
           "category": "postgresql-config-or-literal",
-          "line": 92,
+          "line": 94,
           "evidence": "'e2e/scripts/run-federation-postgres-e2e.sh',"
         }
       ]

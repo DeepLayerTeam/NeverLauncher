@@ -55,7 +55,9 @@ jobs:
           set -euo pipefail
           go test -count=1 . -run 'Test(TLSDownloadInterruptedResumeExactSHA0527|TLSResumeRejectsWrongServerValidator0527)'
           go test -count=1 ./installer -run 'Test(InstallerRollback.*0527|InstallRepairUninstallKeepsGameData|TamperedSignedBundleRejected)'
-          go build ./cmd/installer
+          installer_output="$RUNNER_TEMP/nl-installer-${{ matrix.platform }}${{ runner.os == 'Windows' && '.exe' || '' }}"
+          go build -o "$installer_output" ./cmd/installer
+          test -s "$installer_output"
       - name: "Собрать CLI и проверить подготовку, хеширование и восстановление реального обновления"
         working-directory: cli
         shell: bash

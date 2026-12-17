@@ -42,6 +42,75 @@ LIVE_TARGETS = CORE | ADDITIONAL
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
+def validate_compose_control_pins(text: str) -> None:
+    """Check each live bridge's explicit Compose environment, not a string count.
+
+    This is an offline source check for the repository's block-style Compose file.
+    Unsupported layouts fail closed; actual Compose/JVM checks are still required.
+    """
+    services: dict[str, list[str]] = {}
+    in_services = False
+    seen_services = False
+    service = None
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith(" "):
+            in_services = line == "services:"
+            if in_services:
+                if seen_services:
+                    raise ValueError("Duplicate Compose services section")
+                seen_services = True
+            service = None
+            continue
+        if not in_services:
+            continue
+        match = re.fullmatch(r"  ([A-Za-z0-9_-]+):", line)
+        if match:
+            service = match[1]
+            if service in services:
+                raise ValueError(f"Duplicate Compose service: {service}")
+            services[service] = []
+        elif service is not None:
+            services[service].append(line)
+    observed = set()
+    pin = "LAUNCHER_CONTROL_BACKEND_PUBLIC_KEY"
+    for name, lines in services.items():
+        env: dict[str, str] = {}
+        in_env = False
+        seen_env = False
+        for line in lines:
+            if re.match(r"^    \S", line):
+                in_env = line == "    environment:"
+                if in_env:
+                    if seen_env:
+                        raise ValueError(f"Duplicate environment: {name}")
+                    seen_env = True
+                continue
+            if not in_env:
+                continue
+            match = re.fullmatch(r"      ([A-Z][A-Z0-9_]*): (.*)", line)
+            if not match:
+                raise ValueError(f"Unsupported environment layout: {name}")
+            key, value = match.groups()
+            if key in env:
+                raise ValueError(f"Duplicate environment key: {name}/{key}")
+            env[key] = value
+        if name not in LIVE_TARGETS and not ({"LAUNCHER_SERVER_ID", "LAUNCHER_BACKEND_URL", pin} & env.keys()):
+            continue
+        observed.add(name)
+        if name not in LIVE_TARGETS:
+            raise ValueError(f"Unregistered Compose bridge: {name}")
+        if env.get("LAUNCHER_SERVER_ID") != LIVE_TARGETS[name][0]:
+            raise ValueError(f"Wrong bridge node identity: {name}")
+        if env.get("LAUNCHER_BACKEND_URL") != "http://launcher-api:8080":
+            raise ValueError(f"Wrong bridge backend: {name}")
+        if not re.fullmatch(r"\$\{LAUNCHER_E2E_CONTROL_PUBLIC_KEY:\?[^}]+\}", env.get(pin, "")):
+            raise ValueError(f"Missing required control signing key: {name}")
+    if observed != set(LIVE_TARGETS):
+        raise ValueError(f"Missing Compose bridges: {sorted(set(LIVE_TARGETS) - observed)}")
+
+
 def read_json(path: Path):
     obj = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(obj, dict):

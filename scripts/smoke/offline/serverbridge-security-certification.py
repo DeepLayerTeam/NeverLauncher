@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -213,15 +214,13 @@ require(
     ],
     "формирование ключей управления Minecraft E2E",
 )
-if (
-    compose_e2e.count(
-        "LAUNCHER_CONTROL_BACKEND_PUBLIC_KEY: ${LAUNCHER_E2E_CONTROL_PUBLIC_KEY:"
-    )
-    != 10
-):
-    raise SystemExit(
-        "Каждый Docker-адаптер ServerBridge должен закреплять ключ подписи управляющего API"
-    )
+sys.path.insert(0, str(ROOT / "serverbridge"))
+from live_matrix import validate_compose_control_pins
+
+try:
+    validate_compose_control_pins(compose_e2e)
+except ValueError as exc:
+    raise SystemExit(f"Каждый Docker-адаптер ServerBridge должен закреплять ключ подписи управляющего API: {exc}") from exc
 
 require(
     harness,

@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,52 @@ spec = importlib.util.spec_from_file_location("live_matrix_04113", SOURCE)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 VERSION = "0.41.13"
+
+
+class ComposeControlPinTests(unittest.TestCase):
+    def setUp(self):
+        self.compose = (SOURCE.parents[1] / "e2e/docker-compose.minecraft-e2e.yml").read_text(encoding="utf-8")
+        self.pin = "LAUNCHER_CONTROL_BACKEND_PUBLIC_KEY: ${LAUNCHER_E2E_CONTROL_PUBLIC_KEY:"
+
+    def test_all_current_bridges_including_quilt(self):
+        mod.validate_compose_control_pins(self.compose)
+        self.assertIn("quilt", mod.LIVE_TARGETS)
+
+    def test_missing_pin_cannot_be_hidden_by_duplicate_or_comment(self):
+        lines = self.compose.splitlines()
+        index = next(i for i, line in enumerate(lines) if self.pin in line)
+        original = lines[index]
+        lines[index] = "      # " + original.strip()
+        lines.insert(index + 1, "      # " + original.strip())
+        with self.assertRaisesRegex(ValueError, "Missing required control signing key: velocity"):
+            mod.validate_compose_control_pins("\n".join(lines))
+
+    def test_optional_or_fixed_pin_fails(self):
+        for replacement in ("${LAUNCHER_E2E_CONTROL_PUBLIC_KEY:-unsafe}", "fixed-key"):
+            with self.subTest(replacement=replacement):
+                altered = re.sub(r"\$\{LAUNCHER_E2E_CONTROL_PUBLIC_KEY:\?[^}]+\}", replacement, self.compose, count=1)
+                with self.assertRaisesRegex(ValueError, "Missing required control signing key"):
+                    mod.validate_compose_control_pins(altered)
+
+    def test_wrong_identity_and_duplicate_key_fail(self):
+        with self.assertRaisesRegex(ValueError, "Wrong bridge node identity: quilt"):
+            mod.validate_compose_control_pins(self.compose.replace("LAUNCHER_SERVER_ID: quilt-e2e-p3", "LAUNCHER_SERVER_ID: fabric-e2e-p3"))
+        original = next(line for line in self.compose.splitlines() if self.pin in line)
+        with self.assertRaisesRegex(ValueError, "Duplicate environment key"):
+            mod.validate_compose_control_pins(self.compose.replace(original, original + "\n" + original, 1))
+
+    def test_unregistered_bridge_and_duplicate_services_fail(self):
+        extra = ("  unknown-bridge:\n    environment:\n"
+                 "      LAUNCHER_SERVER_ID: unknown-e2e-p3\n")
+        with self.assertRaisesRegex(ValueError, "Unregistered Compose bridge"):
+            mod.validate_compose_control_pins(self.compose.replace("  loader-native:\n", extra + "  loader-native:\n"))
+        with self.assertRaisesRegex(ValueError, "Duplicate Compose services section"):
+            mod.validate_compose_control_pins(self.compose + "\nservices:\n")
+
+    def test_missing_service_fails(self):
+        altered = re.sub(r"(?ms)^  quilt:\n.*?(?=^  forge:)", "", self.compose)
+        with self.assertRaisesRegex(ValueError, "Missing Compose bridges.*quilt"):
+            mod.validate_compose_control_pins(altered)
 
 
 class MatrixTests(unittest.TestCase):

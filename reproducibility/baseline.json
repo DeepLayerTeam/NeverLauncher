@@ -117,8 +117,8 @@
       "size": 1185
     },
     ".github/workflows/compatibility-server-candidates.yml": {
-      "sha256": "bb529c6b1ca78d883bf8213c16d7abf94b389d8b08d297a9acf0df9b92d75857",
-      "size": 6776
+      "sha256": "92d23395ba83e2e8457268bc15f9b87b12dc6fea6aa1dbfbccfeeb360c810bf5",
+      "size": 8375
     },
     ".github/workflows/compatibility.yml": {
       "sha256": "f2f73b01cc17754255b651bd5f2f1b0bd8b27d91c4d71d420e44b3d4e3034b06",
@@ -369,8 +369,8 @@
       "size": 2025
     },
     ".github/workflows/install-upgrade-repair.yml": {
-      "sha256": "8aad6503486021ceba7614b8e9f79de8f537542147d4740d0b98e322e3ba301a",
-      "size": 6619
+      "sha256": "111df0a18521701091c82b20b4e33059dc05c5252149b37d918fdcbbca05c8ae",
+      "size": 6803
     },
     ".github/workflows/integration-certification.yml": {
       "sha256": "aa0de8d70b91868e895a2aa62bb7899904d96569beed2ed075a17ef9b8991646",
@@ -1029,7 +1029,7 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "fe77ee8ed6a87f175842eefc9bab3cb226632b5bc5dcdda9221e4f8a907a64b9",
+      "sha256": "491a58bfc35bd71277a9c8c08151ff7e6364e8cd3bb99722d7c4e8d7cff0e24a",
       "size": 1589222
     },
     "e2e/docker-compose.federation-e2e.yml": {
@@ -1101,8 +1101,8 @@
       "size": 10511
     },
     "e2e/scripts/plan_server_candidates.py": {
-      "sha256": "1dfc586a2c0664614ce9c73484f1c8fe5bb756151dd3ba3bf494f133dadcda3b",
-      "size": 10030
+      "sha256": "a1590a9b890dbe0ca183bf02ab6ff81035a2374c48f7c3884ba90bb5b7270df6",
+      "size": 11564
     },
     "e2e/scripts/prepare_server_bundle.py": {
       "sha256": "cc887e9ae1cda5fd480f7a37a4529888083d350cc6560d0e00dd399eb053f9aa",
@@ -1241,8 +1241,8 @@
       "size": 6662
     },
     "e2e/scripts/test_plan_server_candidates.py": {
-      "sha256": "65723dc5aafdf1f4fbf7a9475ccea25a57869e44fd27ccb9cca0e13bd5eedc0a",
-      "size": 8369
+      "sha256": "29ce718d8fdecc80989d4b5c39534df24c45763da005e258914c4d92396dcfcc",
+      "size": 9867
     },
     "e2e/scripts/test_prepare_server_bundle.py": {
       "sha256": "e1fd2213435cc5c36e8db4eccc82de19cfb95682b9e133bee0873ef5e49c155a",
@@ -1475,6 +1475,10 @@
     "scripts/acceptance/test_guard_device_bridge_real.py": {
       "sha256": "c2e90c2bc6164e1cd87fb9b474b41506357debf8a53f214e7aa9f43a174c909d",
       "size": 5396
+    },
+    "scripts/acceptance/test_install_upgrade_repair.py": {
+      "sha256": "4305087ba0de7c3b3b212f687302c22481db0f73e50da65e457b4c77187d9912",
+      "size": 2558
     },
     "scripts/acceptance/test_inventory.py": {
       "sha256": "be46484c7b8d278d7785b0fc1bb28bfb47af34fcb4fcc4df6f0300416e8f9a6d",
@@ -1709,8 +1713,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "34621c063d6fd2d1d4452adddda597f58f065b3c2b866467cfa8783c7707b8f7",
-      "size": 15351
+      "sha256": "85e34b5142243db8d10782ee04c257aa97f3daf9f02414c55ff92b73e5974aa8",
+      "size": 15476
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",
@@ -1960,6 +1964,10 @@
       "sha256": "ec73e4ffd23cbeb1ab1c40acf458586a52e921c147704ac95ea9e664b772da62",
       "size": 11362
     },
+    "scripts/smoke/offline/serverbridge-security-certification.py": {
+      "sha256": "08c9119cb0aa17c2f28b5aff01ce2399ae68bb1e30c008d7d89d25928a654cfc",
+      "size": 9977
+    },
     "scripts/smoke/offline/session-device-risk.py": {
       "sha256": "99a4dfe0a7aeb99e9f47fcaa74908f2bd3eb011fdada755b8ed97d1c1eaeba2a",
       "size": 6016
@@ -2021,12 +2029,12 @@
       "size": 6436
     },
     "serverbridge/live_matrix.py": {
-      "sha256": "1bb5adc122c197d3208bc623b14d0af09d151a3ca6118e5d37423df189f4bfa0",
-      "size": 12094
+      "sha256": "8b177086349d11639f85334ccafb64b3cc71bda9476cce4ace5319f20be42ee6",
+      "size": 15070
     },
     "serverbridge/tests/test_live_matrix.py": {
-      "sha256": "0f234ed914300fe77a26011932e4f402bae7d222182d0a5381fa4152052249df",
-      "size": 9903
+      "sha256": "b52b5881930e6e7c336a8cbe1699fc1986c4cccdf1290b2c129d5ed8cede988b",
+      "size": 12703
     },
     "services/api/go.mod": {
       "sha256": "5fbf3ffad9ea314d52acd4d02452e54f207f91fcd016fba058e25d2aed8fb9d4",
