@@ -3,11 +3,14 @@ package ru.launcher.bridge.common;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
+import java.util.zip.ZipFile;
 
 public final class BridgeIntegrity {
     private BridgeIntegrity() {}
@@ -20,6 +23,32 @@ public final class BridgeIntegrity {
             URI uri = source.getLocation().toURI();
             if (!"file".equalsIgnoreCase(uri.getScheme())) return "";
             return artifactSha256(Path.of(uri));
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** Hash the single original, top-level mod JAR identified by the loader.
+     * Virtual runtime roots (e.g. Quilt's transformed filesystem) are not JARs.
+     * Reject ambiguous or nested origins instead of hashing the containing mod.
+     */
+    public static String artifactSha256FromSourcePaths(Class<?> anchor, List<List<Path>> origins) {
+        if (anchor == null || origins == null || origins.size() != 1) return "";
+        List<Path> chain = origins.get(0);
+        if (chain == null || chain.size() != 1) return "";
+        Path source = chain.get(0);
+        if (source == null || source.getFileSystem() != FileSystems.getDefault()) return "";
+        try {
+            Path path = source.toRealPath();
+            if (!Files.isRegularFile(path)) return "";
+            // The loader identifies the installed file; also require the actual
+            // entrypoint in that file, not just another JAR in the mods directory.
+            String entry = anchor.getName().replace('.', '/') + ".class";
+            try (ZipFile jar = new ZipFile(path.toFile())) {
+                var member = jar.getEntry(entry);
+                if (member == null || member.isDirectory()) return "";
+            }
+            return artifactSha256(path);
         } catch (Exception ignored) {
             return "";
         }

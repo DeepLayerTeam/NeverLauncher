@@ -74,9 +74,14 @@ def find_window(version: str) -> str | None:
 def held_click(window: str, position: tuple[int, int]) -> None:
     # XTest can enqueue a press/release in the same frame on slow Java 8
     # software-rendered clients. Hold the button across multiple render ticks.
-    xdotool('mousemove', '--window', window, str(position[0]), str(position[1]), 'mousedown', '1')
+    # Legacy GLFW callbacks use the last processed cursor coordinates. A
+    # combined motion/press can click the previous widget before the render
+    # thread consumes the motion. Let a frame process the move first.
+    xdotool('mousemove', '--window', window, str(position[0]), str(position[1]))
+    time.sleep(.35)
+    xdotool('mousedown', '1')
     try:
-        time.sleep(.2)
+        time.sleep(.35)
     finally:
         xdotool('mouseup', '1')
 
@@ -141,7 +146,7 @@ def run(args) -> int:
                     time.sleep(5)
                     if proc.poll() is None and find_window(args.version) == window:
                         navigate(window, args.version)
-                        print('[legacy-menu] real multiplayer menu selected', file=sys.stderr, flush=True)
+                        print('[legacy-menu] GUI input sent; awaiting independent live-join witness', file=sys.stderr, flush=True)
                         return proc.wait(timeout=args.seconds + 20)
             time.sleep(.25)
         print('[legacy-menu] resources/window unavailable before deadline', file=sys.stderr, flush=True)

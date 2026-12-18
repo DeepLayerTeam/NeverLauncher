@@ -114,7 +114,13 @@ jobs:
           python3 e2e/scripts/test_build_server_candidates.py
           python3 e2e/scripts/test_plan_server_candidates.py
           python3 e2e/scripts/test_merge_server_candidates.py
-          full_matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json | python3 e2e/scripts/route_server_candidates.py --repo "$GITHUB_REPOSITORY" --sources "$RUNNER_TEMP/approved-server-sources.json")"
+          # A single release/run may cover targets outside the per-batch router;
+          # only report missing routes when that global source is not configured.
+          route_args=(--repo "$GITHUB_REPOSITORY" --sources "$RUNNER_TEMP/approved-server-sources.json")
+          if grep -qx 'server_sha=' "$GITHUB_OUTPUT"; then
+            route_args+=(--acquisition-summary "$GITHUB_STEP_SUMMARY")
+          fi
+          full_matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json | python3 e2e/scripts/route_server_candidates.py "${route_args[@]}")"
           matrix="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[:mid]},separators=(",",":")))' <<<"$full_matrix")"
           matrix_b="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[mid:]},separators=(",",":")))' <<<"$full_matrix")"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"

@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 from fetch_server_bundle import ASSET
 from live_join import file_sha256
-from route_server_candidates import route
+from route_server_candidates import acquisition_batches, route
 
 
 class RouteServerCandidatesTests(unittest.TestCase):
@@ -47,6 +47,18 @@ class RouteServerCandidatesTests(unittest.TestCase):
         self.verify.assert_not_called()
         result = self.run_route([self.source('123', self.fabric)])
         self.assertEqual(result['include'][1:], self.matrix['include'][1:])
+
+    def test_acquisition_batches_only_unrouted_modded_clients(self):
+        result = self.run_route([self.source('123', self.fabric)])
+        self.assertEqual(acquisition_batches(result), [dict(loader_family='forge', target_ids_json=[self.forge['id']])])
+        self.assertEqual(len(result['include']), 3)
+
+    def test_acquisition_batches_respect_dispatch_limit(self):
+        rows = [dict(self.fabric, id=f'fabric-{i:02}-linux-x64') for i in range(65)]
+        rows.extend([dict(self.forge, scope='integration'), dict(self.forge, matchingServer=True), self.vanilla])
+        batches = acquisition_batches({'include': rows})
+        self.assertEqual([len(x['target_ids_json']) for x in batches], [32, 32, 1])
+        self.assertEqual([t for b in batches for t in b['target_ids_json']], [r['id'] for r in rows[:65]])
 
     def test_tampered_manifest_is_rejected(self):
         a = self.source('123', self.fabric)

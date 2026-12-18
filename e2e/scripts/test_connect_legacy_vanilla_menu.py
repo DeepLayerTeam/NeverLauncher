@@ -63,13 +63,17 @@ class LegacyMenuTests(unittest.TestCase):
         with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'):
             menu.navigate('12345', '1.16.5')
         calls = [call.args for call in cmd.call_args_list]
-        self.assertIn(('mousemove', '--window', '12345', '427', '284', 'mousedown', '1'), calls)
-        self.assertIn(('mousemove', '--window', '12345', '427', '100', 'mousedown', '1'), calls)
-        self.assertIn(('mousemove', '--window', '12345', '218', '396', 'mousedown', '1'), calls)
+        self.assertIn(('mousemove', '--window', '12345', '427', '284'), calls)
+        self.assertIn(('mousemove', '--window', '12345', '427', '100'), calls)
+        self.assertIn(('mousemove', '--window', '12345', '218', '396'), calls)
         self.assertEqual(calls.count(('mouseup', '1')), 3)
+        self.assertEqual(calls.count(('mousedown', '1')), 3)
+        for i, call in enumerate(calls):
+            if call[0] == 'mousemove':
+                self.assertEqual(calls[i+1:i+3], [('mousedown', '1'), ('mouseup', '1')])
 
     def test_held_click_releases_button_when_interrupted(self):
-        with patch.object(menu, 'xdotool') as cmd, patch.object(menu.time, 'sleep', side_effect=KeyboardInterrupt):
+        with patch.object(menu, 'xdotool') as cmd, patch.object(menu.time, 'sleep', side_effect=[None, KeyboardInterrupt]):
             with self.assertRaises(KeyboardInterrupt):
                 menu.held_click('12345', (427, 284))
         self.assertEqual(cmd.call_args_list[-1].args, ('mouseup', '1'))

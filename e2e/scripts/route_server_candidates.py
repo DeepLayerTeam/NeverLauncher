@@ -70,10 +70,23 @@ def route(matrix, sources, repo, *, verify_run=verify_candidate_run, downloader=
     return {**matrix, 'include': [{**row, **routes.get(row['id'], {})} for row in rows]}
 
 
+def acquisition_batches(matrix):
+    """Plan acquisitions only. Vanilla requires separate missing-download evidence."""
+    batches = []
+    for loader in ('fabric', 'quilt', 'forge', 'neoforge'):
+        targets = sorted(row['id'] for row in matrix['include']
+                         if row.get('loader') == loader and row.get('scope') == 'client'
+                         and not row.get('matchingServer') and 'serverCandidateRun' not in row)
+        for start in range(0, len(targets), 32):
+            batches.append({'loader_family': loader, 'target_ids_json': targets[start:start+32]})
+    return batches
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', required=True)
     parser.add_argument('--sources', type=Path, required=True)
+    parser.add_argument('--acquisition-summary', type=Path, help='Write a missing modded-server acquisition plan to a CI step summary')
     args = parser.parse_args()
     require(args.sources.is_file() and not args.sources.is_symlink() and args.sources.stat().st_size <= 65536, 'Invalid approved sources file')
     matrix = json.load(sys.stdin, object_pairs_hook=no_duplicates)
@@ -82,6 +95,14 @@ def main():
     if sources:
         routed = sum('serverCandidateRun' in row for row in result['include'])
         print(f'Approved source routing: {routed}/{len(result["include"])} targets; remaining targets still execute', file=sys.stderr)
+    if args.acquisition_summary:
+        batches = acquisition_batches(result)
+        if batches:
+            with args.acquisition_summary.open('a', encoding='utf-8') as out:
+                out.write('\n### Modded server candidate acquisitions still needed\n\n')
+                out.write('Use a completed Compatibility run with genuine target evidence, independently reviewed image pins and explicit EULA acceptance. Each line is a separate dispatch; independently approve the resulting manifest before configuring its source. No CI target is skipped.\n\n')
+                for batch in batches:
+                    out.write('```json\n' + json.dumps(batch, separators=(',', ':')) + '\n```\n')
     print(json.dumps(result, separators=(',', ':')))
 
 

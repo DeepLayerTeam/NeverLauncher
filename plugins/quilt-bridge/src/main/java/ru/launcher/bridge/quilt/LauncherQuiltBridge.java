@@ -182,7 +182,12 @@ public final class LauncherQuiltBridge implements ModInitializer {
             .toAbsolutePath()
             .normalize();
         BridgeConfig config = BridgeConfig.load(configPath, "fabric-main");
-        String pluginSha256 = BridgeIntegrity.artifactSha256(getClass());
+        // Quilt 0.30 can expose a virtual CodeSource rather than the installed JAR.
+        // Use the loader-owned origin of this exact mod, not a filename scan or
+        // the hash of a transformed classpath directory.
+        String pluginSha256 = QuiltLoader.getModContainer("launcher_quilt_bridge")
+            .map(mod -> BridgeIntegrity.artifactSha256FromSourcePaths(getClass(), mod.getSourcePaths()))
+            .orElse("");
         if (config.requireIntegrity && !BridgeIntegrity.isSha256(pluginSha256)) {
             throw new IllegalStateException("Не удалось вычислить SHA-256 работающего JAR моста Quilt");
         }
