@@ -19,6 +19,6 @@ javac -encoding UTF-8 -d "$WORK/classes" \
 java -ea -cp "$WORK/classes" ru.launcher.bridge.common.BridgeAuthResponse0287Test
 (
   cd "$ROOT/services/api"
-  GOPROXY=off go test ./internal/bridgeidentity -count=1
+  GOTOOLCHAIN=local GOPROXY=off go test ./internal/bridgeidentity -count=1
 )
 echo "ServerBridge 0.28.7 проверки исходного кода Authlib/Join прошли"

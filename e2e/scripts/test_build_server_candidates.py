@@ -3,6 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+import hashlib
+from unittest.mock import patch
+from live_join import file_sha256
 
 from build_server_candidates import build, candidate_command, resolve_server_entry, validated_specs
 
@@ -85,6 +88,41 @@ class CandidateTests(unittest.TestCase):
             path.write_text('not a JAR')
             with self.assertRaisesRegex(RuntimeError, 'not a JAR'):
                 resolve_server_entry(self.row, auto, root)
+
+    def test_reviewed_vanilla_release_jar_is_packaged_without_execution(self):
+        row = {**self.row, 'id': 'vanilla-1.2.2-linux-x64', 'loader': 'vanilla',
+               'minecraft': '1.2.2', 'loaderVersion': ''}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jar = root/'historical.jar'
+            with zipfile.ZipFile(jar, 'w') as archive:
+                archive.writestr('META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\n')
+            spec = {'releaseTag': 'historical-reviewed', 'jarAsset': 'historical.jar', 'jarSha256': file_sha256(jar)}
+            targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [row]}))
+            specs = root/'spec.json'; specs.write_text(json.dumps({row['id']: spec}))
+            calls = []
+            def fetch(cmd, **kwargs):
+                calls.append(cmd)
+                self.assertEqual(cmd[:3], ['gh', 'release', 'download'])
+                self.assertEqual(cmd[3], spec['releaseTag'])
+                self.assertEqual(cmd[cmd.index('--repo')+1], 'DeepLayerTeam/NeverLauncher')
+                self.assertEqual(cmd[cmd.index('--pattern')+1], spec['jarAsset'])
+                (Path(cmd[cmd.index('--dir')+1])/spec['jarAsset']).write_bytes(jar.read_bytes())
+            with patch.dict('os.environ', {'GITHUB_REPOSITORY': 'DeepLayerTeam/NeverLauncher'}):
+                build(targets, specs, root/'out', run=fetch)
+                with zipfile.ZipFile(root/'out'/(row['id']+'.zip')) as bundle:
+                    self.assertEqual(bundle.namelist(), ['server.jar'])
+                    self.assertEqual(hashlib.sha256(bundle.read('server.jar')).hexdigest(), spec['jarSha256'])
+                self.assertEqual(len(calls), 1)
+                specs.write_text(json.dumps({row['id']: {**spec, 'jarSha256': '0'*64}}))
+                with self.assertRaisesRegex(RuntimeError, 'SHA-256 mismatch'):
+                    build(targets, specs, root/'bad', run=fetch)
+                self.assertFalse((root/'bad').exists())
+            for invalid in ({**spec, 'releaseTag': '../unsafe'}, {**spec, 'jarAsset': '*.jar'}, {**spec, 'jarSha256': 'unknown'}):
+                with self.assertRaises(RuntimeError):
+                    candidate_command(row, invalid, root)
+            with self.assertRaises(RuntimeError):
+                candidate_command(self.row, spec, root)
 
     def test_acquisition_and_packaging_contract(self):
         with tempfile.TemporaryDirectory() as tmp:

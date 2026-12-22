@@ -7,6 +7,8 @@ on:
       - 'plugins/proxy-family-common/**'
       - 'plugins/bungee-family-common/**'
       - 'plugins/velocity-bridge/**'
+      - 'services/api/go.mod'
+      - 'services/api/go.sum'
       - 'services/api/internal/bridgeidentity/**'
       - 'services/api/internal/httpapi/bridge_plugins.go'
       - 'e2e/scripts/run-serverbridge-auth-integration.sh'
@@ -17,6 +19,8 @@ on:
       - 'plugins/proxy-family-common/**'
       - 'plugins/bungee-family-common/**'
       - 'plugins/velocity-bridge/**'
+      - 'services/api/go.mod'
+      - 'services/api/go.sum'
       - 'services/api/internal/bridgeidentity/**'
       - 'services/api/internal/httpapi/bridge_plugins.go'
       - 'e2e/scripts/run-serverbridge-auth-integration.sh'
@@ -38,7 +42,7 @@ jobs:
           java-version: '21'
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version-file: services/api/go.mod
           cache: false
       - name: Собрать реальные мосты и выполнить негативные тесты входа и передачи управления
         run: bash e2e/scripts/run-serverbridge-auth-integration.sh

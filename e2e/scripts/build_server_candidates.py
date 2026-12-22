@@ -17,16 +17,57 @@ import tempfile
 import zipfile
 
 from prepare_server_bundle import VERSION, ENTRY, FORBIDDEN, prepare
-from live_join import ID, read_json, require
+from live_join import ID, SHA, file_sha256, read_json, require
+from fetch_server_bundle import REPO, TAG
 
 IMAGE = re.compile(r'(?:docker\.io/)?itzg/minecraft-server@sha256:[0-9a-f]{64}\Z')
 LOADER_ENV = {'fabric': 'FABRIC_LOADER_VERSION', 'quilt': 'QUILT_LOADER_VERSION',
               'forge': 'FORGE_VERSION', 'neoforge': 'NEOFORGE_VERSION'}
 
 
+def release_jar_source(row, spec):
+    """An operator-reviewed historical Vanilla JAR already stored as a release asset.
+
+    This acquisition path does not trust a tag or infer a checksum. The bytes
+    must match the independent JAR digest, and the resulting bundle still needs
+    its own independent manifest approval before compatibility CI can use it.
+    """
+    if not isinstance(spec, dict) or set(spec) != {'releaseTag', 'jarAsset', 'jarSha256'}:
+        return False
+    require(row.get('loader') == 'vanilla' and row.get('scope') == 'client' and not row.get('matchingServer'),
+            'Raw release JAR acquisition is restricted to ordinary Vanilla client targets')
+    tag, asset, digest = spec['releaseTag'], spec['jarAsset'], spec['jarSha256']
+    require(isinstance(tag, str) and TAG.fullmatch(tag) and '..' not in tag, 'Invalid source release tag')
+    require(isinstance(asset, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,126}\.jar', asset) and '..' not in asset,
+            'Invalid source JAR asset name')
+    require(isinstance(digest, str) and SHA.fullmatch(digest), 'Expected independently reviewed source JAR SHA-256')
+    return True
+
+
+def acquire_release_jar(row, spec, destination, *, run=subprocess.run):
+    require(release_jar_source(row, spec), 'Invalid release JAR source')
+    repo = os.environ.get('GITHUB_REPOSITORY', '')
+    require(REPO.fullmatch(repo), 'GITHUB_REPOSITORY is required for same-repository release acquisition')
+    # Download a single exact name to the isolated candidate folder; never run it.
+    run(['gh', 'release', 'download', spec['releaseTag'], '--repo', repo,
+         '--pattern', spec['jarAsset'], '--dir', str(destination)], check=True, timeout=900)
+    source = destination / spec['jarAsset']
+    require(source.is_file() and not source.is_symlink() and source.resolve().parent == destination.resolve()
+            and 0 < source.stat().st_size <= 1024**3, 'Missing or unsafe source JAR')
+    require(file_sha256(source) == spec['jarSha256'], 'Source JAR SHA-256 mismatch')
+    require(zipfile.is_zipfile(source), 'Source JAR is not a ZIP archive')
+    with zipfile.ZipFile(source) as jar:
+        require('META-INF/MANIFEST.MF' in jar.namelist(), 'Source JAR has no manifest')
+    if source.name != 'server.jar':
+        source.rename(destination / 'server.jar')
+    return {'directory': str(destination), 'loaderVersion': '', 'serverEntry': 'server.jar'}
+
+
 def candidate_command(row, spec, destination):
     require(row['scope'] == 'client' and not row.get('matchingServer') and row['os'] in ('linux', 'windows', 'macos') and row['arch'] in ('x86_64', 'aarch64'),
             'Candidate installer supports ordinary client targets only')
+    if release_jar_source(row, spec):
+        return None  # a verified release asset is acquired without a Docker installer
     require(set(spec) == {'image', 'loaderVersion', 'serverEntry'}, 'Unexpected candidate fields')
     image, version, entry = spec['image'], spec['loaderVersion'], spec['serverEntry']
     require(type(image) is str and IMAGE.fullmatch(image), 'Installer image must be pinned by SHA-256')
@@ -134,6 +175,9 @@ def build(targets_path, spec_path, output, *, run=subprocess.run, target=None):
             destination = root / target
             destination.mkdir()
             command = candidate_command(targets[target], spec, destination)
+            if command is None:
+                sources[target] = acquire_release_jar(targets[target], spec, destination, run=run)
+                continue
             run(command, check=True, timeout=1800)
             # Only remove generated top-level configuration; never package player/world data.
             # Any nested private files or symlinks are rejected by prepare_server_bundle.

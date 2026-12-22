@@ -45,6 +45,23 @@ class AssemblePinsTests(unittest.TestCase):
         assemble(self.targets, self.spec, self.pins, self.out)
         self.assertEqual(json.loads(self.out.read_text())['targets'][self.target]['serverEntry'], 'fabric-server-launch.jar')
 
+    def test_reviewed_historical_jar_requires_exact_vanilla_entry(self):
+        rows = json.loads(self.targets.read_text())
+        row = rows['targets'][0]
+        row.update(loader='vanilla', minecraft='1.2.2', loaderVersion='')
+        self.targets.write_text(json.dumps(rows))
+        self.spec.write_text(json.dumps({self.target: {'releaseTag': 'historical-reviewed',
+            'jarAsset': 'historical.jar', 'jarSha256': 'b'*64}}))
+        self.entry.update(loader='vanilla', minecraft='1.2.2', loaderVersion='')
+        for entry in ('other.jar', 'run.sh'):
+            self.entry['serverEntry'] = entry
+            self.write_pin()
+            with self.assertRaisesRegex(RuntimeError, 'does not match acquisition plan'):
+                assemble(self.targets, self.spec, self.pins, self.out)
+        self.entry['serverEntry'] = 'server.jar'; self.write_pin()
+        assemble(self.targets, self.spec, self.pins, self.out)
+        self.assertEqual(json.loads(self.out.read_text())['targets'][self.target], self.entry)
+
     def test_missing_and_unexpected_artifacts(self):
         self.folder.rmdir()
         with self.assertRaisesRegex(RuntimeError, 'exact acquisition plan'):

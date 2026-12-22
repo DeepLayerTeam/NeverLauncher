@@ -86,7 +86,9 @@ def held_click(window: str, position: tuple[int, int]) -> None:
         xdotool('mouseup', '1')
 
 
-def navigate(window: str, version: str) -> None:
+def navigate(window: str, version: str, port: int) -> None:
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError('Invalid loopback server port')
     geometry = xdotool('getwindowgeometry', '--shell', window)
     width = re.search(r'^WIDTH=(\d+)$', geometry, re.MULTILINE)
     height = re.search(r'^HEIGHT=(\d+)$', geometry, re.MULTILINE)
@@ -97,13 +99,22 @@ def navigate(window: str, version: str) -> None:
     if version in ('1.16.4', '1.16.5'):
         held_click(window, menu)
         time.sleep(3)
-        # Directly select the only preconfigured server and use its explicit
-        # Join Server button. No network success is inferred from clicks.
-        held_click(window, server)
+        # Use the actual Direct Connection screen. The previous saved-server
+        # selection could fail before even a status ping reached the loopback
+        # gateway (observed in the 1.16.4/1.16.5 CI artifacts). Direct Connect
+        # avoids dependence on server-list selection and asynchronous ping state.
+        gui_width, gui_height = (int(width[1]) + 1) // 2, (int(height[1]) + 1) // 2
+        direct = (gui_width, (gui_height - 42) * 2)
+        held_click(window, direct)
         time.sleep(2)
-        join_x = ((int(width[1]) + 1) // 2 // 2 - 104) * 2
-        join_y = ((int(height[1]) + 1) // 2 - 42) * 2
-        held_click(window, (join_x, join_y))
+        # DirectConnectionScreen's address input starts at GUI y=116.
+        held_click(window, (gui_width, 252))
+        xdotool('key', '--clearmodifiers', 'ctrl+a')
+        xdotool('type', '--clearmodifiers', '--delay', '80', f'127.0.0.1:{port}')
+        time.sleep(.5)
+        xdotool('key', '--clearmodifiers', 'Return')
+        print(f'[legacy-menu] Direct Connect input sent to loopback port {port}; window {width[1]}x{height[1]}',
+              file=sys.stderr, flush=True)
     else:
         xdotool('mousemove', '--window', window, str(menu[0]), str(menu[1]), 'click', '1')
         time.sleep(2)
@@ -145,7 +156,7 @@ def run(args) -> int:
                     # Give the genuine title screen time to become interactive.
                     time.sleep(5)
                     if proc.poll() is None and find_window(args.version) == window:
-                        navigate(window, args.version)
+                        navigate(window, args.version, args.port)
                         print('[legacy-menu] GUI input sent; awaiting independent live-join witness', file=sys.stderr, flush=True)
                         return proc.wait(timeout=args.seconds + 20)
             time.sleep(.25)

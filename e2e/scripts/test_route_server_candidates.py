@@ -42,6 +42,24 @@ class RouteServerCandidatesTests(unittest.TestCase):
         self.assertEqual(self.verify.call_count, 2)
         self.assertEqual(self.matrix['include'][0], self.fabric)
 
+    def test_mixed_durable_release_and_candidate_run(self):
+        release = self.source('release-v1', self.fabric)
+        release = {'releaseTag': 'release-v1', 'manifestSha256': release['manifestSha256']}
+        run = self.source('456', self.forge)
+        fetch_release = Mock(side_effect=lambda repo, tag, name, folder: (folder/ASSET).write_bytes((self.root/tag).read_bytes()))
+        result = route(self.matrix, [release, run], self.repo, verify_run=self.verify,
+                       downloader=self.download, release_downloader=fetch_release)
+        self.assertEqual(result['include'][0]['serverReleaseTag'], 'release-v1')
+        self.assertEqual(result['include'][0]['serverPinsSha256'], release['manifestSha256'])
+        self.assertEqual(result['include'][1]['serverCandidateRun'], '456')
+        self.assertEqual(acquisition_batches(result), [])
+        fetch_release.assert_called_once()
+        self.verify.assert_called_once_with(self.repo, '456')
+        for invalid in ({**release, 'runId': '456'}, {**release, 'releaseTag': '../unsafe'}, {**release, 'manifestSha256': '0'*64}):
+            with self.assertRaises(RuntimeError):
+                route(self.matrix, [invalid], self.repo, verify_run=self.verify,
+                      downloader=self.download, release_downloader=fetch_release)
+
     def test_partial_and_empty_preserve_every_target(self):
         self.assertEqual(self.run_route([]), self.matrix)
         self.verify.assert_not_called()

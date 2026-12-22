@@ -77,8 +77,8 @@
       "size": 1967
     },
     ".github/workflows/authlib-serverbridge.yml": {
-      "sha256": "b04f1146936023968da0016943cda762cdb763de84e599a4bb915069685671bd",
-      "size": 1613
+      "sha256": "f14919b58d9075e709b70dc64e2a4132a35e9ae378fc2b5d490200edd78d1d04",
+      "size": 1751
     },
     ".github/workflows/authorized-jvm-transformations.yml": {
       "sha256": "8147f2e1151c472bb631201982e62aa58ef8c53ab4b262ecb8874fea7a19b5e1",
@@ -117,12 +117,12 @@
       "size": 1185
     },
     ".github/workflows/compatibility-server-candidates.yml": {
-      "sha256": "92d23395ba83e2e8457268bc15f9b87b12dc6fea6aa1dbfbccfeeb360c810bf5",
-      "size": 8375
+      "sha256": "c09d6ccddefbe2e900c573b81c9692c5f096b87fe1de61fc670ca625d50778eb",
+      "size": 9588
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "40bbdfb38f73f61af54f87659ebc55c5e7193e5daa3c2d6f2017bca4b708cebb",
-      "size": 45184
+      "sha256": "a291f0ade21c209ff2ac40a7dc91360bf011793e4288bfbcd921fef67086d4fc",
+      "size": 45282
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",
@@ -1049,8 +1049,8 @@
       "size": 20529
     },
     "e2e/scripts/assemble_candidate_pins.py": {
-      "sha256": "26c530d73857b161a882022620bba3634e0206e014695a8d977730aa0bd9d3a6",
-      "size": 2895
+      "sha256": "11ae56defb172efa21bcda933682fc4afcd4eb57d510ea2b0d512a612cd718f6",
+      "size": 3065
     },
     "e2e/scripts/bridge_heartbeat.py": {
       "sha256": "ca62979c11fba73a273761e1cdc1be1d26884a190df04ef0800a967b5265d28d",
@@ -1061,12 +1061,12 @@
       "size": 3416
     },
     "e2e/scripts/build_server_candidates.py": {
-      "sha256": "1ac199b10c5e2900d7842bb0f1e761671e460faae1b331c2533114f8a54e36db",
-      "size": 9695
+      "sha256": "a0f3b9ff36b66c59c49a91f42d3f7a31773e826345507c6aa0d394a458953003",
+      "size": 12472
     },
     "e2e/scripts/connect_legacy_vanilla_menu.py": {
-      "sha256": "eb7d7561199b4226b4d4b3b9715671f65ff3fe4a7bab03034df01bb975b9bfd2",
-      "size": 8011
+      "sha256": "7f3ecddafccfa795ca155f3ac57b90ee6952fcbeaaf2f7433f88ba877801d1e6",
+      "size": 8771
     },
     "e2e/scripts/fetch_server_bundle.py": {
       "sha256": "d2ad7bb755fc9b1af7c7166ff3625668f2656a9a2bd6a848a52b0562cab1ce12",
@@ -1121,8 +1121,8 @@
       "size": 8680
     },
     "e2e/scripts/route_server_candidates.py": {
-      "sha256": "12297bf5915cb58a65cd66f44388dd212b969c79378671539974e45ceb75e5cc",
-      "size": 7188
+      "sha256": "c38f4e52f76a02a97b2d4f48890c7b276b4aabe23a72e0c7c00929074b03547b",
+      "size": 7912
     },
     "e2e/scripts/run-bukkit-family-migration-e2e.sh": {
       "sha256": "8df68fbe885e4eaf74d3637cab005d9a96b7ad4081f4a97ade21d942a4bd69e4",
@@ -1201,20 +1201,20 @@
       "size": 39504
     },
     "e2e/scripts/test_assemble_candidate_pins.py": {
-      "sha256": "3929ea15fa3004d046d0525d50770ea1887bb8305295220d364102d17e103eca",
-      "size": 3608
+      "sha256": "7298bff52da5f852a5f0886193266cd1ac46189a6e47a5c8f3f919a637d96978",
+      "size": 4637
     },
     "e2e/scripts/test_bridge_heartbeat.py": {
       "sha256": "bf8ced6fffb92359f8912293feec88c1ff9ddbb65512b358a54ae63e0bcf2911",
       "size": 2257
     },
     "e2e/scripts/test_build_server_candidates.py": {
-      "sha256": "182fe5792fc5a7effd7ddd8fa2102ee7aa1fcdc9f5cb75e68609c33b4ef61cfa",
-      "size": 6467
+      "sha256": "4215bb6fa21c0a0be904b495992ca4b227a5a7b68ce97b17db7cb339a8aea1cc",
+      "size": 8930
     },
     "e2e/scripts/test_connect_legacy_vanilla_menu.py": {
-      "sha256": "3c60337c26f9acf27ca03463347ea5a57b9a2b6c546e96bae8172a364d6ffc02",
-      "size": 6975
+      "sha256": "1a83ab38659d813cc3be94b1797c6ca61ab1c46633e3a1ef2b9f8b42bc33eeba",
+      "size": 7562
     },
     "e2e/scripts/test_fetch_server_bundle.py": {
       "sha256": "f1fba3d4b68d6cb08f250f3a7f9fdf8e3e57a0a67a8abf45651245d543caa7a5",
@@ -1265,8 +1265,8 @@
       "size": 8236
     },
     "e2e/scripts/test_route_server_candidates.py": {
-      "sha256": "fc6c59cd9c80eb408fff7c90bcd6f480562e0c7987b17fc703a9f411c466a739",
-      "size": 4996
+      "sha256": "356a58921c2f718fcf14016a31b8de13e8ee199e7d44032195e49a89d6d6f54a",
+      "size": 6312
     },
     "e2e/scripts/test_seal_fabric_remap.py": {
       "sha256": "90976e3c91836ae38a707ebec6b1d60f809843393e93841f3c2a96a086144b63",

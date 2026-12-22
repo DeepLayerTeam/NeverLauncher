@@ -54,23 +54,33 @@ class LegacyMenuTests(unittest.TestCase):
 
     def test_menu_driver_targets_only_the_selected_window(self):
         with patch.object(menu, 'xdotool', side_effect=['WIDTH=854\nHEIGHT=480', '', '', '']) as cmd, patch.object(menu.time, 'sleep'):
-            menu.navigate('12345', '1.17')
+            menu.navigate('12345', '1.17', 12345)
         self.assertEqual(cmd.call_args_list[1].args, ('windowfocus', '--sync', '12345'))
         self.assertEqual(cmd.call_args_list[2].args, ('mousemove', '--window', '12345', '427', '284', 'click', '1'))
         self.assertEqual(cmd.call_args_list[3].args, ('mousemove', '--window', '12345', '427', '100', 'click', '--repeat', '2', '--delay', '100', '1'))
 
-    def test_legacy_116_uses_explicit_join_button(self):
+    def test_legacy_116_uses_direct_connect_loopback(self):
         with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'):
-            menu.navigate('12345', '1.16.5')
+            menu.navigate('12345', '1.16.5', 12345)
         calls = [call.args for call in cmd.call_args_list]
         self.assertIn(('mousemove', '--window', '12345', '427', '284'), calls)
-        self.assertIn(('mousemove', '--window', '12345', '427', '100'), calls)
-        self.assertIn(('mousemove', '--window', '12345', '218', '396'), calls)
+        self.assertIn(('mousemove', '--window', '12345', '427', '396'), calls)
+        self.assertIn(('mousemove', '--window', '12345', '427', '252'), calls)
+        self.assertIn(('key', '--clearmodifiers', 'ctrl+a'), calls)
+        self.assertIn(('type', '--clearmodifiers', '--delay', '80', '127.0.0.1:12345'), calls)
+        self.assertEqual(calls[-1], ('key', '--clearmodifiers', 'Return'))
         self.assertEqual(calls.count(('mouseup', '1')), 3)
         self.assertEqual(calls.count(('mousedown', '1')), 3)
         for i, call in enumerate(calls):
             if call[0] == 'mousemove':
                 self.assertEqual(calls[i+1:i+3], [('mousedown', '1'), ('mouseup', '1')])
+
+    def test_direct_connect_rejects_non_port_values_before_gui_input(self):
+        with patch.object(menu, 'xdotool') as cmd:
+            for port in (0, 65536, True, 'example.org'):
+                with self.assertRaises(ValueError):
+                    menu.navigate('12345', '1.16.4', port)
+            cmd.assert_not_called()
 
     def test_held_click_releases_button_when_interrupted(self):
         with patch.object(menu, 'xdotool') as cmd, patch.object(menu.time, 'sleep', side_effect=[None, KeyboardInterrupt]):
