@@ -7,6 +7,10 @@ on:
     - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
+      collect_candidate_evidence:
+        description: "Diagnostic only: attempt real installation for missing server sources; never bypass verification or certify missing evidence"
+        type: boolean
+        default: false
       server_release_tag:
         description: 'Тег уже утверждённого GitHub Release с серверными ZIP (необязательно)'
         type: string
@@ -43,9 +47,6 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       matrix_b: ${{ steps.plan.outputs.matrix_b }}
-      server_tag: ${{ steps.plan.outputs.server_tag }}
-      server_run: ${{ steps.plan.outputs.server_run }}
-      server_sha: ${{ steps.plan.outputs.server_sha }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
@@ -81,7 +82,6 @@ jobs:
           sources = json.loads(raw_sources, object_pairs_hook=no_duplicates) if raw_sources else []
           if raw_sources and (type(sources) is not list or not 1 <= len(sources) <= 64):
               raise SystemExit('Expected 1–64 independently approved candidate sources')
-          Path(os.environ['RUNNER_TEMP'], 'approved-server-sources.json').write_text(json.dumps(sources), encoding='utf-8')
           if (tag and run) or bool(tag or run) != bool(digest):
               raise SystemExit('Specify exactly one server source (release tag or candidate run) and its independently approved manifest SHA-256')
           if tag and (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', tag) or '..' in tag):
@@ -92,8 +92,9 @@ jobs:
               raise SystemExit('Invalid approved manifest SHA-256')
           if not (tag or run or sources):
               print('::warning::No approved server source configured; modded and historical Vanilla targets require independently approved local server bundles. The real compatibility gate remains mandatory.')
-          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
-              out.write(f'server_tag={tag}\nserver_run={run}\nserver_sha={digest}\n')
+          if tag or run:
+              sources = [{('releaseTag' if tag else 'runId'): tag or run, 'manifestSha256': digest}]
+          Path(os.environ['RUNNER_TEMP'], 'approved-server-sources.json').write_text(json.dumps(sources), encoding='utf-8')
           PYTHON
           python3 scripts/compatibility/matrix.py validate --targets compatibility/targets.json
           python3 e2e/scripts/test_prepare_vanilla_1171_void_world.py
@@ -114,17 +115,22 @@ jobs:
           python3 e2e/scripts/test_build_server_candidates.py
           python3 e2e/scripts/test_plan_server_candidates.py
           python3 e2e/scripts/test_merge_server_candidates.py
-          # A single release/run may cover targets outside the per-batch router;
-          # only report missing routes when that global source is not configured.
-          route_args=(--repo "$GITHUB_REPOSITORY" --sources "$RUNNER_TEMP/approved-server-sources.json")
-          if grep -qx 'server_sha=' "$GITHUB_OUTPUT"; then
-            route_args+=(--acquisition-summary "$GITHUB_STEP_SUMMARY")
-          fi
-          full_matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json | python3 e2e/scripts/route_server_candidates.py "${route_args[@]}")"
+          python3 e2e/scripts/test_compatibility_preflight.py
+          # All sources, including legacy single-source inputs, go through the
+          # same per-target manifest validation. No global partial-source fallback.
+          full_matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json | python3 e2e/scripts/route_server_candidates.py --repo "$GITHUB_REPOSITORY" --sources "$RUNNER_TEMP/approved-server-sources.json" | python3 e2e/scripts/compatibility_preflight.py --repo "$GITHUB_REPOSITORY" --report "$RUNNER_TEMP/compatibility-preflight.json" --summary "$GITHUB_STEP_SUMMARY")"
           matrix="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[:mid]},separators=(",",":")))' <<<"$full_matrix")"
           matrix_b="$(python3 -c 'import json,sys; d=json.load(sys.stdin); rows=d["include"]; mid=(len(rows)+1)//2; print(json.dumps({"include":rows[mid:]},separators=(",",":")))' <<<"$full_matrix")"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           printf 'matrix_b=%s\n' "$matrix_b" >> "$GITHUB_OUTPUT"
+      - name: Сохранить отчёт готовности зависимостей (не сертификат)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-readiness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/compatibility-preflight.json
+          if-no-files-found: warn
+          retention-days: 30
 
   compatibility-e2e:
     name: ${{ matrix.loader }} ${{ matrix.minecraft }} · ${{ matrix.os }}/${{ matrix.arch }}
@@ -135,10 +141,50 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
+      - name: Обязательная предварительная проверка серверного источника
+        id: dependency_preflight
+        shell: bash
+        env:
+          SERVER_PREFLIGHT: ${{ matrix.serverPreflight }}
+          TARGET_ID: ${{ matrix.id }}
+          COLLECT_EVIDENCE: ${{ inputs.collect_candidate_evidence }}
+        run: |
+          set -euo pipefail
+          case "$SERVER_PREFLIGHT" in
+            ready-integration|ready-approved-source|ready-official-metadata) exit 0 ;;
+            missing-approved-bundle|missing-official-server-metadata)
+              if [[ "$COLLECT_EVIDENCE" == true ]]; then
+                echo "::warning::Diagnostic acquisition evidence only for $TARGET_ID; all live checks still apply"
+                exit 0
+              fi ;;
+          esac
+          echo "::error::Blocked dependency for $TARGET_ID: $SERVER_PREFLIGHT (see dependency-readiness artifact)"
+          exit 3
       - uses: actions/checkout@v4
+      - name: Загрузить утверждённый серверный комплект для временного CI runner
+        id: server_bundle
+        if: matrix.scope == 'client' && !matrix.matchingServer && (matrix.serverCandidateRun || matrix.serverReleaseTag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER_RELEASE_TAG: ${{ matrix.serverReleaseTag }}
+          SERVER_CANDIDATE_RUN: ${{ matrix.serverCandidateRun }}
+          SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 }}
+          SERVER_TARGET: ${{ matrix.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$SERVER_CANDIDATE_RUN" ]]; then
+            source_args=(--run-id "$SERVER_CANDIDATE_RUN")
+          else
+            source_args=(--tag "$SERVER_RELEASE_TAG")
+          fi
+          python3 e2e/scripts/fetch_server_bundle.py --repo "$GITHUB_REPOSITORY" \
+            "${source_args[@]}" --manifest-sha256 "$SERVER_PINS_SHA256" \
+            --target "$SERVER_TARGET" --directory "$RUNNER_TEMP/compat-server-$SERVER_TARGET"
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
       - name: Установка целевой Java ${{ matrix.javaMajor }}
         id: target_java
         continue-on-error: true
@@ -262,26 +308,6 @@ jobs:
           ./scripts/compatibility/install-windows-mesa.ps1 `
             -Architecture '${{ matrix.arch }}' `
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
-      - name: Загрузить утверждённый серверный комплект для временного CI runner
-        id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '' || matrix.serverCandidateRun || matrix.serverReleaseTag)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SERVER_RELEASE_TAG: ${{ matrix.serverReleaseTag || needs.matrix-plan.outputs.server_tag }}
-          SERVER_CANDIDATE_RUN: ${{ matrix.serverCandidateRun || needs.matrix-plan.outputs.server_run }}
-          SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 || needs.matrix-plan.outputs.server_sha }}
-          SERVER_TARGET: ${{ matrix.id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "$SERVER_CANDIDATE_RUN" ]]; then
-            source_args=(--run-id "$SERVER_CANDIDATE_RUN")
-          else
-            source_args=(--tag "$SERVER_RELEASE_TAG")
-          fi
-          python3 e2e/scripts/fetch_server_bundle.py --repo "$GITHUB_REPOSITORY" \
-            "${source_args[@]}" --manifest-sha256 "$SERVER_PINS_SHA256" \
-            --target "$SERVER_TARGET" --directory "$RUNNER_TEMP/compat-server-$SERVER_TARGET"
       - name: Запуск проверки совместимости на настоящем клиенте
         env:
           LAUNCHER_COMPAT_TARGET_ID: ${{ matrix.id }}
@@ -294,8 +320,8 @@ jobs:
           LAUNCHER_E2E_LOADER_VERSION: ${{ matrix.loaderVersion }}
           # Подготовленные оператором ZIP соответствующего сервера с независимым закреплённым SHA-256.
           # Отсутствие дистрибутивов намеренно БЛОКИРУЕТ обязательные цели многопользовательской игры.
-          LAUNCHER_E2E_SERVER_PINS: ${{ steps.server_bundle.outputs.pins || vars.LAUNCHER_E2E_SERVER_PINS_PATH }}
-          LAUNCHER_E2E_SERVER_BUNDLE_DIR: ${{ steps.server_bundle.outputs.bundle_dir || vars.LAUNCHER_E2E_SERVER_BUNDLE_DIR }}
+          LAUNCHER_E2E_SERVER_PINS: ${{ steps.server_bundle.outputs.pins }}
+          LAUNCHER_E2E_SERVER_BUNDLE_DIR: ${{ steps.server_bundle.outputs.bundle_dir }}
           LAUNCHER_E2E_JAVA_MAJOR: ${{ matrix.javaMajor }}
           LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS: ${{ matrix.scope == 'client' && '120' || '90' }}
           # У агентов CI нет физического аудиоустройства — принудительно включается настоящий
@@ -305,13 +331,13 @@ jobs:
         shell: bash
         run: bash e2e/scripts/run-compatibility-case.sh
       - name: Экспорт ограниченных метаданных нативного сбоя Windows
-        if: always() && runner.os == 'Windows' && matrix.scope == 'client'
+        if: always() && steps.dependency_preflight.outcome == 'success' && runner.os == 'Windows' && matrix.scope == 'client'
         shell: pwsh
         run: |
           ./scripts/compatibility/export-windows-faults.ps1 `
             -OutputPath 'e2e/runtime/windows-fault-summary.txt'
       - name: Экспорт ограниченной и обезличенной диагностики сбоя Minecraft
-        if: always()
+        if: always() && steps.dependency_preflight.outcome == 'success'
         shell: bash
         run: |
           python3 scripts/compatibility/export-client-diagnostics.py \
@@ -319,7 +345,7 @@ jobs:
             --output e2e/runtime/client-diagnostics.txt
       - name: Загрузка машиночитаемого результата проверки совместимости
         id: compatibility_evidence_upload
-        if: always()
+        if: always() && steps.dependency_preflight.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with: &compatibility_evidence_a
@@ -406,10 +432,50 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
+      - name: Обязательная предварительная проверка серверного источника
+        id: dependency_preflight
+        shell: bash
+        env:
+          SERVER_PREFLIGHT: ${{ matrix.serverPreflight }}
+          TARGET_ID: ${{ matrix.id }}
+          COLLECT_EVIDENCE: ${{ inputs.collect_candidate_evidence }}
+        run: |
+          set -euo pipefail
+          case "$SERVER_PREFLIGHT" in
+            ready-integration|ready-approved-source|ready-official-metadata) exit 0 ;;
+            missing-approved-bundle|missing-official-server-metadata)
+              if [[ "$COLLECT_EVIDENCE" == true ]]; then
+                echo "::warning::Diagnostic acquisition evidence only for $TARGET_ID; all live checks still apply"
+                exit 0
+              fi ;;
+          esac
+          echo "::error::Blocked dependency for $TARGET_ID: $SERVER_PREFLIGHT (see dependency-readiness artifact)"
+          exit 3
       - uses: actions/checkout@v4
+      - name: Загрузить утверждённый серверный комплект для временного CI runner
+        id: server_bundle
+        if: matrix.scope == 'client' && !matrix.matchingServer && (matrix.serverCandidateRun || matrix.serverReleaseTag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER_RELEASE_TAG: ${{ matrix.serverReleaseTag }}
+          SERVER_CANDIDATE_RUN: ${{ matrix.serverCandidateRun }}
+          SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 }}
+          SERVER_TARGET: ${{ matrix.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$SERVER_CANDIDATE_RUN" ]]; then
+            source_args=(--run-id "$SERVER_CANDIDATE_RUN")
+          else
+            source_args=(--tag "$SERVER_RELEASE_TAG")
+          fi
+          python3 e2e/scripts/fetch_server_bundle.py --repo "$GITHUB_REPOSITORY" \
+            "${source_args[@]}" --manifest-sha256 "$SERVER_PINS_SHA256" \
+            --target "$SERVER_TARGET" --directory "$RUNNER_TEMP/compat-server-$SERVER_TARGET"
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
       - name: Установка целевой Java ${{ matrix.javaMajor }}
         id: target_java
         continue-on-error: true
@@ -533,26 +599,6 @@ jobs:
           ./scripts/compatibility/install-windows-mesa.ps1 `
             -Architecture '${{ matrix.arch }}' `
             -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
-      - name: Загрузить утверждённый серверный комплект для временного CI runner
-        id: server_bundle
-        if: matrix.scope == 'client' && !matrix.matchingServer && (needs.matrix-plan.outputs.server_tag != '' || needs.matrix-plan.outputs.server_run != '' || matrix.serverCandidateRun || matrix.serverReleaseTag)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SERVER_RELEASE_TAG: ${{ matrix.serverReleaseTag || needs.matrix-plan.outputs.server_tag }}
-          SERVER_CANDIDATE_RUN: ${{ matrix.serverCandidateRun || needs.matrix-plan.outputs.server_run }}
-          SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 || needs.matrix-plan.outputs.server_sha }}
-          SERVER_TARGET: ${{ matrix.id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "$SERVER_CANDIDATE_RUN" ]]; then
-            source_args=(--run-id "$SERVER_CANDIDATE_RUN")
-          else
-            source_args=(--tag "$SERVER_RELEASE_TAG")
-          fi
-          python3 e2e/scripts/fetch_server_bundle.py --repo "$GITHUB_REPOSITORY" \
-            "${source_args[@]}" --manifest-sha256 "$SERVER_PINS_SHA256" \
-            --target "$SERVER_TARGET" --directory "$RUNNER_TEMP/compat-server-$SERVER_TARGET"
       - name: Запуск проверки совместимости на настоящем клиенте
         env:
           LAUNCHER_COMPAT_TARGET_ID: ${{ matrix.id }}
@@ -565,8 +611,8 @@ jobs:
           LAUNCHER_E2E_LOADER_VERSION: ${{ matrix.loaderVersion }}
           # Подготовленные оператором ZIP соответствующего сервера с независимым закреплённым SHA-256.
           # Отсутствие дистрибутивов намеренно БЛОКИРУЕТ обязательные цели многопользовательской игры.
-          LAUNCHER_E2E_SERVER_PINS: ${{ steps.server_bundle.outputs.pins || vars.LAUNCHER_E2E_SERVER_PINS_PATH }}
-          LAUNCHER_E2E_SERVER_BUNDLE_DIR: ${{ steps.server_bundle.outputs.bundle_dir || vars.LAUNCHER_E2E_SERVER_BUNDLE_DIR }}
+          LAUNCHER_E2E_SERVER_PINS: ${{ steps.server_bundle.outputs.pins }}
+          LAUNCHER_E2E_SERVER_BUNDLE_DIR: ${{ steps.server_bundle.outputs.bundle_dir }}
           LAUNCHER_E2E_JAVA_MAJOR: ${{ matrix.javaMajor }}
           LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS: ${{ matrix.scope == 'client' && '120' || '90' }}
           # У агентов CI нет физического аудиоустройства — принудительно включается настоящий
@@ -576,13 +622,13 @@ jobs:
         shell: bash
         run: bash e2e/scripts/run-compatibility-case.sh
       - name: Экспорт ограниченных метаданных нативного сбоя Windows
-        if: always() && runner.os == 'Windows' && matrix.scope == 'client'
+        if: always() && steps.dependency_preflight.outcome == 'success' && runner.os == 'Windows' && matrix.scope == 'client'
         shell: pwsh
         run: |
           ./scripts/compatibility/export-windows-faults.ps1 `
             -OutputPath 'e2e/runtime/windows-fault-summary.txt'
       - name: Экспорт ограниченной и обезличенной диагностики сбоя Minecraft
-        if: always()
+        if: always() && steps.dependency_preflight.outcome == 'success'
         shell: bash
         run: |
           python3 scripts/compatibility/export-client-diagnostics.py \
@@ -590,7 +636,7 @@ jobs:
             --output e2e/runtime/client-diagnostics.txt
       - name: Загрузка машиночитаемого результата проверки совместимости
         id: compatibility_evidence_upload
-        if: always()
+        if: always() && steps.dependency_preflight.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with: &compatibility_evidence_b

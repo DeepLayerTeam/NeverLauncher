@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: prestarter/go.mod
-          cache-dependency-path: prestarter/go.sum
+          cache-dependency-path: prestarter/go.mod
           cache: false
       - name: "Проверить реальные обрывы и возобновление TLS-соединений, создание подписанного установщика и откат"
         working-directory: prestarter

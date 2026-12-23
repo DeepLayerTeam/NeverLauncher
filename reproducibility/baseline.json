@@ -17,12 +17,12 @@
       "size": 4558
     },
     ".github/workflows/adapter-lifecycle.yml": {
-      "sha256": "7d1948112a9f1b4f4d90dfe1893410e227b376bed3eeb56eccec0f0e3d0463fc",
+      "sha256": "99cf4d7ae9d9aa89f030bda5f443143f2adc09522ff3aefebba725193a019cdf",
       "size": 1990
     },
     ".github/workflows/admin-hardening.yml": {
-      "sha256": "34baafb78437624073fd08c09e8123df7144e416f583b08b98f2bf318c0c2008",
-      "size": 2615
+      "sha256": "db98a146d9f05967582204e3726c51b2a00bc410b4e53f59468e06ab96bd6b1b",
+      "size": 2631
     },
     ".github/workflows/admin-official-provider.yml": {
       "sha256": "9b92f88cbbe0f5336c091a2539c55f5d61acc24a924f1ed6a5999e4c52f3d1e0",
@@ -49,7 +49,7 @@
       "size": 2448
     },
     ".github/workflows/arm64-game-integration.yml": {
-      "sha256": "c2d0c87d4ffb11568b1e5b5342b9acba5fd7a82242a95ccd23a91b5ffd5684ec",
+      "sha256": "18354205e7f52777c6f6fac4fa0f127a33ce3dee654bf8161ff9a8a132735139",
       "size": 5458
     },
     ".github/workflows/auth-identity-real.yml": {
@@ -61,7 +61,7 @@
       "size": 5594
     },
     ".github/workflows/auth-platform-protection-ga.yml": {
-      "sha256": "98caafff2c993bf93f43953f4e65aa81ac8647bca4041cf622dfa8bedf480bfa",
+      "sha256": "9a513a498154f40e432c0e8c69aebfb9300b2b77b886ec5ba6d7a7b84d6434a8",
       "size": 7349
     },
     ".github/workflows/auth-provider-wizard.yml": {
@@ -73,7 +73,7 @@
       "size": 2501
     },
     ".github/workflows/authlib-classloader-compatibility.yml": {
-      "sha256": "7a825cb4844acfe26d6939e138908922f9b2dfad59b935e8d02db17ae1dcab53",
+      "sha256": "fbdf91abfa553de3bd373863d906931e287ceca36e3273130c26abe4618f7197",
       "size": 1967
     },
     ".github/workflows/authlib-serverbridge.yml": {
@@ -89,47 +89,51 @@
       "size": 2430
     },
     ".github/workflows/browser-oauth-pkce.yml": {
-      "sha256": "ba0b462039a375d1fd86c23207bafb748d051f7901c30349d741a267ccb270f3",
-      "size": 2612
+      "sha256": "3f7301c157548f36c20c1149405eb49d1daa1145bae435ad743e83caa975c60d",
+      "size": 2628
     },
     ".github/workflows/capacity.yml": {
       "sha256": "6d2d8d61bfc1ad7786bccaa4e822bfa7be6a91b61f6687515ccffd3ead4aeac0",
       "size": 2274
     },
     ".github/workflows/certification.yml": {
-      "sha256": "a9025ba2833a714519a7d7a56a6f1dbe6fb0037d64c1e02ba248d735c9dfd5d3",
-      "size": 9413
+      "sha256": "736df2e692ea45f7d7bf15edaa70250533d2c821593e7c1d51558338fc00e3ec",
+      "size": 9429
     },
     ".github/workflows/chaos-dr.yml": {
-      "sha256": "2a1732c04e77bf35deed34dfbdef20791341195e6081ea413ee2126d056ec1cd",
+      "sha256": "f735151689d7843ef2c278972e6f55cee77e2bd149ca1af4a5de433110d57b61",
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "04f6f9b8dac8edc8f841e219c804fe880a290d7133e1577beac6be449543b958",
-      "size": 100996
+      "sha256": "cfe12ebda76eface495d5287f6676bd58345d28ba01382d7c2e7e53fef7a54b9",
+      "size": 101724
     },
     ".github/workflows/client-factory.yml": {
-      "sha256": "247fc31042e1a2bd180e5fdf9a37798924285a5d402b9381f20d0684d5d99635",
+      "sha256": "a32207bedef52e1ee7ff54c6d1dc81111ec5cc61b31f6855f2afd79ce9a0422a",
       "size": 1534
     },
     ".github/workflows/codeql.yml": {
       "sha256": "13b97e337ef1c62094257affd5d7d9e7edf4b6e91aed951edb1996a25720b79e",
       "size": 1185
     },
+    ".github/workflows/compatibility-server-acquisition.yml": {
+      "sha256": "c12748f63df8b6f92d1c71a98af908df27e4387efc953db6b5cc86607be03ffe",
+      "size": 2889
+    },
     ".github/workflows/compatibility-server-candidates.yml": {
       "sha256": "c09d6ccddefbe2e900c573b81c9692c5f096b87fe1de61fc670ca625d50778eb",
       "size": 9588
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "a291f0ade21c209ff2ac40a7dc91360bf011793e4288bfbcd921fef67086d4fc",
-      "size": 45282
+      "sha256": "88ee72dfb843a303970425a2838de2d48513e4d3e0ac909c30eabb16e163e326",
+      "size": 47499
     },
     ".github/workflows/component-upgrade.yml": {
-      "sha256": "8d564ae455f63415e6c0a43ae913494f7f60df892ca4f2e8467143912f5ba563",
+      "sha256": "d8c99cb0a1bb788770c9b8597925b92fb943a1ea49b7ee8b66d18e16506d0fe9",
       "size": 3083
     },
     ".github/workflows/consistent-backup.yml": {
-      "sha256": "31792128d433c77eceeca68297ff1e39f1762f368e56d78d8b2a051c41b489e7",
+      "sha256": "ef6f8bdb1d0c978d93d863184f38868b74f02cb9aa8672df76582ce2509b917b",
       "size": 2141
     },
     ".github/workflows/continuous-game-protection.yml": {
@@ -185,15 +189,15 @@
       "size": 1443
     },
     ".github/workflows/device-code-fallback.yml": {
-      "sha256": "f67fb8a0d51998f6033072271601f076a5305bb6c1c846070f935e43be0a0838",
-      "size": 2752
+      "sha256": "5d8ee031bcfa4bbb049e9dec99cfad78ebe394917322fd2948eb3f26c0a227a9",
+      "size": 2768
     },
     ".github/workflows/device-guard-os-isolation-ga.yml": {
       "sha256": "510d268ba5b3bf77ea4da2e7641ffe55a376e6c1e7c9e214c2cf5dc615d25874",
       "size": 9018
     },
     ".github/workflows/device-trust.yml": {
-      "sha256": "d75fe08f293833d969c1ff3e7bd6e3c5cd2c975c2d5be34b4e486e1c6af88d77",
+      "sha256": "60cdc3cc4d58c79ea7a7701f963a27f10642d468252aa2675988a781dd80bde0",
       "size": 7588
     },
     ".github/workflows/devtools-test-isolation.yml": {
@@ -221,8 +225,8 @@
       "size": 1593
     },
     ".github/workflows/embedded-installer.yml": {
-      "sha256": "bb1663416081b0ee6eeb47e1ca2723b8f43510cae5905f9b25b78b177d64a018",
-      "size": 1505
+      "sha256": "c3dd3e7e937ea8c7201dee8ce133a8ceb57c0fbfcc436f3850440addbf155c2f",
+      "size": 1602
     },
     ".github/workflows/extension-real-acceptance.yml": {
       "sha256": "8b1fb47100033ccfc4a0732b60a39309a42a2ead35d0c440c66148f346d70de6",
@@ -233,11 +237,11 @@
       "size": 3179
     },
     ".github/workflows/extensions-ga.yml": {
-      "sha256": "e9efc4c21e606f5a235507d6703a7a44c31af6f3b7b4b394e4c82d74fbd84341",
+      "sha256": "1ead51aa1e4faa9fe3b433f923b83768199a5cba5b5367a8ebee8389a8a18607",
       "size": 5739
     },
     ".github/workflows/extensions-trust-recovery.yml": {
-      "sha256": "924c42a371c7829d57371e513a32ac00fff73c5e3d7ed136f25b8bbfe0e7e5e0",
+      "sha256": "01cbf59456a05098853b0746587b313d29d62848da229e14b4ba9abdbb71229d",
       "size": 3887
     },
     ".github/workflows/full-real-ga.yml": {
@@ -245,7 +249,7 @@
       "size": 11257
     },
     ".github/workflows/game-world-backup.yml": {
-      "sha256": "af6ea41f6e02bdfc339d1c59463e1af7aa18c7f6f9fbf194b4d2c211402e5a11",
+      "sha256": "48dc9ab553d053008c89bc85f897d79fc544d9d059dcccb7ba6699415c09158d",
       "size": 1879
     },
     ".github/workflows/github-release-delivery.yml": {
@@ -357,7 +361,7 @@
       "size": 1421
     },
     ".github/workflows/host-services-systemd.yml": {
-      "sha256": "ff7be400bece6954cb63cd77350f47ddff19d69421bf2714411971095f91d068",
+      "sha256": "2b4ac686d005dfbb3c72e8d8cfebc1cf8247e3dcd650dbfdbeef5ce08cffb24f",
       "size": 2062
     },
     ".github/workflows/hwid-risk-recovery.yml": {
@@ -369,7 +373,7 @@
       "size": 2025
     },
     ".github/workflows/install-upgrade-repair.yml": {
-      "sha256": "111df0a18521701091c82b20b4e33059dc05c5252149b37d918fdcbbca05c8ae",
+      "sha256": "4c4418db22fc365603ddcce028907400543ea8e501663e1b3fd9bd189c45cdee",
       "size": 6803
     },
     ".github/workflows/integration-certification.yml": {
@@ -381,7 +385,7 @@
       "size": 13481
     },
     ".github/workflows/isolated-build-worker.yml": {
-      "sha256": "c23b7eec8a3916c0ac13f64fea6ed15d98c55b71ec519daa5d8f43a97749437b",
+      "sha256": "4bbc988323b3e67e6569a99ec8ab6e5bd75c1e0d7cb5e2206aa3f677de0c1ed3",
       "size": 2045
     },
     ".github/workflows/java-backend-services.yml": {
@@ -453,7 +457,7 @@
       "size": 1499
     },
     ".github/workflows/legacy-client-adapters.yml": {
-      "sha256": "4da9048dfb80bd3f90bab035cb1c74b2be16d9d7fc8b3c09a649ed1a390f451a",
+      "sha256": "08075c78b693d6b77a746280aa1d3daae043852745b2ab119b9da8f465ea2fcf",
       "size": 1795
     },
     ".github/workflows/legacy-upgrade.yml": {
@@ -501,11 +505,11 @@
       "size": 2682
     },
     ".github/workflows/managed-jre-production-delivery.yml": {
-      "sha256": "49968b740d078d87969dc4733bcfaabfd053b3be3beea53358bd0430e27b9a01",
+      "sha256": "96076e8dd26c0ff12667471cb661bd1c51526cd471ecb421c7a22d57132307dd",
       "size": 3116
     },
     ".github/workflows/manual-artifacts-permission-gates.yml": {
-      "sha256": "df4fd63957177e812c42804698f7e7147df79eb7bea29016c90b4a1074de6153",
+      "sha256": "563d106d03f6a4fd25ff335ae8cc78b375769fc3a2b2113b8b91ff4af2e130b9",
       "size": 1863
     },
     ".github/workflows/measured-boot-pcr.yml": {
@@ -517,7 +521,7 @@
       "size": 2349
     },
     ".github/workflows/mirrorhelper-command-parity.yml": {
-      "sha256": "f9d1c0ddecc951481acf3639b706033e66dab715c6e46855e0659fad63965eb1",
+      "sha256": "811f73a111b1be7db86503bea9dc17a91f6046f200c079ac9dad8a81e237eddb",
       "size": 1967
     },
     ".github/workflows/mod-software-compatibility.yml": {
@@ -525,11 +529,11 @@
       "size": 3028
     },
     ".github/workflows/modern-loader-adapters.yml": {
-      "sha256": "c6e88694d94ada20ec47b242ec8c3a692f5a0e6d4a63f94f5f0a1bfa216ef9b9",
+      "sha256": "fbdc0ec155371747a8af919aa43efbe634ec330d89492a92c8eda61568b1f028",
       "size": 2166
     },
     ".github/workflows/modpack-import-engine.yml": {
-      "sha256": "d5e49487206d338fa1249faf520efa83040801f0d9f9688dd48b4df507fe636e",
+      "sha256": "de1edcdedc7073971c2585c6188d6288e61c838285ed96311dbdb290c59c9643",
       "size": 1795
     },
     ".github/workflows/modpacks-textures-publication.yml": {
@@ -565,7 +569,7 @@
       "size": 3192
     },
     ".github/workflows/native-final-package-regressions.yml": {
-      "sha256": "37c5c54a1aa89a8e9f5c363eca65fd9dc9bc2aee1e0a28fcb33fef6a57ec6c88",
+      "sha256": "a7d87de2463b8248d6f29613d3475b46c439d4140417d590d06ae4c1dd78a9c8",
       "size": 2922
     },
     ".github/workflows/native-final-packages.yml": {
@@ -585,8 +589,8 @@
       "size": 1845
     },
     ".github/workflows/native-provider-exchange.yml": {
-      "sha256": "636b7c021263fa94c29baf91285e3808f46aafbaefd0bd93118d2a039f3e3d12",
-      "size": 2817
+      "sha256": "154dc14d8bc5e0f029ad2cf61ecbc6499a4f6d5025846dd6dceaca9adddc3057",
+      "size": 2833
     },
     ".github/workflows/native-runtime-v10.yml": {
       "sha256": "5c83b8daea5a0e1402ae133f5b501da01dd0a16df7c289fba07cae1f80746d48",
@@ -665,7 +669,7 @@
       "size": 6242
     },
     ".github/workflows/production-release-candidate.yml": {
-      "sha256": "07d92ab13f310bcbfe284734ab77689d413652079ce1b0879fa3d068d6a9f7f5",
+      "sha256": "7f9853126f08ab3db6a84e83b469711266708d7a6c8f6574c71575d383557bfd",
       "size": 79464
     },
     ".github/workflows/production-single-node-ga.yml": {
@@ -745,7 +749,7 @@
       "size": 2779
     },
     ".github/workflows/serverbridge-failover.yml": {
-      "sha256": "4a54645114d44d1b4e23ce05967ba3c2974f78699c9bcb01ecd55677d5e88733",
+      "sha256": "b000ec4d6b948bfe1350c0be7b3c6780a307b5a12407cad4da294812bb936d99",
       "size": 4382
     },
     ".github/workflows/serverbridge-operator.yml": {
@@ -753,7 +757,7 @@
       "size": 1482
     },
     ".github/workflows/shared-libraries-assets-natives.yml": {
-      "sha256": "3557fa38303e85993aba4dad056685886b6ed7a02f259c0260d3466ba196b4cd",
+      "sha256": "e6c7f03a0e5f44309f03363c2012ecdd7eb28ff6229816308ae6dbda8cb6736d",
       "size": 2074
     },
     ".github/workflows/signed-extension-sandbox-policy.yml": {
@@ -829,8 +833,8 @@
       "size": 8318
     },
     ".github/workflows/texture-lifecycle.yml": {
-      "sha256": "582ac73c94759726760909d8d30d1c8d05ee5f8eee2d2db1669475c74b7b127b",
-      "size": 1736
+      "sha256": "63444949a2a3c9870ed6d855e71aa72fce7e39cc3ca0297e916e8b20b153f2c4",
+      "size": 1752
     },
     ".github/workflows/tpm-certify-verifier.yml": {
       "sha256": "9d4272484e3fb263b6cf5b4f7db3f585bc2f472a750a833f64d46116e9f78b9b",
@@ -841,8 +845,8 @@
       "size": 4973
     },
     ".github/workflows/trust-isolation-baseline.yml": {
-      "sha256": "7a98a34eae2ccc8b3b8268543c9f15495ee96eb9b7d39404eb662c625d20f503",
-      "size": 2328
+      "sha256": "8a8670a187dfb1d4640d8811a06fe57f15f0d899efc9dac57e0b7f8aab01c1ca",
+      "size": 2344
     },
     ".github/workflows/trusted-jvm-agent.yml": {
       "sha256": "b167465d24fa410a01a4d5d22fcf7e36b4c3c8a3c2d0d2094c0ef6c8edf0fb02",
@@ -1064,9 +1068,17 @@
       "sha256": "a0f3b9ff36b66c59c49a91f42d3f7a31773e826345507c6aa0d394a458953003",
       "size": 12472
     },
+    "e2e/scripts/compatibility_preflight.py": {
+      "sha256": "6fc5877c78178e9822ffc592963f885ce152112a1614c3082281c978409d892c",
+      "size": 10386
+    },
     "e2e/scripts/connect_legacy_vanilla_menu.py": {
       "sha256": "7f3ecddafccfa795ca155f3ac57b90ee6952fcbeaaf2f7433f88ba877801d1e6",
       "size": 8771
+    },
+    "e2e/scripts/dispatch_server_candidates.py": {
+      "sha256": "b10c1ccea86ebdd9644086812dc98e6342a8d77ad08c5f892351d3b99ed27e41",
+      "size": 8124
     },
     "e2e/scripts/fetch_server_bundle.py": {
       "sha256": "d2ad7bb755fc9b1af7c7166ff3625668f2656a9a2bd6a848a52b0562cab1ce12",
@@ -1212,9 +1224,17 @@
       "sha256": "4215bb6fa21c0a0be904b495992ca4b227a5a7b68ce97b17db7cb339a8aea1cc",
       "size": 8930
     },
+    "e2e/scripts/test_compatibility_preflight.py": {
+      "sha256": "16849c2533cb93757aba0c9f7022fac8cab4cd5a7d8502f0d8e533100a5659bb",
+      "size": 4727
+    },
     "e2e/scripts/test_connect_legacy_vanilla_menu.py": {
       "sha256": "1a83ab38659d813cc3be94b1797c6ca61ab1c46633e3a1ef2b9f8b42bc33eeba",
       "size": 7562
+    },
+    "e2e/scripts/test_dispatch_server_candidates.py": {
+      "sha256": "8ae70fe48f94f79e1ea6e84dcb3610e46060f1481689695ea8ab1d73a701e4f2",
+      "size": 2308
     },
     "e2e/scripts/test_fetch_server_bundle.py": {
       "sha256": "f1fba3d4b68d6cb08f250f3a7f9fdf8e3e57a0a67a8abf45651245d543caa7a5",
@@ -1536,6 +1556,10 @@
       "sha256": "fe8d87de9e7bd83443c62e824b2ac68f6bcc4bd8b0f1c2c6bbb0d38ae7522d4f",
       "size": 3334
     },
+    "scripts/ci/audit_workflows.py": {
+      "sha256": "aa64a4895a1f5e1ec8ec668ec8466fa76c31b97b2bc662cc9aad2dfa213cd8f7",
+      "size": 6903
+    },
     "scripts/ci/build-minio.sh": {
       "sha256": "e88b28a4afc8ff0dadb58d21128ceee89681a853440ef9f393a48f25b31053e3",
       "size": 1001
@@ -1543,6 +1567,10 @@
     "scripts/ci/required_jobs.py": {
       "sha256": "7b639652b5fa1fc1b1b837d8257335019e794f2c8cc701b7f2975901ca60dd15",
       "size": 8075
+    },
+    "scripts/ci/test_audit_workflows.py": {
+      "sha256": "90f9cb7ca4abb2061c7ff23f0923cf75f4d9148f6dccb4de9ef7f87955b9f1cd",
+      "size": 2228
     },
     "scripts/compatibility/certify-jre.py": {
       "sha256": "c3c300093d396b2906fdc94f2e8040138474898b983e4b44be8fa87a79131784",
@@ -1725,8 +1753,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "5ffcc9d417d69b669fde52420dd5d98e00c2e1859ee290b71e85a2bdb75a6c27",
-      "size": 15768
+      "sha256": "4735427af09002f8d12eab8e134a3ad5333c73631bd9f6d4aa881892d6519f39",
+      "size": 16035
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

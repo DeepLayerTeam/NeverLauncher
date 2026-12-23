@@ -222,7 +222,7 @@ jobs:
           go-version-file: services/api/go.mod
           cache-dependency-path: |
             services/api/go.sum
-            cli/go.sum
+            cli/go.mod
       - name: Проверить готовность реального PostgreSQL
         run: |
           python3 - <<'PYREADY'

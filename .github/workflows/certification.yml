@@ -42,8 +42,8 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.23.x'
-          cache-dependency-path: services/api/go.mod
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-java@v4
         if: github.event_name == 'workflow_dispatch' && inputs.actual_minecraft

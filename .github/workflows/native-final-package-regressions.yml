@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: prestarter/go.mod
-          cache-dependency-path: prestarter/go.sum
+          cache-dependency-path: prestarter/go.mod
       - name: Установить зависимость для проверки подписей
         run: python3 -m pip install 'cryptography>=42,<47'
       - name: Проверить версию исходников и синтаксис

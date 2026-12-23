@@ -1,0 +1,74 @@
+name: Пакетное получение серверных кандидатов (не приёмка)
+on:
+  workflow_dispatch:
+    inputs:
+      readiness_run_id:
+        description: Completed Compatibility run with dependency-readiness artifact
+        required: true
+        type: string
+      source_run_id:
+        description: Completed Compatibility run with actual materialization evidence
+        required: true
+        type: string
+      reviewed_overrides_json:
+        description: Reviewed exact target overrides, including historical server JARs
+        required: false
+        type: string
+        default: '{}'
+      dispatch:
+        description: Dispatch the planned batches (otherwise dry run)
+        required: true
+        type: boolean
+        default: false
+      accept_minecraft_eula:
+        description: I accept the Minecraft EULA and am authorized to acquire/store the distributions
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: launcher-server-acquisition-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate batch dispatch contract
+        run: python3 e2e/scripts/test_dispatch_server_candidates.py
+      - name: Validate exact source evidence and dispatch candidates
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run_id }}
+          READINESS_RUN: ${{ inputs.readiness_run_id }}
+          OVERRIDES: ${{ inputs.reviewed_overrides_json }}
+          DISPATCH: ${{ inputs.dispatch }}
+          ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
+          CONFIG_IMAGE_MAP: ${{ vars.LAUNCHER_E2E_SERVER_IMAGE_MAP_JSON }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          printf '%s' "$OVERRIDES" > "$RUNNER_TEMP/overrides.json"
+          args=()
+          if [[ "$DISPATCH" == true ]]; then
+            [[ "$ACCEPT_EULA" == true ]]
+            # Exact target overrides may cover all targets. Otherwise the child
+            # workflow requires the operator-reviewed image map variable.
+            args+=(--apply --accept-minecraft-eula)
+          fi
+          python3 e2e/scripts/dispatch_server_candidates.py --repo "$GITHUB_REPOSITORY" \
+            --source-run "$SOURCE_RUN" --readiness-run "$READINESS_RUN" \
+            --overrides "$RUNNER_TEMP/overrides.json" --output "$RUNNER_TEMP/candidate-dispatch.json" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-dispatch-report
+          path: ${{ runner.temp }}/candidate-dispatch.json
+          if-no-files-found: warn
+          retention-days: 30

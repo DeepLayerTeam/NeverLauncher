@@ -33,6 +33,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Проверить граф всех workflows, локальные действия и входы инструментов
+        run: |
+          python3 -m pip install 'PyYAML==6.0.2'
+          python3 scripts/ci/test_audit_workflows.py
+          python3 scripts/ci/audit_workflows.py --output "$RUNNER_TEMP/workflow-audit.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workflow-definition-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-audit.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Проверить совпадение встроенных ресурсов CLI с каноническими исходниками
         run: python3 scripts/build/embedded_cli_assets.py --check
       - name: Проверить политику репозитория и согласованность версий
@@ -348,7 +363,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
-          cache-dependency-path: cli/go.sum
+          cache-dependency-path: cli/go.mod
       - uses: actions/setup-node@v4
         with:
           node-version: '22.x'
@@ -559,7 +574,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
-          cache-dependency-path: cli/go.sum
+          cache-dependency-path: cli/go.mod
       - uses: actions/setup-node@v4
         with:
           node-version: '22.x'
@@ -723,7 +738,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
-          cache-dependency-path: cli/go.sum
+          cache-dependency-path: cli/go.mod
       - uses: dtolnay/rust-toolchain@stable
       - name: "Собрать Runtime для управляемой Java II"
         run: cargo build --release --manifest-path runtime/runtime/Cargo.toml --bin runtime
@@ -1267,7 +1282,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
-          cache-dependency-path: cli/go.sum
+          cache-dependency-path: cli/go.mod
       - name: Проверить промышленный критерий готовности Windows Protection RC 0.18.12
         shell: bash
         run: |
@@ -1303,7 +1318,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Установить независимый компонент проверки подписей Ed25519
-        run: python3 -m pip install cryptography==46.0.4
+        run: python3 -m pip install cryptography==46.0.4 PyYAML==6.0.2
       - name: Проверить исторические и текущие требования к подписанию точных байтов (0.36.0 и новее)
         run: |
           python3 scripts/version/manage.py check
@@ -1323,7 +1338,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
-          cache-dependency-path: cli/go.sum
+          cache-dependency-path: cli/go.mod
       - name: Проверить запрет подписи CLI для 0.36.1+ без нового утверждения оператора
         working-directory: cli
         run: go test ./cmd/launcher -run '^(TestGA0361|TestRehearsal0365)' -count=1 -timeout=2m

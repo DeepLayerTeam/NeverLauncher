@@ -28,7 +28,10 @@ jobs:
       - run: go build -trimpath -o "$RUNNER_TEMP/launcher-install" ./cmd/launcher-install
       - name: Проверить работоспособность CLI
         run: |
-          "$RUNNER_TEMP/launcher-install" verify --bundle /nonexistent --trusted-key /nonexistent && exit 1 || true
+          if "$RUNNER_TEMP/launcher-install" verify --bundle /nonexistent --trusted-key /nonexistent; then
+            echo '::error::Installer accepted nonexistent bundle/key' >&2
+            exit 1
+          fi
   embedded-admin:
     runs-on: ubuntu-24.04
     steps:

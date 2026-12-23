@@ -59,7 +59,7 @@ jobs:
           go-version-file: services/api/go.mod
           cache-dependency-path: |
             services/api/go.sum
-            cli/go.sum
+            cli/go.mod
       - uses: dtolnay/rust-toolchain@stable
         if: matrix.kind == 'native-tests'
       - name: Установить зависимости для сквозных проверок протокола PostgreSQL
