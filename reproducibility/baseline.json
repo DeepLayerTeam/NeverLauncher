@@ -117,8 +117,8 @@
       "size": 1185
     },
     ".github/workflows/compatibility-server-acquisition.yml": {
-      "sha256": "c12748f63df8b6f92d1c71a98af908df27e4387efc953db6b5cc86607be03ffe",
-      "size": 2889
+      "sha256": "2e7ffdb3280141be58233038509fb74ed3f6a138533c86529ffaece95b074fe0",
+      "size": 3553
     },
     ".github/workflows/compatibility-server-candidates.yml": {
       "sha256": "c09d6ccddefbe2e900c573b81c9692c5f096b87fe1de61fc670ca625d50778eb",
@@ -133,16 +133,16 @@
       "size": 3083
     },
     ".github/workflows/consistent-backup.yml": {
-      "sha256": "ef6f8bdb1d0c978d93d863184f38868b74f02cb9aa8672df76582ce2509b917b",
-      "size": 2141
+      "sha256": "446d76998d8677f702b9d492e0a258d6893787722ffd053d22132480490196e6",
+      "size": 2291
     },
     ".github/workflows/continuous-game-protection.yml": {
       "sha256": "4d7b17866dd46e7583cc68ad945fb7faedff49c00eb4301dc5e5ecdd9310056e",
       "size": 2424
     },
     ".github/workflows/cross-host-recovery.yml": {
-      "sha256": "849526c711f32aba6c8af05f1aac4702ce6f97f314116000789c4dc67ab2f456",
-      "size": 1495
+      "sha256": "67f51b9d225faeae5dcc37774b6acfec3dd0d6c66eec2ba9af4a40d08ad233f8",
+      "size": 1645
     },
     ".github/workflows/database-upgrade.yml": {
       "sha256": "23438fc80c48735d2ad4e5ddcf195771db2b6dd89d4c9cc8adf8611a171de605",
@@ -1077,8 +1077,8 @@
       "size": 8771
     },
     "e2e/scripts/dispatch_server_candidates.py": {
-      "sha256": "b10c1ccea86ebdd9644086812dc98e6342a8d77ad08c5f892351d3b99ed27e41",
-      "size": 8124
+      "sha256": "4b7ed3ddcbe6d5abd988641edc7eed31261e937da7e11e5cce84e1d599740eb7",
+      "size": 9914
     },
     "e2e/scripts/fetch_server_bundle.py": {
       "sha256": "d2ad7bb755fc9b1af7c7166ff3625668f2656a9a2bd6a848a52b0562cab1ce12",
@@ -1233,8 +1233,8 @@
       "size": 7562
     },
     "e2e/scripts/test_dispatch_server_candidates.py": {
-      "sha256": "8ae70fe48f94f79e1ea6e84dcb3610e46060f1481689695ea8ab1d73a701e4f2",
-      "size": 2308
+      "sha256": "a2363f2e466f21dea8bdfef936d806fb9586831995056352b6a590b76218f0fb",
+      "size": 4009
     },
     "e2e/scripts/test_fetch_server_bundle.py": {
       "sha256": "f1fba3d4b68d6cb08f250f3a7f9fdf8e3e57a0a67a8abf45651245d543caa7a5",

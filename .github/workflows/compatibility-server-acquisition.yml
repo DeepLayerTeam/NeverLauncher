@@ -15,6 +15,17 @@ on:
         required: false
         type: string
         default: '{}'
+      loader_family:
+        description: Prepare a loader family independently (does not change mandatory certification)
+        required: true
+        type: choice
+        options: [all, vanilla, fabric, quilt, forge, neoforge]
+        default: all
+      allow_partial:
+        description: Dispatch configured targets even if others are blocked (incomplete report still fails)
+        required: true
+        type: boolean
+        default: false
       dispatch:
         description: Dispatch the planned batches (otherwise dry run)
         required: true
@@ -48,6 +59,8 @@ jobs:
           SOURCE_RUN: ${{ inputs.source_run_id }}
           READINESS_RUN: ${{ inputs.readiness_run_id }}
           OVERRIDES: ${{ inputs.reviewed_overrides_json }}
+          LOADER_FAMILY: ${{ inputs.loader_family }}
+          ALLOW_PARTIAL: ${{ inputs.allow_partial }}
           DISPATCH: ${{ inputs.dispatch }}
           ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
           CONFIG_IMAGE_MAP: ${{ vars.LAUNCHER_E2E_SERVER_IMAGE_MAP_JSON }}
@@ -55,7 +68,8 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]]
           printf '%s' "$OVERRIDES" > "$RUNNER_TEMP/overrides.json"
-          args=()
+          args=(--loader-family "$LOADER_FAMILY")
+          if [[ "$ALLOW_PARTIAL" == true ]]; then args+=(--allow-partial); fi
           if [[ "$DISPATCH" == true ]]; then
             [[ "$ACCEPT_EULA" == true ]]
             # Exact target overrides may cover all targets. Otherwise the child
