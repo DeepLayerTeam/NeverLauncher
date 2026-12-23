@@ -518,7 +518,7 @@ class MatchingServer:
         # Older RCON implementations may return only the initial "Saving...".
         # Require a fresh, complete file after the authenticated command, not
         # just text or the old level.dat. The witness also compares two ticks.
-        if not re.search(r"(?i)\b(?:saved|saving)\b", reply):
+        if not re.search(r"(?i)\b(?:saved|saving|save complete)\b", reply):
             raise RuntimeError("Сервер не подтвердил сохранение мира через RCON")
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:

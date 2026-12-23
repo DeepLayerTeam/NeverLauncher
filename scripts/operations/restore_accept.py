@@ -75,51 +75,56 @@ def run_restore(project: str, confirm: str, env_file: Path, snapshot: Path,
     if checkpoint and (not re.fullmatch(r"[0-9a-f]{32}", checkpoint)
                        or not re.fullmatch(r"[0-9a-f]{64}", checksum or "")):
         raise dr.DrillError("Некорректный токен контрольной точки или контрольная сумма")
-    dr.COMPOSE_FILES[:] = [dr.COMPOSE, dr.ROOT / "deploy/production/docker-compose.network-ha.yml"]
-    dr.COMPOSE_PROFILES[:] = ["network-ha"]
-    start = time.monotonic()
-    outcome = dr.restore_fresh(project, env_file, snapshot, confirm, ready_url=url,
-                               target_s3_bucket=bucket, s3_endpoint=s3_endpoint,
-                               world_destinations=destinations)
+    old_files, old_profiles = dr.COMPOSE_FILES[:], dr.COMPOSE_PROFILES[:]
     try:
-        if not outcome.get("applicationVerified") or not outcome.get("serverbridgeFenced") or outcome.get("redisRestored") is not False:
-            raise dr.DrillError("Неполное восстановление Network-HA нельзя принять")
-        if checkpoint:
-            # Проверяйте реальные восстановленные байты PostgreSQL, а не исходную
-            # квитанцию.
-            result = dr.compose(project, env_file, "exec", "-T", "postgres", "sh", "-ec",
-                'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql -X -A -t -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
-                stdin=io.BytesIO(
-                    (f"SELECT payload_sha256 FROM launcher_chaos_canaries_0456 WHERE token='{checkpoint}';\n").encode()), timeout=30)
-            if result.stdout.decode().strip() != checksum:
-                raise dr.DrillError("Подтверждённая контрольная точка не сохранилась в восстановленном PostgreSQL")
-    except Exception:
-        # Не открывайте восстановленное приложение, если дополнительные независимые
-        # приёмочные проверки провалились после успешного завершения базового скрипта
-        # DR.
-        for service in ("nginx", "admin", "api", "api-b", "worker-a", "worker-b"):
-            try:
-                dr.compose(project, env_file, "stop", "-t", "10", service, timeout=30)
-            except (dr.DrillError, OSError):
-                pass
-        raise
-    restored_at = datetime.now(timezone.utc)
-    report = {
-        "schema": 1, "status": "passed", "release": manifest["version"],
-        "incidentUtc": incident.isoformat(), "snapshotUtc": manifest["createdUtc"],
-        "recoveredUtc": restored_at.isoformat(), "targetProject": project,
-        "restoredPostgres": True, "restoredWorlds": outcome.get("restoredWorlds"),
-        "restoredS3Readback": manifest["storage"] == "s3-objects",
-        "discardedOldRedisLeases": True, "serverbridgeFenced": True,
-        "backendReady": True, "checkpointPreserved": bool(checkpoint),
-        "rtoSecondsMeasured": round((restored_at - incident).total_seconds(), 3),
-        "restoreExecutionSecondsMeasured": round(time.monotonic() - start, 3),
-        "rpoSecondsUpperBoundFromSnapshotAge": upper_bound,
-        "rpoInterpretation": "Верхняя граница возраста снимка, а НЕ подтверждённая длительность потери данных",
-        "limits": ["Не заменяет журнал операций записи источника", "Приёмка восстановления должна проводиться на новом реальном узле", "Автоматическая повторная регистрация узлов ServerBridge запрещена"],
-    }
-    write_report(report_path, report)
-    return report
+        dr.COMPOSE_FILES[:] = [dr.COMPOSE, dr.ROOT / "deploy/production/docker-compose.network-ha.yml"]
+        dr.COMPOSE_PROFILES[:] = ["network-ha"]
+        start = time.monotonic()
+        outcome = dr.restore_fresh(project, env_file, snapshot, confirm, ready_url=url,
+                                   target_s3_bucket=bucket, s3_endpoint=s3_endpoint,
+                                   world_destinations=destinations)
+        try:
+            if not outcome.get("applicationVerified") or not outcome.get("serverbridgeFenced") or outcome.get("redisRestored") is not False:
+                raise dr.DrillError("Неполное восстановление Network-HA нельзя принять")
+            if checkpoint:
+                # Проверяйте реальные восстановленные байты PostgreSQL, а не исходную
+                # квитанцию.
+                result = dr.compose(project, env_file, "exec", "-T", "postgres", "sh", "-ec",
+                    'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql -X -A -t -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
+                    stdin=io.BytesIO(
+                        (f"SELECT payload_sha256 FROM launcher_chaos_canaries_0456 WHERE token='{checkpoint}';\n").encode()), timeout=30)
+                if result.stdout.decode().strip() != checksum:
+                    raise dr.DrillError("Подтверждённая контрольная точка не сохранилась в восстановленном PostgreSQL")
+        except Exception:
+            # Не открывайте восстановленное приложение, если дополнительные независимые
+            # приёмочные проверки провалились после успешного завершения базового скрипта
+            # DR.
+            for service in ("nginx", "admin", "api", "api-b", "worker-a", "worker-b"):
+                try:
+                    dr.compose(project, env_file, "stop", "-t", "10", service, timeout=30)
+                except (dr.DrillError, OSError):
+                    pass
+            raise
+        restored_at = datetime.now(timezone.utc)
+        report = {
+            "schema": 1, "status": "passed", "release": manifest["version"],
+            "incidentUtc": incident.isoformat(), "snapshotUtc": manifest["createdUtc"],
+            "recoveredUtc": restored_at.isoformat(), "targetProject": project,
+            "restoredPostgres": True, "restoredWorlds": outcome.get("restoredWorlds"),
+            "restoredS3Readback": manifest["storage"] == "s3-objects",
+            "discardedOldRedisLeases": True, "serverbridgeFenced": True,
+            "backendReady": True, "checkpointPreserved": bool(checkpoint),
+            "rtoSecondsMeasured": round((restored_at - incident).total_seconds(), 3),
+            "restoreExecutionSecondsMeasured": round(time.monotonic() - start, 3),
+            "rpoSecondsUpperBoundFromSnapshotAge": upper_bound,
+            "rpoInterpretation": "Верхняя граница возраста снимка, а НЕ подтверждённая длительность потери данных",
+            "limits": ["Не заменяет журнал операций записи источника", "Приёмка восстановления должна проводиться на новом реальном узле", "Автоматическая повторная регистрация узлов ServerBridge запрещена"],
+        }
+        write_report(report_path, report)
+        return report
+    finally:
+        dr.COMPOSE_FILES[:] = old_files
+        dr.COMPOSE_PROFILES[:] = old_profiles
 
 
 def main() -> int:

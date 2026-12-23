@@ -1,0 +1,78 @@
+name: Получение серверных кандидатов из официальных метаданных (не приёмка)
+on:
+  workflow_dispatch:
+    inputs:
+      loader_family:
+        type: choice
+        options: [all, fabric, quilt, forge, neoforge]
+        default: all
+      reviewed_overrides_json:
+        type: string
+        default: '{}'
+      dispatch:
+        description: Dispatch independent candidate batches (otherwise plan only)
+        type: boolean
+        default: false
+      allow_partial:
+        description: Dispatch ready batches even if some targets remain blocked
+        type: boolean
+        default: false
+      accept_minecraft_eula:
+        description: I accept Minecraft EULA and am authorized to acquire/store distributions
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: write
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.mod
+      - name: Test and compile official metadata resolver
+        working-directory: cli
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test ./cmd/launcher -run '^TestServerCandidateResolution$' -count=1
+          go build -o "$RUNNER_TEMP/launcher-candidate" ./cmd/launcher
+      - name: Plan or dispatch independent acquisition batches
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_MAP: ${{ vars.LAUNCHER_E2E_SERVER_IMAGE_MAP_JSON }}
+          OVERRIDES: ${{ inputs.reviewed_overrides_json }}
+          FAMILY: ${{ inputs.loader_family }}
+          DISPATCH: ${{ inputs.dispatch }}
+          ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
+          ALLOW_PARTIAL: ${{ inputs.allow_partial }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ -n "$IMAGE_MAP" ]] || IMAGE_MAP='{}'
+          printf '%s' "$IMAGE_MAP" > "$RUNNER_TEMP/images.json"
+          printf '%s' "$OVERRIDES" > "$RUNNER_TEMP/overrides.json"
+          python3 e2e/scripts/test_bootstrap_server_candidates.py
+          args=()
+          if [[ "$DISPATCH" == true ]]; then
+            [[ "$ACCEPT_EULA" == true ]]
+            args+=(--apply --accept-minecraft-eula)
+          fi
+          if [[ "$ALLOW_PARTIAL" == true ]]; then args+=(--allow-partial); fi
+          python3 e2e/scripts/bootstrap_server_candidates.py --cli "$RUNNER_TEMP/launcher-candidate" \
+            --images "$RUNNER_TEMP/images.json" --overrides "$RUNNER_TEMP/overrides.json" \
+            --family "$FAMILY" --repo "$GITHUB_REPOSITORY" --output "$RUNNER_TEMP/bootstrap-report.json" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unapproved-server-bootstrap-plan
+          path: ${{ runner.temp }}/bootstrap-report.json
+          if-no-files-found: warn
+          retention-days: 30

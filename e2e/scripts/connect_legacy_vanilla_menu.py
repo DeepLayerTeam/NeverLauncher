@@ -16,7 +16,9 @@ import subprocess
 import sys
 import time
 
-VERSIONS = ('1.16.4', '1.16.5', '1.17')
+MODERN_VERSIONS = ('1.16.4', '1.16.5', '1.17')
+APPLET_VERSIONS = ('1.3.1', '1.3.2', '1.4.2', '1.4.4', '1.4.5', '1.4.6', '1.4.7', '1.5', '1.5.1', '1.5.2', '1.2.5')
+VERSIONS = APPLET_VERSIONS + MODERN_VERSIONS
 
 
 def nbt_string(value: str) -> bytes:
@@ -44,14 +46,12 @@ def prepare_servers(root: Path, port: int) -> None:
 
 
 def click_positions(width: int, height: int) -> tuple[tuple[int, int], tuple[int, int]]:
-    # options.txt pins GUI scale 2 and a windowed 854x480 client. Minecraft
-    # computes title-screen buttons from GUI height/4 + 48, and the second
-    # 20 px button starts 24 px below it. Server entries start at GUI y=32.
+    # Pin GUI scale 1 in the isolated options file: the screen and X11
+    # coordinates then use the same units. The previous scaled coordinates
+    # opened Singleplayer (CI 1.16.4 log showed an integrated server).
     if not 640 <= width <= 1280 or not 480 <= height <= 900:
         raise ValueError('Unexpected Minecraft window dimensions')
-    gui_width, gui_height = (width + 1) // 2, (height + 1) // 2
-    return ((gui_width, (gui_height // 4 + 48 + 24 + 10) * 2),
-            (gui_width, 100))
+    return ((width // 2, height // 4 + 48 + 24 + 10), (width // 2, 50))
 
 
 def xdotool(*args: str) -> str:
@@ -61,8 +61,12 @@ def xdotool(*args: str) -> str:
 
 def find_window(version: str) -> str | None:
     try:
-        result = xdotool('search', '--onlyvisible', '--name',
-                         '^Minecraft[*]? ' + version.replace('.', '[.]') + '[*]?$')
+        # Legacy LWJGL 2 applet windows may be titled just Minecraft. The
+        # dedicated Xvfb display contains no other Minecraft process.
+        title = ('^Minecraft( ' + version.replace('.', '[.]') + ')?$'
+                 if version in APPLET_VERSIONS else
+                 '^Minecraft[*]? ' + version.replace('.', '[.]') + '[*]?$')
+        result = xdotool('search', '--onlyvisible', '--name', title)
     except subprocess.CalledProcessError:
         return None
     ids = result.splitlines()
@@ -86,7 +90,7 @@ def held_click(window: str, position: tuple[int, int]) -> None:
         xdotool('mouseup', '1')
 
 
-def navigate(window: str, version: str, port: int) -> None:
+def navigate(window: str, version: str, port: int, proxy: Path | None = None) -> None:
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError('Invalid loopback server port')
     geometry = xdotool('getwindowgeometry', '--shell', window)
@@ -94,32 +98,53 @@ def navigate(window: str, version: str, port: int) -> None:
     height = re.search(r'^HEIGHT=(\d+)$', geometry, re.MULTILINE)
     if not width or not height:
         raise ValueError('Could not determine Minecraft window size')
-    menu, server = click_positions(int(width[1]), int(height[1]))
+    width, height = int(width[1]), int(height[1])
+    menu, server = click_positions(width, height)
     xdotool('windowfocus', '--sync', window)
-    if version in ('1.16.4', '1.16.5'):
-        held_click(window, menu)
-        time.sleep(3)
-        # Use the actual Direct Connection screen. The previous saved-server
-        # selection could fail before even a status ping reached the loopback
-        # gateway (observed in the 1.16.4/1.16.5 CI artifacts). Direct Connect
-        # avoids dependence on server-list selection and asynchronous ping state.
-        gui_width, gui_height = (int(width[1]) + 1) // 2, (int(height[1]) + 1) // 2
-        direct = (gui_width, (gui_height - 42) * 2)
-        held_click(window, direct)
-        time.sleep(2)
-        # DirectConnectionScreen's address input starts at GUI y=116.
-        held_click(window, (gui_width, 252))
-        xdotool('key', '--clearmodifiers', 'ctrl+a')
-        xdotool('type', '--clearmodifiers', '--delay', '80', f'127.0.0.1:{port}')
-        time.sleep(.5)
-        xdotool('key', '--clearmodifiers', 'Return')
-        print(f'[legacy-menu] Direct Connect input sent to loopback port {port}; window {width[1]}x{height[1]}',
-              file=sys.stderr, flush=True)
+    held_click(window, menu)
+    # The saved server list has only our loopback entry. Require an actual
+    # status connection through the resource proxy before selecting it on
+    # modern clients; never type an address into an unverified screen.
+    if version in MODERN_VERSIONS:
+        if proxy is None:
+            raise ValueError('Missing resource proxy evidence')
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if proxy_connected(proxy, version, port):
+                break
+            time.sleep(.25)
+        else:
+            raise RuntimeError('Multiplayer list did not contact the dedicated server')
     else:
-        xdotool('mousemove', '--window', window, str(menu[0]), str(menu[1]), 'click', '1')
-        time.sleep(2)
-        xdotool('mousemove', '--window', window, str(server[0]), str(server[1]),
-                 'click', '--repeat', '2', '--delay', '100', '1')
+        time.sleep(3)
+    held_click(window, server)
+    time.sleep(1)
+    # The first bottom-row button is Join Server, not Direct Connect.
+    held_click(window, (width // 2 - 104, height - 42))
+    print(f'[legacy-menu] selected saved loopback server {port}; window {width}x{height}',
+          file=sys.stderr, flush=True)
+
+
+def proxy_connected(path: Path, version: str, port: int) -> bool:
+    if not resources_ready(path, version, port):
+        return False
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return data.get('backendConnected') is True and data.get('status') == 'released'
+
+
+def applet_ready(root: Path, version: str) -> bool:
+    logs = root / 'logs'
+    for path in logs.glob(f'runtime-vanilla-certification-{version}-*.log'):
+        if not path.is_file() or path.is_symlink():
+            continue
+        with path.open('rb') as stream:
+            stream.seek(max(0, path.stat().st_size - 256 * 1024))
+            if b'OpenAL initialized' in stream.read(256 * 1024):
+                return True
+    return False
 
 
 def resources_ready(path: Path, version: str, port: int) -> bool:
@@ -149,14 +174,15 @@ def run(args) -> int:
     try:
         deadline = time.monotonic() + args.seconds
         while proc.poll() is None and time.monotonic() < deadline:
-            if resources_ready(args.proxy, args.version, args.port):
+            if (applet_ready(args.root, args.version) if args.version in APPLET_VERSIONS
+                    else resources_ready(args.proxy, args.version, args.port)):
                 window = find_window(args.version)
                 if window:
                     # Atlas creation precedes the final resource reload callback.
                     # Give the genuine title screen time to become interactive.
                     time.sleep(5)
                     if proc.poll() is None and find_window(args.version) == window:
-                        navigate(window, args.version, args.port)
+                        navigate(window, args.version, args.port, args.proxy)
                         print('[legacy-menu] GUI input sent; awaiting independent live-join witness', file=sys.stderr, flush=True)
                         return proc.wait(timeout=args.seconds + 20)
             time.sleep(.25)

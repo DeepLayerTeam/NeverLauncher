@@ -105,8 +105,8 @@
       "size": 3668
     },
     ".github/workflows/ci.yml": {
-      "sha256": "cfe12ebda76eface495d5287f6676bd58345d28ba01382d7c2e7e53fef7a54b9",
-      "size": 101724
+      "sha256": "23697ac0531c251e29504b245fb464195a19cc2cde953dac668d03d1c613389c",
+      "size": 101764
     },
     ".github/workflows/client-factory.yml": {
       "sha256": "a32207bedef52e1ee7ff54c6d1dc81111ec5cc61b31f6855f2afd79ce9a0422a",
@@ -120,21 +120,25 @@
       "sha256": "2e7ffdb3280141be58233038509fb74ed3f6a138533c86529ffaece95b074fe0",
       "size": 3553
     },
+    ".github/workflows/compatibility-server-bootstrap.yml": {
+      "sha256": "ea5d1f66256d312c706dc0b269755c1395718e97e562852598fdb020b133bdf3",
+      "size": 3071
+    },
     ".github/workflows/compatibility-server-candidates.yml": {
       "sha256": "c09d6ccddefbe2e900c573b81c9692c5f096b87fe1de61fc670ca625d50778eb",
       "size": 9588
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "88ee72dfb843a303970425a2838de2d48513e4d3e0ac909c30eabb16e163e326",
-      "size": 47499
+      "sha256": "080841790d8b561def1b1dc521576811061852f0bd24212423fee1de5ac6330f",
+      "size": 47539
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "d8c99cb0a1bb788770c9b8597925b92fb943a1ea49b7ee8b66d18e16506d0fe9",
       "size": 3083
     },
     ".github/workflows/consistent-backup.yml": {
-      "sha256": "446d76998d8677f702b9d492e0a258d6893787722ffd053d22132480490196e6",
-      "size": 2291
+      "sha256": "6a09252a1bcb17bd0bd90de3111a1566b70921fb08acf59bd6a9ce11bba3d64a",
+      "size": 2286
     },
     ".github/workflows/continuous-game-protection.yml": {
       "sha256": "4d7b17866dd46e7583cc68ad945fb7faedff49c00eb4301dc5e5ecdd9310056e",
@@ -197,8 +201,8 @@
       "size": 9018
     },
     ".github/workflows/device-trust.yml": {
-      "sha256": "60cdc3cc4d58c79ea7a7701f963a27f10642d468252aa2675988a781dd80bde0",
-      "size": 7588
+      "sha256": "e260144f77869906ac3dcd0ad6166b0718a634c5311a7f6a43097bce9226301e",
+      "size": 7601
     },
     ".github/workflows/devtools-test-isolation.yml": {
       "sha256": "279c5a168d3fa7fafffd10b49fa92d3c1ae8662cfd80c6ae4927b1a27f4ec608",
@@ -968,6 +972,18 @@
       "sha256": "efb27049112ab2d4c3a4747e1253d46c2bc4ee66d77ea9d27d42212aef4243a7",
       "size": 3528
     },
+    "cli/cmd/launcher/runtime_commands.go": {
+      "sha256": "340c22218eb05cca8aa081243c707d46f6c0c35612b388ebfcdeb5146478d29d",
+      "size": 45914
+    },
+    "cli/cmd/launcher/server_candidate_resolution.go": {
+      "sha256": "20e348c6c1fa7eca3c24624cb597445982a96c11883ee25b8f6b16ff1d318bb3",
+      "size": 1885
+    },
+    "cli/cmd/launcher/server_candidate_resolution_test.go": {
+      "sha256": "34dbbb6976b9a3b6b4c62c8c414bb6f32f41dc743c30745907e505cd82b74ab6",
+      "size": 2004
+    },
     "cli/cmd/launcher/templates/production.zip": {
       "sha256": "28ad298abb96b25f57e2503c6c13d48e8b14b85de50eb4350d47220b0112fab0",
       "size": 21316
@@ -1037,8 +1053,8 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "6052e4ca61ffec54db012f3d4efc4e79860bc0bc12f6cdc678e4a7ac7a298b3d",
-      "size": 1589222
+      "sha256": "c757740a513c89d99c86cc1421e271a7372c0e24a6f8ab708c6198741f030809",
+      "size": 1590378
     },
     "e2e/docker-compose.federation-e2e.yml": {
       "sha256": "8fdac8ce7cafccf477dee1df7906c3f379d1531f5ef574a760b1334a32b675ea",
@@ -1055,6 +1071,10 @@
     "e2e/scripts/assemble_candidate_pins.py": {
       "sha256": "11ae56defb172efa21bcda933682fc4afcd4eb57d510ea2b0d512a612cd718f6",
       "size": 3065
+    },
+    "e2e/scripts/bootstrap_server_candidates.py": {
+      "sha256": "741e7bea60a829bb8fc353f81e1458a30998134dcfe7e9321d05b1c96ee162f7",
+      "size": 6228
     },
     "e2e/scripts/bridge_heartbeat.py": {
       "sha256": "ca62979c11fba73a273761e1cdc1be1d26884a190df04ef0800a967b5265d28d",
@@ -1073,8 +1093,8 @@
       "size": 10386
     },
     "e2e/scripts/connect_legacy_vanilla_menu.py": {
-      "sha256": "7f3ecddafccfa795ca155f3ac57b90ee6952fcbeaaf2f7433f88ba877801d1e6",
-      "size": 8771
+      "sha256": "b9d019a6a6a6b2cfa9fa5d885247d14325226a8be0d575de173d7dadcdd2d153",
+      "size": 9719
     },
     "e2e/scripts/dispatch_server_candidates.py": {
       "sha256": "4b7ed3ddcbe6d5abd988641edc7eed31261e937da7e11e5cce84e1d599740eb7",
@@ -1165,8 +1185,8 @@
       "size": 13156
     },
     "e2e/scripts/run-minecraft-e2e.sh": {
-      "sha256": "432fdfebc182616f5653a5519cae2c0cedc2badda13e3c849ad794ab23d21e41",
-      "size": 103871
+      "sha256": "c8e036b1cfc0b21f9f814ba316beeb786bd2b419e10a73e492b058fe9352ae2d",
+      "size": 105528
     },
     "e2e/scripts/run-one-time-join-ticket-migration-e2e.sh": {
       "sha256": "3a60f2d1de9b90bf42628fb5ca8c19457e8a21f76544a25fb727976a96379e62",
@@ -1193,8 +1213,8 @@
       "size": 7340
     },
     "e2e/scripts/run-vanilla-certification-case.sh": {
-      "sha256": "b67b30af38dd2dab912795ef0a9a3eb612886973bafd22d52269215e5e6a43ab",
-      "size": 10626
+      "sha256": "6b96cdf628695582cbf9e39feb07d88a3c69379beb72de0d94eeff889d65ba1c",
+      "size": 10748
     },
     "e2e/scripts/run-zero-patch-topology-handoff-migration-e2e.sh": {
       "sha256": "c74699341ea47d06b8689b82351b297d3532a454b52b95066f8be93e22ed1df8",
@@ -1209,12 +1229,16 @@
       "size": 6517
     },
     "e2e/scripts/staged_matching.py": {
-      "sha256": "c83d2ee831f11662bdfafd15ee5fb935dda622a9b648004c304109d6e0623249",
-      "size": 39504
+      "sha256": "9037941cd6d8bf252443d4812962e9935e518c04bcbd0f13989de54b7eb826ad",
+      "size": 39518
     },
     "e2e/scripts/test_assemble_candidate_pins.py": {
       "sha256": "7298bff52da5f852a5f0886193266cd1ac46189a6e47a5c8f3f919a637d96978",
       "size": 4637
+    },
+    "e2e/scripts/test_bootstrap_server_candidates.py": {
+      "sha256": "db8d52518a692535f85fb0525a3e15ba1fa73e4dda351d92199d25a706cb6c65",
+      "size": 2431
     },
     "e2e/scripts/test_bridge_heartbeat.py": {
       "sha256": "bf8ced6fffb92359f8912293feec88c1ff9ddbb65512b358a54ae63e0bcf2911",
@@ -1229,8 +1253,8 @@
       "size": 4727
     },
     "e2e/scripts/test_connect_legacy_vanilla_menu.py": {
-      "sha256": "1a83ab38659d813cc3be94b1797c6ca61ab1c46633e3a1ef2b9f8b42bc33eeba",
-      "size": 7562
+      "sha256": "bbfa5c38662af4280e0e1139a834c926273ac10893c26b1fdf22a765badf9c3c",
+      "size": 8078
     },
     "e2e/scripts/test_dispatch_server_candidates.py": {
       "sha256": "a2363f2e466f21dea8bdfef936d806fb9586831995056352b6a590b76218f0fb",
@@ -1257,8 +1281,8 @@
       "size": 4537
     },
     "e2e/scripts/test_minecraft_e2e_trust.py": {
-      "sha256": "46d926a377a80880fb690faeac062bbc91ce64427be46451ea28b06a54098505",
-      "size": 27407
+      "sha256": "52a31806254ed4b3772abe014d00a0751a2355bf9ae9f19e01f992374d7b9455",
+      "size": 28899
     },
     "e2e/scripts/test_observe_loader_native.py": {
       "sha256": "0accd2165492bee286135cd4c4b9d96a051ecd80afaa418de613c41e18a8047a",
@@ -1293,8 +1317,8 @@
       "size": 7813
     },
     "e2e/scripts/test_staged_matching.py": {
-      "sha256": "039b1cccb6bba2792a65e74ec1924e8e8c76ba086f53adf3fb1ffaa6bdb3c9fe",
-      "size": 16706
+      "sha256": "1c0a46130b759a77438552a5acd4d6359d1599bb04c43ac4c49c714924c1fb85",
+      "size": 16775
     },
     "e2e/scripts/test_vanilla_1171_resource_ready_proxy.py": {
       "sha256": "c8b0a5cc29790855d82c7962ef8211c19f965f35a41aa2f1449aa86bbf506be2",
@@ -1477,8 +1501,8 @@
       "size": 79059
     },
     "runtime/runtime/src/lib.rs": {
-      "sha256": "c08f8e143d9c143eac89729ad122947f83079c9aff0d01738140a31e91f11dd7",
-      "size": 156999
+      "sha256": "fd06e484491fa751a5d4d341dd96de91742f2f022ad7120ab7768dc5cb7b7c6c",
+      "size": 157242
     },
     "runtime/runtime/src/supervisor.rs": {
       "sha256": "c89f11e09b2b737c273b58ffa3338fc2f3ad36d2f12b8d3562a051f3d46f5796",
@@ -1644,6 +1668,14 @@
       "sha256": "0affd3fa358acae3a4011e5ed4de737c10c1131048d56a2817f4e989ff1f1c90",
       "size": 16885
     },
+    "scripts/operations/restore_accept.py": {
+      "sha256": "2e63318295d2bd0ee6f34e8547d9c97c29c064ccb7fdd8bed1ed4e9e6d6a24a7",
+      "size": 10248
+    },
+    "scripts/operations/test_restore_accept.py": {
+      "sha256": "10dff82df4c18534207795040e01dbbc190f0207a203c94a992cc2d9ab49e375",
+      "size": 6442
+    },
     "scripts/release/build-branded-installers.py": {
       "sha256": "c15b9cab1ae72fe4d1f4bc2a36ce9564cfc512405d5e249a28792737340259d6",
       "size": 30352
@@ -1753,8 +1785,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "4735427af09002f8d12eab8e134a3ad5333c73631bd9f6d4aa881892d6519f39",
-      "size": 16035
+      "sha256": "7c7d5312ea77087672c6e056589c707f1f81f51454ab4162d06ea6d29850e2f3",
+      "size": 16392
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

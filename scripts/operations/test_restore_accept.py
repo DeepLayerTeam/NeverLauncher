@@ -11,6 +11,13 @@ import dr as dr
 
 
 class Recovery0456(unittest.TestCase):
+    def setUp(self):
+        files, profiles = dr.COMPOSE_FILES[:], dr.COMPOSE_PROFILES[:]
+        # Every exit path, including an incomplete restore, must return the
+        # shared DR module to its prior configuration.
+        self.addCleanup(self.assertEqual, dr.COMPOSE_FILES, files)
+        self.addCleanup(self.assertEqual, dr.COMPOSE_PROFILES, profiles)
+
     def test_timestamp_requires_timezone(self):
         with self.assertRaises(dr.DrillError):
             recover.parse_utc('2026-11-01T00:00:00')

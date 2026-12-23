@@ -31,6 +31,28 @@ def policy(script):
 
 
 class MinecraftE2ETrustTests(unittest.TestCase):
+    def test_guard_begin_retries_only_explicit_auth_rate_limit(self):
+        helper = SCRIPT[SCRIPT.index('json_guard_begin() {'):SCRIPT.index('sign_payload() {')]
+        for status, scope, expected in ((429, 'auth', 2), (429, 'other', 1), (503, 'auth', 1)):
+            requests = []
+            class Handler(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    requests.append(self.rfile.read(int(self.headers['Content-Length'])))
+                    self.send_response(status if len(requests)==1 else 200)
+                    self.send_header('X-RateLimit-Scope', scope)
+                    self.send_header('X-RateLimit-Remaining', '0')
+                    self.send_header('Retry-After', '1')
+                    self.end_headers(); self.wfile.write(b'{}')
+                def log_message(self, *_): pass
+            with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+                thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
+                try:
+                    result=shell('RUNTIME_DIR="$1"; E2E_USER_AGENT=test; sleep(){ :; };\n'+helper+'\njson_guard_begin "$2" token "{}"',tmp,f'http://127.0.0.1:{server.server_port}/begin')
+                    self.assertEqual(len(requests),expected)
+                    self.assertEqual(result.returncode==0,expected==2,result.stderr)
+                finally:
+                    server.shutdown(); thread.join(timeout=3)
+
     def test_v3_handoff_request_is_runtime_bound_and_cryptographically_signed(self):
         import base64
         import hashlib

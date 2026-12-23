@@ -110,7 +110,7 @@ fi
 
 # Cold software-rendered clients can spend the original 120 seconds loading.
 # Give the resource gate and RCON observer the same bounded budget as the JVM.
-if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
+if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|14(\.[0-9]+)?|15(\.[0-9]+)?|16(\.[0-9]+)?|17(\.[0-9]+)?|18(\.[0-9]+)?|19(\.[0-9]+)?)$ ]]; then
   [[ "$MAX_RUNTIME_SECONDS" =~ ^[0-9]{1,3}$ ]] && (( 10#$MAX_RUNTIME_SECONDS >= 5 && 10#$MAX_RUNTIME_SECONDS <= 240 )) || exit 2
   if (( 10#$MAX_RUNTIME_SECONDS < 240 )); then MAX_RUNTIME_SECONDS=240; fi
 fi
@@ -125,9 +125,9 @@ client_args=(certify-vanilla --root "$RUNTIME_DIR/materialized-client" --version
   --java "$JAVA_BIN" --required-java-major "$JAVA_MAJOR"
   --server 127.0.0.1 --server-port "$LIVE_JOIN_SERVER_PORT"
   --max-runtime-seconds "$MAX_RUNTIME_SECONDS")
-if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^(1\.16\.[45]|1\.17)$ ]]; then
+if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
   command -v xdotool >/dev/null 2>&1 || { echo '[legacy-menu] xdotool is required' >&2; exit 1; }
-  printf 'guiScale:2\nfullscreen:false\nlang:en_us\n' >> "$CLIENT_OPTIONS"
+  printf 'guiScale:1\nfullscreen:false\nlang:en_us\n' >> "$CLIENT_OPTIONS"
   export LIBGL_ALWAYS_SOFTWARE=1
   # Direct --server/--port can open ConnectScreen before resources exist in
   # these clients. The real GUI selects the only preconfigured loopback server

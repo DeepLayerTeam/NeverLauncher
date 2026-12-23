@@ -43,5 +43,5 @@ jobs:
       - name: Проверить схему, каталог и согласованность выпуска
         run: |
           set -euo pipefail
-          PYTHONPATH=scripts/operations python3 -c 'import nn1_compat_0516 as n; c,h=n.migration_catalog(); assert len(c)>=100; print(h)'
+          PYTHONPATH=scripts/operations python3 -c 'import nn1_compat as n; c,h=n.migration_catalog(); assert len(c)>=100; print(h)'
           python3 scripts/version/manage.py check

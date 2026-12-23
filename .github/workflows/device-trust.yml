@@ -13,8 +13,8 @@ permissions:
 concurrency:
   # Повторный ручной или плановый запуск не должен отменять уже работающую матрицу:
   # отмена заданий на нативных платформах делает публичную аттестацию неполной.
-  # Сериализуйте запуски одного типа события и коммита, не создавая фиктивных PASS.
-  group: launcher-device-trust-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}
+  # Уникальная группа запуска также исключает вытеснение ожидающих заданий.
+  group: launcher-device-trust-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}-${{ github.run_id }}
   cancel-in-progress: false
 
 env:

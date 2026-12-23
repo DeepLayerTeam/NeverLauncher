@@ -319,6 +319,39 @@ json_post() {
     return "$rc"
   fi
 }
+# Only the Guard begin request may be retried after our rate limiter explicitly
+# rejects it before routing. One-time completions and uncertain network failures
+# must never be replayed. Keep the same production rate limit enabled.
+json_guard_begin() {
+  local url="$1" token="$2" body="$3" headers response code wait_seconds attempt
+  for attempt in 1 2 3; do
+    headers="$(mktemp "$RUNTIME_DIR/guard-rate-headers.XXXXXX")"
+    response="$(mktemp "$RUNTIME_DIR/guard-rate-body.XXXXXX")"
+    if ! code="$(curl -sS --max-time 30 -D "$headers" -o "$response" -w '%{http_code}' \
+        -H "User-Agent: $E2E_USER_AGENT" -H 'Content-Type: application/json' \
+        -H "Authorization: Bearer $token" -d "$body" "$url")"; then
+      rm -f "$headers" "$response"
+      return 1
+    fi
+    if [[ "$code" == 2[0-9][0-9] ]]; then
+      cat "$response"
+      rm -f "$headers" "$response"
+      return 0
+    fi
+    wait_seconds="$(awk 'tolower($1)=="retry-after:" {gsub(/\r/, "", $2); print $2}' "$headers")"
+    local scope remaining
+    scope="$(awk 'tolower($1)=="x-ratelimit-scope:" {gsub(/\r/, "", $2); print $2}' "$headers")"
+    remaining="$(awk 'tolower($1)=="x-ratelimit-remaining:" {gsub(/\r/, "", $2); print $2}' "$headers")"
+    rm -f "$headers" "$response"
+    if [[ "$code" != 429 || "$scope" != auth || "$remaining" != 0 || ! "$wait_seconds" =~ ^[1-9][0-9]?$ ]] || (( wait_seconds > 60 || attempt == 3 )); then
+      printf '[e2e] Guard begin failed: HTTP %s\n' "$code" >&2
+      return 1
+    fi
+    printf '[e2e] Auth rate limit reached; honoring Retry-After (%ss)\n' "$wait_seconds" >&2
+    sleep "$((wait_seconds + 1))"
+  done
+  return 1
+}
 sign_payload() {
   local algorithm="$1" key="$2" payload="$3" file="$RUNTIME_DIR/device-proof-$RANDOM-$RANDOM.txt"
   # Контракты подтверждения Device/Guard завершаются переводом строки; подстановка Bash
@@ -945,7 +978,7 @@ ATT_OK="$(json_post "$API/api/v1/auth/devices/$HW_DEVICE/attest/complete" "$HW_A
 HW_ACCESS_ATTESTED="$(jq -er '.data.accessToken' <<<"$ATT_OK")"
 jq -e '.data.attestationState=="verified" and .data.device.assurance=="challenge-response-attested" and .data.authorizationElevation==false' <<<"$ATT_OK" >/dev/null
 
-GUARD_BEGIN="$(json_post "$API/api/v1/auth/devices/$HW_DEVICE/guard-attest/begin" "$HW_ACCESS_ATTESTED" "$(jq -cn --arg v "$GUARD_E2E_VERSION" '{launcherVersion:$v}')")"
+GUARD_BEGIN="$(json_guard_begin "$API/api/v1/auth/devices/$HW_DEVICE/guard-attest/begin" "$HW_ACCESS_ATTESTED" "$(jq -cn --arg v "$GUARD_E2E_VERSION" '{launcherVersion:$v}')")"
 jq -e --arg v "$VERSION" '.data.launcherVersion==$v and .data.platform=="linux" and .data.releasePolicySchema=="2.0" and .data.guardProtocolVersion==4 and .data.oneTime==true' <<<"$GUARD_BEGIN" >/dev/null
 GUARD_FIXTURE="$(python3 "$GUARD_EVIDENCE" \
   --challenge-id "$(jq -er '.data.challengeId' <<<"$GUARD_BEGIN")" \

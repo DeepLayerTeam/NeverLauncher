@@ -125,7 +125,7 @@ class MatchingValidationTests(unittest.TestCase):
 
     def test_legacy_time_fallback_reads_actual_persisted_total_ticks(self):
         with tempfile.TemporaryDirectory() as d:
-            for version in ("1.7.10", "1.8", "1.13.2"):
+            for version in ("1.2.5", "1.7.10", "1.8", "1.13.2"):
                 with self.subTest(version=version):
                     server = MatchingServer(d, "java", "nl", version, "vanilla", "")
                     world = server.root / "world"
@@ -142,7 +142,7 @@ class MatchingValidationTests(unittest.TestCase):
                         path.write_bytes(gzip.compress(
                             b"\x0a\x00\x00\x0a\x00\x04Data\x04\x00\x04Time"
                             + struct.pack(">q", tick) + b"\x00\x00"))
-                        return "Saving...\nSaved the world"
+                        return "Forcing save..\nSave complete." if version == "1.2.5" else "Saving...\nSaved the world"
 
                     server.rcon = Mock()
                     server.rcon.query.side_effect = query

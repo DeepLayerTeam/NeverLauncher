@@ -43,7 +43,7 @@ class LegacyMenuTests(unittest.TestCase):
             self.assertEqual((root / 'servers.dat').read_bytes(), original)
 
     def test_real_menu_click_positions_and_window_scope(self):
-        self.assertEqual(menu.click_positions(854, 480), ((427, 284), (427, 100)))
+        self.assertEqual(menu.click_positions(854, 480), ((427, 202), (427, 50)))
         with self.assertRaises(ValueError):
             menu.click_positions(20, 20)
         with patch.object(menu, 'xdotool', return_value='12345') as cmd:
@@ -53,27 +53,35 @@ class LegacyMenuTests(unittest.TestCase):
             self.assertIsNone(menu.find_window('1.17'))
 
     def test_menu_driver_targets_only_the_selected_window(self):
-        with patch.object(menu, 'xdotool', side_effect=['WIDTH=854\nHEIGHT=480', '', '', '']) as cmd, patch.object(menu.time, 'sleep'):
-            menu.navigate('12345', '1.17', 12345)
-        self.assertEqual(cmd.call_args_list[1].args, ('windowfocus', '--sync', '12345'))
-        self.assertEqual(cmd.call_args_list[2].args, ('mousemove', '--window', '12345', '427', '284', 'click', '1'))
-        self.assertEqual(cmd.call_args_list[3].args, ('mousemove', '--window', '12345', '427', '100', 'click', '--repeat', '2', '--delay', '100', '1'))
+        for version in ('1.16.4', '1.16.5', '1.17'):
+            with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'), patch.object(menu, 'proxy_connected', return_value=True):
+                menu.navigate('12345', version, 12345, Path('proxy.json'))
+            calls = [call.args for call in cmd.call_args_list]
+            self.assertEqual(calls[1], ('windowfocus', '--sync', '12345'))
+            self.assertEqual([x for x in calls if x[0] == 'mousemove'], [
+                ('mousemove', '--window', '12345', '427', '202'),
+                ('mousemove', '--window', '12345', '427', '50'),
+                ('mousemove', '--window', '12345', '323', '438')])
+            self.assertNotIn('type', [x[0] for x in calls])
+            self.assertEqual(calls.count(('mouseup', '1')), 3)
 
-    def test_legacy_116_uses_direct_connect_loopback(self):
-        with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'):
-            menu.navigate('12345', '1.16.5', 12345)
-        calls = [call.args for call in cmd.call_args_list]
-        self.assertIn(('mousemove', '--window', '12345', '427', '284'), calls)
-        self.assertIn(('mousemove', '--window', '12345', '427', '396'), calls)
-        self.assertIn(('mousemove', '--window', '12345', '427', '252'), calls)
-        self.assertIn(('key', '--clearmodifiers', 'ctrl+a'), calls)
-        self.assertIn(('type', '--clearmodifiers', '--delay', '80', '127.0.0.1:12345'), calls)
-        self.assertEqual(calls[-1], ('key', '--clearmodifiers', 'Return'))
-        self.assertEqual(calls.count(('mouseup', '1')), 3)
-        self.assertEqual(calls.count(('mousedown', '1')), 3)
-        for i, call in enumerate(calls):
-            if call[0] == 'mousemove':
-                self.assertEqual(calls[i+1:i+3], [('mousedown', '1'), ('mouseup', '1')])
+    def test_no_status_connection_does_not_click_join(self):
+        with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'), patch.object(menu.time, 'monotonic', side_effect=[0, 21]), patch.object(menu, 'proxy_connected', return_value=False):
+            with self.assertRaises(RuntimeError):
+                menu.navigate('12345', '1.16.4', 12345, Path('proxy.json'))
+        self.assertEqual([x.args for x in cmd.call_args_list if x.args[0]=='mousemove'], [('mousemove', '--window', '12345', '427', '202')])
+
+    def test_legacy_applet_requires_real_audio_initialization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root/'logs').mkdir()
+            log = root/'logs/runtime-vanilla-certification-1.4.2-test.log'
+            log.write_text('loading')
+            self.assertFalse(menu.applet_ready(root, '1.4.2'))
+            log.write_text('OpenAL initialized.')
+            self.assertTrue(menu.applet_ready(root, '1.4.2'))
+        with patch.object(menu, 'xdotool', return_value='12345') as cmd:
+            self.assertEqual(menu.find_window('1.4.2'), '12345')
+            cmd.assert_called_once_with('search', '--onlyvisible', '--name', '^Minecraft( 1[.]4[.]2)?$')
 
     def test_direct_connect_rejects_non_port_values_before_gui_input(self):
         with patch.object(menu, 'xdotool') as cmd:

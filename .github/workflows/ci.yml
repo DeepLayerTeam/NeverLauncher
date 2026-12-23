@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: launcher-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: launcher-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   PYTHONUTF8: "1"

@@ -881,14 +881,14 @@ pub async fn certify_vanilla_compatibility(
 }
 
 fn legacy_menu_connect_allowed(version: &str, host: Option<&str>, port: Option<u16>) -> bool {
-    cfg!(target_os = "linux") && matches!(version, "1.16.4" | "1.16.5" | "1.17")
+    cfg!(target_os = "linux") && matches!(version, "1.2.5" | "1.3.1" | "1.3.2" | "1.4.2" | "1.4.4" | "1.4.5" | "1.4.6" | "1.4.7" | "1.5" | "1.5.1" | "1.5.2" | "1.16.4" | "1.16.5" | "1.17")
         && host == Some("127.0.0.1") && port.is_some_and(|value| value != 0)
 }
 
 #[cfg(test)]
 #[test]
 fn legacy_menu_connect_is_scoped_to_exact_loopback_versions() {
-    for version in ["1.16.4", "1.16.5", "1.17"] {
+    for version in ["1.2.5", "1.3.1", "1.3.2", "1.4.2", "1.4.4", "1.4.5", "1.4.6", "1.4.7", "1.5", "1.5.1", "1.5.2", "1.16.4", "1.16.5", "1.17"] {
         assert_eq!(legacy_menu_connect_allowed(version, Some("127.0.0.1"), Some(25565)), cfg!(target_os = "linux"));
     }
     assert!(!legacy_menu_connect_allowed("1.17.1", Some("127.0.0.1"), Some(25565)));
@@ -904,7 +904,7 @@ pub struct VanillaCompatibilityConnection {
     pub connect_via_menu: bool,
 }
 
-/// The three affected legacy clients can initialize their direct-connect screen
+/// The affected legacy clients can initialize their direct-connect screen
 /// before resources are ready. The isolated Linux CI harness can instead use
 /// the real multiplayer menu, with the same loopback endpoint and server witness.
 /// This is deliberately unavailable to authenticated/production launch paths.
@@ -918,7 +918,7 @@ pub async fn certify_vanilla_compatibility_with_connect_mode(
 ) -> Result<VanillaCompatibilityProbeResult, String> {
     let VanillaCompatibilityConnection { matching_server, matching_server_port, connect_via_menu } = connection;
     if connect_via_menu && !legacy_menu_connect_allowed(version, matching_server.as_deref(), matching_server_port) {
-        return Err("Подключение через меню допускается только для изолированной сертификации Linux Vanilla 1.16.4/1.16.5/1.17 на loopback".to_string());
+        return Err("Подключение через меню допускается только для изолированной сертификации Linux Vanilla поддерживаемых устаревших версий на loopback".to_string());
     }
     if required_java_major == 0 {
         return Err("Для сертификации Vanilla требуется обязательная основная версия Java".to_string());
