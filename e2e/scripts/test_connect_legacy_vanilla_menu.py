@@ -42,46 +42,66 @@ class LegacyMenuTests(unittest.TestCase):
                 menu.prepare_servers(root, 25565)
             self.assertEqual((root / 'servers.dat').read_bytes(), original)
 
-    def test_real_menu_click_positions_and_window_scope(self):
-        self.assertEqual(menu.click_positions(854, 480), ((427, 202), (427, 50)))
-        with self.assertRaises(ValueError):
-            menu.click_positions(20, 20)
+    def test_visible_label_geometry_and_window_scope(self):
+        header='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
+        def word(n,x,y,w,h,txt,line=1,conf=95):
+            return f'5\t1\t1\t1\t{line}\t{n}\t{x}\t{y}\t{w}\t{h}\t{conf}\t{txt}\n'
+        tsv=header+word(1,1110,600,300,30,'Multiplayer')+word(1,900,120,240,30,'NeverLauncher',2)+word(2,1150,120,40,30,'CI',2)
+        self.assertEqual(menu.label_centres(tsv,('Multiplayer','NeverLauncher CI'),854,480),
+                         {'Multiplayer':(420,205),'NeverLauncher CI':(348,45)})
+        self.assertEqual(menu.label_centres(tsv+word(1,600,900,300,30,'Multiplayer',3),('Multiplayer',),854,480),{})
+        self.assertEqual(menu.label_centres(header+word(1,100,100,100,20,'Multiplayer',conf=10),('Multiplayer',),854,480),{})
+        self.assertEqual(menu.label_centres(header+word(1,2500,100,300,20,'Multiplayer'),('Multiplayer',),854,480),{})
         with patch.object(menu, 'xdotool', return_value='12345') as cmd:
             self.assertEqual(menu.find_window('1.17'), '12345')
             cmd.assert_called_once_with('search', '--onlyvisible', '--name', '^Minecraft[*]? 1[.]17[*]?$')
         with patch.object(menu, 'xdotool', return_value='12\n34'):
             self.assertIsNone(menu.find_window('1.17'))
 
-    def test_menu_driver_targets_only_the_selected_window(self):
-        for version in ('1.16.4', '1.16.5', '1.17'):
-            with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'), patch.object(menu, 'proxy_connected', return_value=True):
-                menu.navigate('12345', version, 12345, Path('proxy.json'))
-            calls = [call.args for call in cmd.call_args_list]
-            self.assertEqual(calls[1], ('windowfocus', '--sync', '12345'))
-            self.assertEqual([x for x in calls if x[0] == 'mousemove'], [
-                ('mousemove', '--window', '12345', '427', '202'),
-                ('mousemove', '--window', '12345', '427', '50'),
-                ('mousemove', '--window', '12345', '323', '438')])
-            self.assertNotIn('type', [x[0] for x in calls])
-            self.assertEqual(calls.count(('mouseup', '1')), 3)
+    def test_menu_driver_targets_only_observed_labels(self):
+        for version in ('1.16.4','1.16.5','1.17','1.4.2'):
+            labels=[('Multiplayer',(421,202)),('NeverLauncher CI',(215,45)),('Join Server',(180,445))]
+            with patch.object(menu,'xdotool',return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu,'wait_label',side_effect=labels) as seen, patch.object(menu,'held_click') as click, patch.object(menu,'resources_ready',return_value=True), patch.object(menu,'proxy_connected',return_value=True):
+                menu.navigate('12345',version,12345,Path('proxy.json'))
+            self.assertEqual(cmd.call_args_list[1].args,('windowfocus','--sync','12345'))
+            self.assertEqual([x.args for x in click.call_args_list],[('12345',p) for _,p in labels])
+            self.assertEqual(seen.call_args_list[0].args[1],('Multiplayer',))
+            self.assertNotIn('type',[x.args[0] for x in cmd.call_args_list])
 
-    def test_no_status_connection_does_not_click_join(self):
-        with patch.object(menu, 'xdotool', return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu.time, 'sleep'), patch.object(menu.time, 'monotonic', side_effect=[0, 21]), patch.object(menu, 'proxy_connected', return_value=False):
+    def test_missing_screen_never_clicks_unobserved_coordinates(self):
+        with patch.object(menu,'xdotool',return_value='WIDTH=854\nHEIGHT=480'), patch.object(menu,'wait_label',side_effect=RuntimeError('missing label')), patch.object(menu,'held_click') as click, patch.object(menu,'resources_ready',return_value=True):
             with self.assertRaises(RuntimeError):
-                menu.navigate('12345', '1.16.4', 12345, Path('proxy.json'))
-        self.assertEqual([x.args for x in cmd.call_args_list if x.args[0]=='mousemove'], [('mousemove', '--window', '12345', '427', '202')])
+                menu.navigate('12345','1.16.4',12345,Path('proxy.json'))
+        click.assert_not_called()
 
-    def test_legacy_applet_requires_real_audio_initialization(self):
+    def test_actual_direct_connect_fallback_types_only_loopback(self):
+        labels=[('Multiplayer',(421,202)),('Proceed',(422,410)),('Direct Connect',(421,438)),('Server Address',(350,155)),('Join Server',(425,420))]
+        with patch.object(menu,'xdotool',return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu,'wait_label',side_effect=labels), patch.object(menu,'held_click') as click, patch.object(menu,'resources_ready',return_value=True), patch.object(menu,'proxy_connected',return_value=True):
+            menu.navigate('12345','1.16.4',12345,Path('proxy.json'))
+        self.assertIn(('type','--clearmodifiers','127.0.0.1:12345'),[x.args for x in cmd.call_args_list])
+        self.assertEqual([x.args for x in click.call_args_list],[('12345',p) for _,p in labels[:3]]+[('12345',(350,175)),('12345',(425,420))])
+
+    def test_historical_options_locale_preserves_other_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp); (root/'logs').mkdir()
-            log = root/'logs/runtime-vanilla-certification-1.4.2-test.log'
-            log.write_text('loading')
-            self.assertFalse(menu.applet_ready(root, '1.4.2'))
-            log.write_text('OpenAL initialized.')
-            self.assertTrue(menu.applet_ready(root, '1.4.2'))
+            root=Path(tmp);p=root/'options.txt'
+            p.write_text('lang:en_us\nguiScale:3\nlang:pl_pl\nrenderDistance:2\n')
+            menu.prepare_options(root,'1.4.2')
+            lines=p.read_text().splitlines();self.assertEqual(lines.count('lang:en_US'),1)
+            self.assertNotIn('lang:en_us',lines);self.assertNotIn('guiScale:3',lines)
+            self.assertIn('renderDistance:2',lines);self.assertIn('guiScale:1',lines)
+            menu.prepare_options(root,'1.16.4');lines=p.read_text().splitlines()
+            self.assertEqual(lines.count('lang:en_us'),1);self.assertNotIn('lang:en_US',lines)
+
+    def test_legacy_applet_window_scope(self):
         with patch.object(menu, 'xdotool', return_value='12345') as cmd:
             self.assertEqual(menu.find_window('1.4.2'), '12345')
             cmd.assert_called_once_with('search', '--onlyvisible', '--name', '^Minecraft( 1[.]4[.]2)?$')
+
+    def test_missing_proxy_connection_cannot_be_a_success(self):
+        labels=[('Multiplayer',(421,202)),('NeverLauncher CI',(215,45)),('Join Server',(180,445))]
+        with patch.object(menu,'xdotool',return_value='WIDTH=854\nHEIGHT=480'), patch.object(menu,'wait_label',side_effect=labels), patch.object(menu,'held_click'), patch.object(menu,'resources_ready',return_value=True), patch.object(menu,'proxy_connected',return_value=False), patch.object(menu.time,'monotonic',side_effect=[0,0,0,0,0,36]):
+            with self.assertRaisesRegex(RuntimeError,'No real connection'):
+                menu.navigate('12345','1.16.4',12345,Path('proxy.json'))
 
     def test_direct_connect_rejects_non_port_values_before_gui_input(self):
         with patch.object(menu, 'xdotool') as cmd:

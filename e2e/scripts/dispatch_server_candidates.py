@@ -13,7 +13,7 @@ import tempfile
 from compatibility_preflight import ACQUISITION_CODES, gh_json, asset_inventory
 from fetch_server_bundle import REPO
 from live_join import ID, read_json, require
-from build_server_candidates import IMAGE, ENTRY, candidate_command
+from build_server_candidates import candidate_command, reviewed_image_for
 
 WORKFLOW = 'compatibility-server-candidates.yml'
 RUN = re.compile(r'[1-9][0-9]{0,19}\Z')
@@ -129,15 +129,9 @@ def main():
             if target in overrides:
                 continue
             row = target_rows[target]
-            image = image_map.get(str(row['javaMajor']))
-            if not isinstance(image, dict) or set(image) != {'image', 'serverEntries'} or not isinstance(image.get('image'), str) or not IMAGE.fullmatch(image['image']) or not isinstance(image.get('serverEntries'), dict):
-                missing_images.append(target); continue
-            entry = image['serverEntries'].get(row['loader'])
-            if isinstance(entry, dict):
-                entry = entry.get(row['os'])
-            elif row['os'] != 'linux':
-                entry = None
-            if not isinstance(entry, str) or not (entry == 'auto' or (ENTRY.fullmatch(entry) and entry.endswith(('.jar', '.sh', '.bat')))) or (row['os'] == 'windows' and entry.endswith('.sh')) or (row['os'] != 'windows' and entry.endswith('.bat')):
+            try:
+                reviewed_image_for(row, image_map)
+            except (RuntimeError, ValueError, TypeError, KeyError):
                 missing_images.append(target)
     dispatchable = filter_configured_batches(batches, missing_images)
     result={'kind':'candidate-dispatch-not-approval','loaderFamily':args.loader_family,'allowPartial':args.allow_partial,'sourceRunId':args.source_run,'readinessRunId':args.readiness_run,

@@ -6,6 +6,10 @@ on:
         type: choice
         options: [all, fabric, quilt, forge, neoforge]
         default: all
+      reviewed_images_json:
+        description: Independently reviewed image map JSON (overrides the repository variable)
+        type: string
+        default: '{}'
       reviewed_overrides_json:
         type: string
         default: '{}'
@@ -48,6 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE_MAP: ${{ vars.LAUNCHER_E2E_SERVER_IMAGE_MAP_JSON }}
+          REVIEWED_IMAGES: ${{ inputs.reviewed_images_json }}
           OVERRIDES: ${{ inputs.reviewed_overrides_json }}
           FAMILY: ${{ inputs.loader_family }}
           DISPATCH: ${{ inputs.dispatch }}
@@ -57,10 +62,25 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]]
           [[ -n "$IMAGE_MAP" ]] || IMAGE_MAP='{}'
+          if [[ "$REVIEWED_IMAGES" != '{}' ]]; then IMAGE_MAP="$REVIEWED_IMAGES"; fi
           printf '%s' "$IMAGE_MAP" > "$RUNNER_TEMP/images.json"
           printf '%s' "$OVERRIDES" > "$RUNNER_TEMP/overrides.json"
+          jq -e 'type == "object"' "$RUNNER_TEMP/images.json" >/dev/null
+          jq -e 'type == "object"' "$RUNNER_TEMP/overrides.json" >/dev/null
           python3 e2e/scripts/test_bootstrap_server_candidates.py
+          python3 e2e/scripts/test_discover_server_images.py
           args=()
+          # A read-only plan can discover exact registry digests when the
+          # maintainer has not yet supplied an approved image map. Never
+          # execute containers from that proposal in this same invocation.
+          if [[ "$(jq length "$RUNNER_TEMP/images.json")" == 0 && "$DISPATCH" != true ]]; then
+            if ! python3 e2e/scripts/discover_server_images.py --family "$FAMILY" \
+              --output "$RUNNER_TEMP/proposed-images.json" --report "$RUNNER_TEMP/image-discovery.json"; then
+              echo '::warning::Image discovery incomplete; the acquisition plan will retain missing targets'
+            fi
+            cp "$RUNNER_TEMP/proposed-images.json" "$RUNNER_TEMP/images.json"
+            args+=(--proposed-images)
+          fi
           if [[ "$DISPATCH" == true ]]; then
             [[ "$ACCEPT_EULA" == true ]]
             args+=(--apply --accept-minecraft-eula)
@@ -68,11 +88,14 @@ jobs:
           if [[ "$ALLOW_PARTIAL" == true ]]; then args+=(--allow-partial); fi
           python3 e2e/scripts/bootstrap_server_candidates.py --cli "$RUNNER_TEMP/launcher-candidate" \
             --images "$RUNNER_TEMP/images.json" --overrides "$RUNNER_TEMP/overrides.json" \
-            --family "$FAMILY" --repo "$GITHUB_REPOSITORY" --output "$RUNNER_TEMP/bootstrap-report.json" "${args[@]}"
+            --family "$FAMILY" --repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" --output "$RUNNER_TEMP/bootstrap-report.json" "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: unapproved-server-bootstrap-plan
-          path: ${{ runner.temp }}/bootstrap-report.json
+          path: |
+            ${{ runner.temp }}/bootstrap-report.json
+            ${{ runner.temp }}/proposed-images.json
+            ${{ runner.temp }}/image-discovery.json
           if-no-files-found: warn
           retention-days: 30

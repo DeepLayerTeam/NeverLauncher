@@ -7,11 +7,14 @@ client, injected code, fabricated GUI receipt or altered Minecraft JAR is used.
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import os
 from pathlib import Path
 import re
 import struct
+import collections
 import subprocess
 import sys
 import time
@@ -45,13 +48,21 @@ def prepare_servers(root: Path, port: int) -> None:
         stream.write(server_list(port))
 
 
-def click_positions(width: int, height: int) -> tuple[tuple[int, int], tuple[int, int]]:
-    # Pin GUI scale 1 in the isolated options file: the screen and X11
-    # coordinates then use the same units. The previous scaled coordinates
-    # opened Singleplayer (CI 1.16.4 log showed an integrated server).
-    if not 640 <= width <= 1280 or not 480 <= height <= 900:
-        raise ValueError('Unexpected Minecraft window dimensions')
-    return ((width // 2, height // 4 + 48 + 24 + 10), (width // 2, 50))
+def prepare_options(root: Path, version: str) -> None:
+    """Set only the disposable profile; old applets use case-sensitive en_US."""
+    if version not in VERSIONS or not root.is_dir() or root.is_symlink():
+        raise ValueError('Expected isolated supported client root')
+    path = root / 'options.txt'
+    if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_size > 1024**2)):
+        raise ValueError('Unsafe isolated client options')
+    options = dict(guiScale='1', fullscreen='false',
+                   lang='en_US' if version in APPLET_VERSIONS else 'en_us')
+    lines = path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+    # Remove earlier duplicate overrides, which can select the wrong locale or
+    # GUI scale depending on the options reader in the particular release.
+    lines = [line for line in lines if line.partition(':')[0] not in options]
+    lines += [f'{key}:{value}' for key, value in options.items()]
+    path.write_text('\n'.join(lines)+'\n', encoding='utf-8')
 
 
 def xdotool(*args: str) -> str:
@@ -90,39 +101,144 @@ def held_click(window: str, position: tuple[int, int]) -> None:
         xdotool('mouseup', '1')
 
 
-def navigate(window: str, version: str, port: int, proxy: Path | None = None) -> None:
-    if type(port) is not int or not 1 <= port <= 65535:
-        raise ValueError('Invalid loopback server port')
+OCR_SCALE = 3
+
+
+def label_centres(tsv: str, labels: tuple[str, ...], width: int, height: int,
+                  scale: int = OCR_SCALE) -> dict[str, tuple[int, int]]:
+    """Return unique, exact visible labels in window-relative coordinates.
+
+    Tesseract TSV rows describe actual captured pixels. Group words by line;
+    do not infer coordinates from a Minecraft version or from a previous screen.
+    """
+    def key(text):
+        return re.sub(r'[^a-z0-9]', '', text.casefold())
+    expected = {key(label): label for label in labels}
+    lines = collections.defaultdict(list)
+    for row in csv.DictReader(io.StringIO(tsv), delimiter='\t'):
+        try:
+            if row['level'] != '5' or float(row['conf']) < 25 or not key(row['text']):
+                continue
+            x, y, w, h = (int(row[k]) for k in ('left','top','width','height'))
+            if min(x,y,w,h) < 0 or w == 0 or h == 0 or x+w > width*scale or y+h > height*scale:
+                continue
+            line = tuple(row[k] for k in ('page_num','block_num','par_num','line_num'))
+            lines[line].append((x,y,w,h,row['text']))
+        except (KeyError, TypeError, ValueError):
+            continue
+    matches = collections.defaultdict(set)
+    for words in lines.values():
+        words.sort(key=lambda word:word[0])
+        for start in range(len(words)):
+            for end in range(start+1,min(len(words),start+5)+1):
+                subset=words[start:end]
+                joined=key(' '.join(word[4] for word in subset))
+                if joined not in expected:
+                    continue
+                left=min(word[0] for word in subset); right=max(word[0]+word[2] for word in subset)
+                top=min(word[1] for word in subset); bottom=max(word[1]+word[3] for word in subset)
+                # Reject words from widely separated buttons sharing an OCR line.
+                if any(b[0]-(a[0]+a[2]) > 25*scale for a,b in zip(subset,subset[1:])):
+                    continue
+                matches[expected[joined]].add(((left+right)//(2*scale),(top+bottom)//(2*scale)))
+    return {label:next(iter(points)) for label,points in matches.items() if len(points)==1}
+
+
+def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int,
+                   evidence: Path | None = None) -> dict[str, tuple[int,int]]:
+    # The caller runs in a dedicated Xvfb display. Capture the selected game
+    # window, never the whole desktop or another process, and do not send pixels
+    # to an external service. ImageMagick and Tesseract are local CI tools.
+    if not window.isdecimal():
+        raise ValueError('Invalid X11 window identity')
+    png=subprocess.run(['import','-silent','-window',window,'png:-'],check=True,
+                       capture_output=True,timeout=8).stdout
+    if not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png)>4*1024**2:
+        raise RuntimeError('Invalid game-window capture')
+    if evidence is not None:
+        # Last capture only; contains the isolated offline test game UI.
+        if evidence.is_symlink():
+            raise ValueError('Unsafe GUI evidence file')
+        evidence.write_bytes(png)
+    prepared=subprocess.run(['convert','png:-','-filter','point','-resize','300%',
+                             '-colorspace','gray','-auto-level','png:-'],input=png,
+                            check=True,capture_output=True,timeout=8).stdout
+    tsv=subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','11','tsv'],
+                       input=prepared,check=True,capture_output=True,timeout=12).stdout.decode('utf-8','replace')
+    return label_centres(tsv,labels,width,height)
+
+
+def wait_label(window: str, labels: tuple[str, ...], width: int, height: int,
+               deadline: float, evidence: Path | None = None) -> tuple[str, tuple[int,int]]:
+    last_error = None
+    while time.monotonic() < deadline:
+        try:
+            visible=capture_labels(window,labels,width,height,evidence)
+            last_error = None
+        except (subprocess.SubprocessError, OSError) as exc:
+            # The X11 window can be briefly unavailable during the real
+            # loading transition. Retry a capture, never a blind click.
+            visible = {}
+            last_error = type(exc).__name__
+        for label in labels:  # explicit preference when both choices are visible
+            if label in visible:
+                return label, visible[label]
+        time.sleep(.8)
+    raise RuntimeError('Visible GUI label not found: '+', '.join(labels)
+                       + (f' ({last_error})' if last_error else ''))
+
+
+def navigate(window: str, version: str, port: int, proxy: Path | None = None,
+             *, deadline: float | None = None, evidence: Path | None = None) -> None:
+    if version not in VERSIONS or type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError('Invalid loopback server port or menu version')
     geometry = xdotool('getwindowgeometry', '--shell', window)
     width = re.search(r'^WIDTH=(\d+)$', geometry, re.MULTILINE)
     height = re.search(r'^HEIGHT=(\d+)$', geometry, re.MULTILINE)
     if not width or not height:
         raise ValueError('Could not determine Minecraft window size')
     width, height = int(width[1]), int(height[1])
-    menu, server = click_positions(width, height)
-    xdotool('windowfocus', '--sync', window)
-    held_click(window, menu)
-    # The saved server list has only our loopback entry. Require an actual
-    # status connection through the resource proxy before selecting it on
-    # modern clients; never type an address into an unverified screen.
+    if not 640 <= width <= 1280 or not 480 <= height <= 900:
+        raise ValueError('Unexpected Minecraft window dimensions')
+    if version in MODERN_VERSIONS and (proxy is None or not resources_ready(proxy,version,port)):
+        raise ValueError('Missing actual resource proxy evidence')
+    deadline=deadline if deadline is not None else time.monotonic()+75
+    def visible(*labels, limit=30):
+        return wait_label(window,labels,width,height,min(deadline,time.monotonic()+limit),evidence)
+    xdotool('windowfocus','--sync',window)
+    _,pos=visible('Multiplayer',limit=180)
+    held_click(window,pos)
+    # Modern first-run confirmation may appear despite a saved option. Only
+    # interact with recognized actual controls, never a hard-coded screen row.
+    label,pos=visible('NeverLauncher CI','Direct Connect','Proceed')
+    if label=='Proceed':
+        held_click(window,pos)
+        label,pos=visible('NeverLauncher CI','Direct Connect')
+    held_click(window,pos)
+    if label=='Direct Connect':
+        _,address=visible('Server Address')
+        # Vanilla's single address textbox sits below its visible label.
+        field=(address[0],address[1]+20)
+        if not (0<=field[0]<width and 0<=field[1]<height):
+            raise RuntimeError('Server address field outside selected window')
+        held_click(window,field)
+        xdotool('key','--clearmodifiers','ctrl+a')
+        xdotool('type','--clearmodifiers',f'127.0.0.1:{port}')
+    _,join=visible('Join Server')
+    held_click(window,join)
+    # The proxy is a transparent gate for a real connection. A status ping
+    # may not happen before the user selects Join Server; check it afterwards.
+    # The independent RCON witness in certification_live_finish is unchanged.
     if version in MODERN_VERSIONS:
-        if proxy is None:
-            raise ValueError('Missing resource proxy evidence')
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
-            if proxy_connected(proxy, version, port):
+        limit=min(deadline,time.monotonic()+35)
+        while time.monotonic()<limit:
+            if proxy_connected(proxy,version,port):
                 break
             time.sleep(.25)
         else:
-            raise RuntimeError('Multiplayer list did not contact the dedicated server')
-    else:
-        time.sleep(3)
-    held_click(window, server)
-    time.sleep(1)
-    # The first bottom-row button is Join Server, not Direct Connect.
-    held_click(window, (width // 2 - 104, height - 42))
-    print(f'[legacy-menu] selected saved loopback server {port}; window {width}x{height}',
-          file=sys.stderr, flush=True)
+            raise RuntimeError('No real connection to the dedicated server after Join Server')
+    print(f'[legacy-menu] selected loopback server {port}; window {width}x{height}',
+          file=sys.stderr,flush=True)
 
 
 def proxy_connected(path: Path, version: str, port: int) -> bool:
@@ -133,18 +249,6 @@ def proxy_connected(path: Path, version: str, port: int) -> bool:
     except (OSError, ValueError):
         return False
     return data.get('backendConnected') is True and data.get('status') == 'released'
-
-
-def applet_ready(root: Path, version: str) -> bool:
-    logs = root / 'logs'
-    for path in logs.glob(f'runtime-vanilla-certification-{version}-*.log'):
-        if not path.is_file() or path.is_symlink():
-            continue
-        with path.open('rb') as stream:
-            stream.seek(max(0, path.stat().st_size - 256 * 1024))
-            if b'OpenAL initialized' in stream.read(256 * 1024):
-                return True
-    return False
 
 
 def resources_ready(path: Path, version: str, port: int) -> bool:
@@ -167,6 +271,7 @@ def run(args) -> int:
     if not os.environ.get('DISPLAY'):
         raise RuntimeError('Menu certification must run on the isolated Xvfb display')
     prepare_servers(args.root, args.port)
+    prepare_options(args.root, args.version)
     # xvfb-run may merge stderr into its own stdout on hosted runners. Keep
     # machine-readable Runtime output on a separate, exclusive file descriptor.
     with args.output.open('xb') as output:
@@ -174,15 +279,12 @@ def run(args) -> int:
     try:
         deadline = time.monotonic() + args.seconds
         while proc.poll() is None and time.monotonic() < deadline:
-            if (applet_ready(args.root, args.version) if args.version in APPLET_VERSIONS
-                    else resources_ready(args.proxy, args.version, args.port)):
+            if (args.version in APPLET_VERSIONS or resources_ready(args.proxy, args.version, args.port)):
                 window = find_window(args.version)
                 if window:
-                    # Atlas creation precedes the final resource reload callback.
-                    # Give the genuine title screen time to become interactive.
-                    time.sleep(5)
                     if proc.poll() is None and find_window(args.version) == window:
-                        navigate(window, args.version, args.port, args.proxy)
+                        navigate(window, args.version, args.port, args.proxy, deadline=deadline,
+                                 evidence=args.output.parent/'legacy-menu-last.png')
                         print('[legacy-menu] GUI input sent; awaiting independent live-join witness', file=sys.stderr, flush=True)
                         return proc.wait(timeout=args.seconds + 20)
             time.sleep(.25)
@@ -215,7 +317,7 @@ def main() -> int:
     try:
         return run(args)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
-        print(f'[legacy-menu] blocked: {type(exc).__name__}', file=sys.stderr)
+        print(f'[legacy-menu] blocked: {type(exc).__name__}: {exc}', file=sys.stderr)
         return 3
 
 

@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import re
 
-from build_server_candidates import candidate_command
+from build_server_candidates import candidate_command, reviewed_image_for
 from live_join import ID, SHA, file_sha256, read_json, require
 
 
@@ -137,17 +137,8 @@ def plan(targets_path, artifacts, images_path, overrides_path, run_id, commit, v
                 require(folder.is_dir() and not folder.is_symlink(), 'Missing source artifact')
                 resolved = resolved_version(row, folder, run_id, commit, version, run_attempt)
             # Select an operator-reviewed digest and entry per Java major and loader.
-            image = images.get(str(row['javaMajor']))
-            require(type(image) is dict and set(image) == {'image', 'serverEntries'}, 'Missing approved installer image for Java ' + str(row['javaMajor']))
-            entries = image['serverEntries']
-            require(type(entries) is dict and row['loader'] in entries, 'Missing server entry for loader')
-            entry = entries[row['loader']]
-            if type(entry) is dict:
-                require(row['os'] in entry, 'Missing explicit server entry for '+row['os'])
-                entry = entry[row['os']]
-            else:
-                require(row['os'] == 'linux', 'Native target requires an explicit OS-specific server entry')
-            spec = dict(image=image['image'], loaderVersion=resolved, serverEntry=entry)
+            image, entry = reviewed_image_for(row, images)
+            spec = dict(image=image, loaderVersion=resolved, serverEntry=entry)
             candidate_command(row, spec, Path('/tmp/nl-plan'))
             specs[target] = spec
         except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:

@@ -7,6 +7,10 @@ on:
         type: string
         required: false
         default: '{}'
+      expected_source_sha:
+        description: Exact bootstrap source commit (reject branch drift)
+        type: string
+        required: false
       source_run_id:
         description: 'Optional: completed Compatibility run ID with real loader resolution artifacts'
         type: string
@@ -46,6 +50,7 @@ jobs:
       - id: plan
         env:
           SPEC_JSON: ${{ inputs.spec_json }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
           ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
           IMAGE_MAP_JSON: ${{ inputs.image_map_json }}
@@ -57,6 +62,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$ACCEPT_EULA" = true
+          if [[ -n "$EXPECTED_SOURCE_SHA" ]]; then
+            [[ "$EXPECTED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$EXPECTED_SOURCE_SHA" ]]
+          fi
           printf '%s' "$SPEC_JSON" > "$RUNNER_TEMP/overrides.json"
           jq -e 'type == "object"' "$RUNNER_TEMP/overrides.json" >/dev/null
           printf '%s' "$TARGET_IDS_JSON" > "$RUNNER_TEMP/target-ids.json"

@@ -259,8 +259,15 @@ jobs:
           gradle-version: '9.7.1'
       - name: Установка зависимостей для реальных сквозных тестов Minecraft
         if: runner.os == 'Linux'
+        env:
+          MINECRAFT_LOADER: ${{ matrix.loader }}
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
         shell: bash
         run: |
+          menu_tools=()
+          if [[ "$MINECRAFT_LOADER" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
+            menu_tools=(imagemagick tesseract-ocr tesseract-ocr-eng)
+          fi
           # Внешние репозитории Ubuntu иногда возвращают HTTP 503 во время
           # установки Mesa. Повторите именно реальную установку: отсутствие
           # системной библиотеки по-прежнему завершает задание с ошибкой.
@@ -270,7 +277,7 @@ jobs:
               -o Acquire::Retries=3 --no-install-recommends \
               jq postgresql-client xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \
               libvulkan1 mesa-vulkan-drivers \
-              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64 libflite1; then
+              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64 libflite1 "${menu_tools[@]}"; then
               installed=true
               break
             fi
@@ -374,6 +381,7 @@ jobs:
             e2e/runtime/resource-ready-proxy.json
             e2e/runtime/resource-ready-proxy.log
             e2e/runtime/legacy-menu.log
+            e2e/runtime/legacy-menu-last.png
             e2e/runtime/fabric-install.json
             e2e/runtime/fabric-certification.json
             e2e/runtime/quilt-install.json
@@ -550,8 +558,15 @@ jobs:
           gradle-version: '9.7.1'
       - name: Установка зависимостей для реальных сквозных тестов Minecraft
         if: runner.os == 'Linux'
+        env:
+          MINECRAFT_LOADER: ${{ matrix.loader }}
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
         shell: bash
         run: |
+          menu_tools=()
+          if [[ "$MINECRAFT_LOADER" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
+            menu_tools=(imagemagick tesseract-ocr tesseract-ocr-eng)
+          fi
           # Внешние репозитории Ubuntu иногда возвращают HTTP 503 во время
           # установки Mesa. Повторите именно реальную установку: отсутствие
           # системной библиотеки по-прежнему завершает задание с ошибкой.
@@ -561,7 +576,7 @@ jobs:
               -o Acquire::Retries=3 --no-install-recommends \
               jq postgresql-client xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \
               libvulkan1 mesa-vulkan-drivers \
-              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64 libflite1; then
+              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64 libflite1 "${menu_tools[@]}"; then
               installed=true
               break
             fi
@@ -665,6 +680,7 @@ jobs:
             e2e/runtime/resource-ready-proxy.json
             e2e/runtime/resource-ready-proxy.log
             e2e/runtime/legacy-menu.log
+            e2e/runtime/legacy-menu-last.png
             e2e/runtime/fabric-install.json
             e2e/runtime/fabric-certification.json
             e2e/runtime/quilt-install.json

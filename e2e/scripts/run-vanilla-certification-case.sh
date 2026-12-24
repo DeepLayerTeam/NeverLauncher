@@ -126,8 +126,9 @@ client_args=(certify-vanilla --root "$RUNTIME_DIR/materialized-client" --version
   --server 127.0.0.1 --server-port "$LIVE_JOIN_SERVER_PORT"
   --max-runtime-seconds "$MAX_RUNTIME_SECONDS")
 if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
-  command -v xdotool >/dev/null 2>&1 || { echo '[legacy-menu] xdotool is required' >&2; exit 1; }
-  printf 'guiScale:1\nfullscreen:false\nlang:en_us\n' >> "$CLIENT_OPTIONS"
+  for cmd in xdotool import convert tesseract; do
+    command -v "$cmd" >/dev/null 2>&1 || { echo "[legacy-menu] $cmd is required" >&2; exit 1; }
+  done
   export LIBGL_ALWAYS_SOFTWARE=1
   # Direct --server/--port can open ConnectScreen before resources exist in
   # these clients. The real GUI selects the only preconfigured loopback server

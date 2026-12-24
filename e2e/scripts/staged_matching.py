@@ -202,9 +202,9 @@ class Rcon:
             response = []
             # Некоторые серверы делят длинные ответы; команды сбора доказательств короткие.
             for _ in range(4):
-                request_id, _, part = self.recv(sock)
-                if request_id != 6:
-                    raise ValueError("Идентификатор в ответе RCON не совпадает")
+                request_id, kind, part = self.recv(sock)
+                if request_id != 6 or kind != 0:
+                    raise ValueError("Идентификатор или тип в ответе RCON не совпадает")
                 response.append(part)
                 if len(part) < 3500:
                     break
@@ -518,7 +518,15 @@ class MatchingServer:
         # Older RCON implementations may return only the initial "Saving...".
         # Require a fresh, complete file after the authenticated command, not
         # just text or the old level.dat. The witness also compares two ticks.
-        if not re.search(r"(?i)\b(?:saved|saving|save complete)\b", reply):
+        # Minecraft 1.2.5 writes its completion text to the dedicated server
+        # console; an authenticated RCON response can be empty or contain
+        # only the initial "Forcing save..". Accept that narrow historical
+        # response only together with the fresh, fully parsed level.dat
+        # below. Authentication, transport and unrelated command errors
+        # remain fatal. The live witness must still compare two game ticks.
+        historical_ack = (self.loader == "vanilla" and self.minecraft == "1.2.5"
+                          and re.fullmatch(r"(?:forcing save[.\s]*)?", reply.strip(), re.I) is not None)
+        if not historical_ack and not re.search(r"(?i)\b(?:saved|saving|save complete)\b", reply):
             raise RuntimeError("Сервер не подтвердил сохранение мира через RCON")
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:

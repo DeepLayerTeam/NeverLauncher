@@ -155,6 +155,44 @@ class MatchingValidationTests(unittest.TestCase):
                         with self.assertRaisesRegex(RuntimeError, "не подтвердил сохранение"):
                             server.game_time()
 
+    def test_125_empty_authenticated_ack_still_requires_fresh_real_world(self):
+        with tempfile.TemporaryDirectory() as d:
+            server = MatchingServer(d, "java", "nl", "1.2.5", "vanilla", "")
+            path = server.root / "world" / "level.dat"
+            path.parent.mkdir(parents=True)
+            tick = 100
+
+            def save(command):
+                nonlocal tick
+                self.assertEqual(command, "save-all")
+                tick += 20
+                path.write_bytes(gzip.compress(
+                    b"\x0a\x00\x00\x0a\x00\x04Data\x04\x00\x04Time"
+                    + struct.pack(">q", tick) + b"\x00\x00"))
+                return "" if tick == 120 else "Forcing save.."
+
+            server.rcon = Mock()
+            server.rcon.query.side_effect = save
+            self.assertEqual(server.saved_world_time(), 120)
+            self.assertEqual(server.saved_world_time(), 140)
+            server.rcon.query.side_effect = None
+            for response in ("", "Forcing save.."):
+                server.rcon.query.return_value = response
+                with patch("staged_matching.time.monotonic", side_effect=[0, 6]):
+                    with self.assertRaisesRegex(RuntimeError, "нового состояния мира"):
+                        server.saved_world_time()
+            server.rcon.query.return_value = "Unknown command"
+            with self.assertRaisesRegex(RuntimeError, "через RCON"):
+                server.saved_world_time()
+            server.rcon.query.side_effect = PermissionError("RCON authentication rejected")
+            with self.assertRaises(PermissionError):
+                server.saved_world_time()
+            other = MatchingServer(d, "java", "nl", "1.3.1", "vanilla", "")
+            other.rcon = Mock()
+            other.rcon.query.return_value = ""
+            with self.assertRaisesRegex(RuntimeError, "через RCON"):
+                other.saved_world_time()
+
     def test_no_legacy_fallback_for_modern_or_modded_server_or_auth_failure(self):
         with tempfile.TemporaryDirectory() as d:
             for version, loader in (("1.14", "vanilla"), ("1.12.2", "forge"), ("26.3", "vanilla")):

@@ -25,6 +25,31 @@ LOADER_ENV = {'fabric': 'FABRIC_LOADER_VERSION', 'quilt': 'QUILT_LOADER_VERSION'
               'forge': 'FORGE_VERSION', 'neoforge': 'NEOFORGE_VERSION'}
 
 
+def reviewed_image_for(row, images):
+    """One validated image/entry selection across both acquisition planners."""
+    image = images.get(str(row['javaMajor']))
+    require(type(image) is dict and set(image) in ({'image','serverEntries'}, {'image','serverEntries','architectures'}),
+            'Missing reviewed installer image for Java '+str(row['javaMajor']))
+    require(type(image['image']) is str and IMAGE.fullmatch(image['image']), 'Installer image must be pinned by SHA-256')
+    if 'architectures' in image:
+        arches = image['architectures']
+        require(type(arches) is list and arches and all(type(a) is str and a in ('x86_64','aarch64') for a in arches)
+                and len(set(arches)) == len(arches), 'Invalid reviewed installer architectures')
+        require(row['arch'] in arches, 'No reviewed installer image for '+row['arch'])
+    entries = image['serverEntries']
+    require(type(entries) is dict and row['loader'] in entries, 'Missing server entry for loader')
+    entry = entries[row['loader']]
+    if isinstance(entry, dict):
+        require(row['os'] in entry, 'Missing OS-specific entry for '+row['os'])
+        entry = entry[row['os']]
+    else:
+        require(row['os']=='linux', 'Native target requires an explicit OS-specific server entry')
+    require(type(entry) is str and (entry == 'auto' or (ENTRY.fullmatch(entry) and entry.endswith(('.jar','.sh','.bat')))), 'Invalid server entry')
+    require((row['os']=='windows' and not entry.endswith('.sh')) or
+            (row['os']!='windows' and not entry.endswith('.bat')), 'Server entry OS mismatch')
+    return image['image'], entry
+
+
 def release_jar_source(row, spec):
     """An operator-reviewed historical Vanilla JAR already stored as a release asset.
 
