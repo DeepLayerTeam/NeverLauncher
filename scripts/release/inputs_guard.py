@@ -197,6 +197,8 @@ SOURCES = (
     'e2e/scripts/test_bootstrap_server_candidates.py',
     'e2e/scripts/discover_server_images.py',
     'e2e/scripts/test_discover_server_images.py',
+    'e2e/scripts/review_bootstrap_images.py',
+    'e2e/scripts/test_review_bootstrap_images.py',
     'e2e/scripts/plan_server_candidates.py',
     'e2e/scripts/test_plan_server_candidates.py',
     'e2e/scripts/merge_server_candidates.py',

@@ -58,6 +58,35 @@ class LegacyMenuTests(unittest.TestCase):
         with patch.object(menu, 'xdotool', return_value='12\n34'):
             self.assertIsNone(menu.find_window('1.17'))
 
+    def test_title_fallback_requires_real_active_borders_and_unique_text(self):
+        width,height=854,480
+        pixels=bytearray([90])*(width*height)
+        x=327
+        def button(y,fill):
+            for row in range(y,y+20):
+                pixels[row*width+x:row*width+x+200] = (bytes(200) if row in (y,y+19)
+                    else b'\0'+bytes([fill])*198+b'\0')
+        button(168,105);button(192,105);button(216,43)
+        self.assertEqual(menu.active_title_buttons(bytes(pixels),width,height),
+                         [(327,168,200,20),(327,192,200,20)])
+        def command(args,**kwargs):
+            if args[-1]=='gray:-': return SimpleNamespace(stdout=bytes(pixels))
+            if args[0]=='convert': return SimpleNamespace(stdout=b'prepared')
+            return SimpleNamespace(stdout=b'Multiplayer\n')
+        with patch.object(menu.subprocess,'run',side_effect=command):
+            self.assertEqual(menu.title_multiplayer_fallback(b'png',width,height),{})
+        outputs=iter([b'Singleplayer\n',b'Multiplayer\n'])
+        def recognize(args,**kwargs):
+            if args[0]=='tesseract': return SimpleNamespace(stdout=next(outputs))
+            return command(args,**kwargs)
+        with patch.object(menu.subprocess,'run',side_effect=recognize):
+            self.assertEqual(menu.title_multiplayer_fallback(b'png',width,height),{'Multiplayer':(427,202)})
+        # Damage both active borders: no coordinate is returned, even with
+        # a recognizer that would otherwise claim Multiplayer.
+        pixels[168*width+x:168*width+x+200]=bytes([90])*200
+        pixels[192*width+x:192*width+x+200]=bytes([90])*200
+        self.assertEqual(menu.active_title_buttons(bytes(pixels),width,height),[])
+
     def test_menu_driver_targets_only_observed_labels(self):
         for version in ('1.16.4','1.16.5','1.17','1.4.2'):
             labels=[('Multiplayer',(421,202)),('NeverLauncher CI',(215,45)),('Join Server',(180,445))]

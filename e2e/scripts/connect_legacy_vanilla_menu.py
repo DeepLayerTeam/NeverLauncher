@@ -144,6 +144,58 @@ def label_centres(tsv: str, labels: tuple[str, ...], width: int, height: int,
     return {label:next(iter(points)) for label,points in matches.items() if len(points)==1}
 
 
+def active_title_buttons(gray: bytes, width: int, height: int) -> list[tuple[int, int, int, int]]:
+    """Detect the actual bordered 200x20 controls of a GUI-scale-1 title screen.
+
+    This is not a coordinate fallback: both horizontal borders and both side
+    borders must exist in the current captured image. A dark inactive button
+    is excluded, and the caller must still recognize its exact text.
+    """
+    if len(gray) != width * height or not 640 <= width <= 1280 or not 480 <= height <= 900:
+        return []
+    bw, bh = 200, 20
+    x = (width - bw) // 2
+    right = x + bw - 1
+    boxes = []
+    for y in range(height // 4, height * 3 // 4 - bh):
+        top = gray[y*width+x:y*width+x+bw]
+        bottom = gray[(y+bh-1)*width+x:(y+bh-1)*width+x+bw]
+        if sum(v <= 16 for v in top) < bw-2 or sum(v <= 16 for v in bottom) < bw-2:
+            continue
+        if any(gray[row*width+x] > 16 or gray[row*width+right] > 16
+               for row in range(y+1, y+bh-1)):
+            continue
+        interior = gray[(y+2)*width+x+10:(y+2)*width+right-9]
+        # The disabled Multiplayer control in the actual 1.16.4 evidence
+        # has dark fill (~43); active old title buttons have fill > 100.
+        if not interior or sum(interior)/len(interior) < 75:
+            continue
+        boxes.append((x, y, bw, bh))
+    # Ambiguous non-title geometry is not a reason to click.
+    return boxes if 1 <= len(boxes) <= 5 else []
+
+
+def title_multiplayer_fallback(png: bytes, width: int, height: int) -> dict[str, tuple[int,int]]:
+    """Recognize pixel-font text in actual detected controls, never guess a row."""
+    gray = subprocess.run(['convert','png:-','-colorspace','gray','-depth','8','gray:-'],
+                          input=png,check=True,capture_output=True,timeout=8).stdout
+    matches = []
+    for x,y,w,h in active_title_buttons(gray,width,height):
+        # Isolate the label from the noisy textured button/background, then
+        # preserve the original pixel font at a larger integer scale.
+        crop = f'{w-20}x{h-4}+{x+10}+{y+2}'
+        prepared = subprocess.run(['convert','png:-','-crop',crop,'+repage',
+                                   '-colorspace','gray','-threshold','65%','-negate',
+                                   '-filter','point','-resize','800%',
+                                   '-bordercolor','white','-border','20','png:-'],
+                                  input=png,check=True,capture_output=True,timeout=8).stdout
+        result = subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','7'],
+                                input=prepared,check=True,capture_output=True,timeout=5).stdout.decode('utf-8','replace')
+        if result.strip().casefold() == 'multiplayer':
+            matches.append((x+w//2,y+h//2))
+    return {'Multiplayer':matches[0]} if len(matches)==1 else {}
+
+
 def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int,
                    evidence: Path | None = None) -> dict[str, tuple[int,int]]:
     # The caller runs in a dedicated Xvfb display. Capture the selected game
@@ -153,8 +205,9 @@ def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int
         raise ValueError('Invalid X11 window identity')
     png=subprocess.run(['import','-silent','-window',window,'png:-'],check=True,
                        capture_output=True,timeout=8).stdout
-    if not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png)>4*1024**2:
-        raise RuntimeError('Invalid game-window capture')
+    if (not png.startswith(b'\x89PNG\r\n\x1a\n') or not 24 <= len(png)<=4*1024**2
+            or png[12:16] != b'IHDR' or struct.unpack('>II',png[16:24]) != (width,height)):
+        raise RuntimeError('Invalid game-window capture or geometry mismatch')
     if evidence is not None:
         # Last capture only; contains the isolated offline test game UI.
         if evidence.is_symlink():
@@ -165,7 +218,12 @@ def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int
                             check=True,capture_output=True,timeout=8).stdout
     tsv=subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','11','tsv'],
                        input=prepared,check=True,capture_output=True,timeout=12).stdout.decode('utf-8','replace')
-    return label_centres(tsv,labels,width,height)
+    visible = label_centres(tsv,labels,width,height)
+    if labels == ('Multiplayer',) and not visible:
+        # Full-window OCR is known to miss the small pixel-font title in
+        # actual historical clients. Only recognize an active observed button.
+        return title_multiplayer_fallback(png,width,height)
+    return visible
 
 
 def wait_label(window: str, labels: tuple[str, ...], width: int, height: int,

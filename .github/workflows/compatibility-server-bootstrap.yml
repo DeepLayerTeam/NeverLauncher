@@ -1,5 +1,17 @@
 name: Получение серверных кандидатов из официальных метаданных (не приёмка)
 on:
+  # Generate the read-only proposal automatically when acquisition inputs
+  # change. No EULA acceptance, container execution or approval on push.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compatibility-server-bootstrap.yml'
+      - '.github/workflows/compatibility-server-candidates.yml'
+      - 'compatibility/targets.json'
+      - 'e2e/scripts/*server_candidates.py'
+      - 'e2e/scripts/discover_server_images.py'
+      - 'e2e/scripts/review_bootstrap_images.py'
+      - 'cli/cmd/launcher/server_candidate_resolution*.go'
   workflow_dispatch:
     inputs:
       loader_family:
@@ -10,6 +22,14 @@ on:
         description: Independently reviewed image map JSON (overrides the repository variable)
         type: string
         default: '{}'
+      reviewed_plan_run_id:
+        description: Completed same-commit bootstrap run containing the proposed image map
+        type: string
+        default: ''
+      reviewed_images_sha256:
+        description: SHA-256 of proposed-images.json independently reviewed by the operator
+        type: string
+        default: ''
       reviewed_overrides_json:
         type: string
         default: '{}'
@@ -52,23 +72,38 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE_MAP: ${{ vars.LAUNCHER_E2E_SERVER_IMAGE_MAP_JSON }}
-          REVIEWED_IMAGES: ${{ inputs.reviewed_images_json }}
-          OVERRIDES: ${{ inputs.reviewed_overrides_json }}
-          FAMILY: ${{ inputs.loader_family }}
-          DISPATCH: ${{ inputs.dispatch }}
-          ACCEPT_EULA: ${{ inputs.accept_minecraft_eula }}
-          ALLOW_PARTIAL: ${{ inputs.allow_partial }}
+          REVIEWED_IMAGES: ${{ inputs.reviewed_images_json || '{}' }}
+          REVIEWED_PLAN_RUN: ${{ inputs.reviewed_plan_run_id }}
+          REVIEWED_IMAGES_SHA: ${{ inputs.reviewed_images_sha256 }}
+          OVERRIDES: ${{ inputs.reviewed_overrides_json || '{}' }}
+          FAMILY: ${{ inputs.loader_family || 'all' }}
+          DISPATCH: ${{ inputs.dispatch == true }}
+          ACCEPT_EULA: ${{ inputs.accept_minecraft_eula == true }}
+          ALLOW_PARTIAL: ${{ inputs.allow_partial == true }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]]
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            [[ "$DISPATCH" == false && "$ACCEPT_EULA" == false ]]
+            [[ -z "$REVIEWED_PLAN_RUN" && -z "$REVIEWED_IMAGES_SHA" ]]
+          fi
           [[ -n "$IMAGE_MAP" ]] || IMAGE_MAP='{}'
-          if [[ "$REVIEWED_IMAGES" != '{}' ]]; then IMAGE_MAP="$REVIEWED_IMAGES"; fi
-          printf '%s' "$IMAGE_MAP" > "$RUNNER_TEMP/images.json"
+          if [[ -n "$REVIEWED_PLAN_RUN" || -n "$REVIEWED_IMAGES_SHA" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REVIEWED_IMAGES" == '{}' ]]
+            python3 e2e/scripts/review_bootstrap_images.py \
+              --repo "$GITHUB_REPOSITORY" --run-id "$REVIEWED_PLAN_RUN" \
+              --commit "$GITHUB_SHA" --sha256 "$REVIEWED_IMAGES_SHA" \
+              --output "$RUNNER_TEMP/images.json"
+          else
+            if [[ "$REVIEWED_IMAGES" != '{}' ]]; then IMAGE_MAP="$REVIEWED_IMAGES"; fi
+            printf '%s' "$IMAGE_MAP" > "$RUNNER_TEMP/images.json"
+          fi
           printf '%s' "$OVERRIDES" > "$RUNNER_TEMP/overrides.json"
           jq -e 'type == "object"' "$RUNNER_TEMP/images.json" >/dev/null
           jq -e 'type == "object"' "$RUNNER_TEMP/overrides.json" >/dev/null
           python3 e2e/scripts/test_bootstrap_server_candidates.py
           python3 e2e/scripts/test_discover_server_images.py
+          python3 e2e/scripts/test_review_bootstrap_images.py
           args=()
           # A read-only plan can discover exact registry digests when the
           # maintainer has not yet supplied an approved image map. Never
@@ -79,10 +114,18 @@ jobs:
               echo '::warning::Image discovery incomplete; the acquisition plan will retain missing targets'
             fi
             cp "$RUNNER_TEMP/proposed-images.json" "$RUNNER_TEMP/images.json"
+            {
+              echo '### Unapproved installer image proposal (review required)'
+              printf 'Run ID: `%s`\n\n' "$GITHUB_RUN_ID"
+              printf 'Source SHA: `%s`\n\n' "$GITHUB_SHA"
+              printf 'SHA-256 of proposed-images.json: `%s`\n\n' "$(sha256sum "$RUNNER_TEMP/proposed-images.json" | cut -d ' ' -f 1)"
+              echo 'Download and independently review the proposal. The digest is an identifier, not an approval.'
+              echo 'Only after review and EULA acceptance, manually dispatch this workflow using reviewed_plan_run_id and reviewed_images_sha256.'
+            } >> "$GITHUB_STEP_SUMMARY"
             args+=(--proposed-images)
           fi
           if [[ "$DISPATCH" == true ]]; then
-            [[ "$ACCEPT_EULA" == true ]]
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$ACCEPT_EULA" == true ]]
             args+=(--apply --accept-minecraft-eula)
           fi
           if [[ "$ALLOW_PARTIAL" == true ]]; then args+=(--allow-partial); fi
