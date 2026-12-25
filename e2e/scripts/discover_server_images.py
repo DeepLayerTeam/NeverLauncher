@@ -15,7 +15,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from live_join import no_duplicates, read_json, require
-from build_server_candidates import LOADER_ENV
+from build_server_candidates import LOADER_ENV, installer_java_major
 
 REPOSITORY = 'itzg/minecraft-server'
 REGISTRY = 'https://registry-1.docker.io/v2/' + REPOSITORY
@@ -124,9 +124,9 @@ def discover(rows, family, inspector):
     require(selected, 'No ordinary mandatory loader targets')
     report = {'kind':'unapproved-installer-image-proposal', 'targetCount':len(selected),
               'images':{}, 'missing':{}, 'evidence':{}}
-    for j in sorted({r['javaMajor'] for r in selected}):
+    for j in sorted({installer_java_major(r) for r in selected}):
         require(type(j) is int and j in JAVA, 'Unsupported Java major')
-        group = [r for r in selected if r['javaMajor']==j]
+        group = [r for r in selected if installer_java_major(r)==j]
         key = str(j)
         try:
             result = inspector('java'+key)

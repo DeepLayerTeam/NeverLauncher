@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import zipfile
@@ -25,11 +26,40 @@ LOADER_ENV = {'fabric': 'FABRIC_LOADER_VERSION', 'quilt': 'QUILT_LOADER_VERSION'
               'forge': 'FORGE_VERSION', 'neoforge': 'NEOFORGE_VERSION'}
 
 
+# The installer JVM and the final game's JVM are separate requirements.
+# Quilt's installer requires Java >=17 even for Java 8/16 Minecraft targets.
+def installer_java_major(row):
+    major = row['javaMajor']
+    require(type(major) is int and major in (8, 16, 17, 21, 25), 'Invalid target Java major')
+    return max(17, major) if row['loader'] == 'quilt' else major
+
+
+# These exact files are produced by the pinned container's setup-only step.
+# They are installer bookkeeping, not part of the server launch distribution.
+# Never relax the packer's rejection of other dotfiles or nested private data.
+INSTALLER_MANIFESTS = {loader: '.' + loader + '-manifest.json' for loader in LOADER_ENV}
+
+
+def clean_installer_metadata(destination, loader):
+    name = INSTALLER_MANIFESTS.get(loader)
+    if name is None:
+        return
+    path = destination / name
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1,
+            'Unsafe generated installer manifest: ' + name)
+    path.unlink()
+
+
 def reviewed_image_for(row, images):
     """One validated image/entry selection across both acquisition planners."""
-    image = images.get(str(row['javaMajor']))
+    major = installer_java_major(row)
+    image = images.get(str(major))
     require(type(image) is dict and set(image) in ({'image','serverEntries'}, {'image','serverEntries','architectures'}),
-            'Missing reviewed installer image for Java '+str(row['javaMajor']))
+            'Missing reviewed installer image for Java '+str(major))
     require(type(image['image']) is str and IMAGE.fullmatch(image['image']), 'Installer image must be pinned by SHA-256')
     if 'architectures' in image:
         arches = image['architectures']
@@ -140,7 +170,8 @@ def automatic_entry_allowed(row, version, name):
     if loader == 'fabric':
         return bool(re.fullmatch(r'fabric-server-launch\.jar|fabric-server-mc\.' + mc + r'-loader\.' + ver + r'-launcher\.[0-9A-Za-z._+-]+\.jar', name))
     if loader == 'quilt':
-        return name in ('quilt-server-launch.jar', 'quilt-server.jar')
+        return (name in ('quilt-server-launch.jar', 'quilt-server.jar') or
+                bool(re.fullmatch(r'quilt-server-' + mc + r'-' + ver + r'-launcher\.jar', name)))
     if loader == 'forge':
         # The verified lock can carry either the pure loader version or an
         # exact Minecraft-prefixed/suffixed Forge coordinate.
@@ -204,6 +235,7 @@ def build(targets_path, spec_path, output, *, run=subprocess.run, target=None):
                 sources[target] = acquire_release_jar(targets[target], spec, destination, run=run)
                 continue
             run(command, check=True, timeout=1800)
+            clean_installer_metadata(destination, targets[target]['loader'])
             # Only remove generated top-level configuration; never package player/world data.
             # Any nested private files or symlinks are rejected by prepare_server_bundle.
             for name in FORBIDDEN | {'eula.txt'}:

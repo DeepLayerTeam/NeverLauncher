@@ -7,7 +7,8 @@ import hashlib
 from unittest.mock import patch
 from live_join import file_sha256
 
-from build_server_candidates import build, candidate_command, resolve_server_entry, validated_specs
+from build_server_candidates import (build, candidate_command, resolve_server_entry, validated_specs,
+                                     reviewed_image_for, installer_java_major)
 
 
 class CandidateTests(unittest.TestCase):
@@ -123,6 +124,79 @@ class CandidateTests(unittest.TestCase):
                     candidate_command(row, invalid, root)
             with self.assertRaises(RuntimeError):
                 candidate_command(self.row, spec, root)
+
+    def test_quilt_installer_java_is_separate_from_game_java(self):
+        images = {str(j): {'image': 'itzg/minecraft-server@sha256:'+str(j)[0]*64,
+                           'serverEntries': {'quilt': {'linux': 'auto'}}} for j in (8, 17, 21)}
+        for java, expected in ((8, 17), (16, 17), (17, 17), (21, 21)):
+            row = {**self.row, 'loader': 'quilt', 'javaMajor': java}
+            self.assertEqual(installer_java_major(row), expected)
+            self.assertEqual(reviewed_image_for(row, images), (images[str(expected)]['image'], 'auto'))
+            self.assertEqual(row['javaMajor'], java)
+        with self.assertRaisesRegex(RuntimeError, 'Java 17'):
+            reviewed_image_for({**self.row, 'loader': 'quilt', 'javaMajor': 8}, {'8': images['8']})
+
+    def test_real_installer_layouts_package_only_server_files(self):
+        # Reproduce exact entry names and dotfile names observed in GitHub's
+        # 2026-12-25 SETUP_ONLY logs. These are format fixtures, not real JARs.
+        cases = [('fabric', '1.14.4', '0.20.1', 'linux', 'fabric-server-mc.1.14.4-loader.0.20.1-launcher.2.0.1.jar'),
+                 ('quilt', '1.20.5', '0.30.2', 'linux', 'quilt-server-1.20.5-0.30.2-launcher.jar'),
+                 ('forge', '26.3', '66.1.13', 'windows', 'run.bat'),
+                 ('neoforge', '1.21.4', '21.4.161', 'linux', 'run.sh')]
+        for loader, minecraft, version, os_name, entry in cases:
+            with self.subTest(loader=loader), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                row = {**self.row, 'loader': loader, 'minecraft': minecraft, 'os': os_name}
+                targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [row]}))
+                spec = root/'spec.json'; spec.write_text(json.dumps({row['id']: {**self.spec, 'loaderVersion': version, 'serverEntry': 'auto'}}))
+                def installer(cmd, **kwargs):
+                    path = Path(next(x for x in cmd if x.startswith('type=bind,source=')).split('source=')[1].split(',target=')[0])
+                    if entry.endswith('.jar'):
+                        with zipfile.ZipFile(path/entry, 'w') as jar:
+                            jar.writestr('META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\n')
+                    else:
+                        (path/entry).write_text('fixture launch script')
+                    (path/('.'+loader+'-manifest.json')).write_text('{}')
+                    (path/'server.properties').write_text('rcon.password=test')
+                    (path/'libraries').mkdir()
+                    (path/'libraries'/'dependency.jar').write_bytes(b'fixture')
+                out = root/'out'
+                digest = build(targets, spec, out, run=installer)
+                self.assertEqual(digest, file_sha256(out/'compatibility-server-pins.json'))
+                with zipfile.ZipFile(out/(row['id']+'.zip')) as archive:
+                    self.assertEqual(set(archive.namelist()), {entry, 'libraries/dependency.jar'})
+                self.assertEqual(json.loads((out/'compatibility-server-pins.json').read_text())['targets'][row['id']]['serverEntry'], entry)
+
+    def test_unexpected_hidden_and_nested_data_remain_blocked(self):
+        for bad in ('.secret', '.forge-manifest.json', 'libraries/.fabric-manifest.json', 'libraries/playerdata', '.fabric-manifest.json'):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [self.row]}))
+                spec = root/'spec.json'; spec.write_text(json.dumps({self.row['id']: {**self.spec, 'serverEntry': 'auto'}}))
+                def installer(cmd, **kwargs):
+                    path = Path(next(x for x in cmd if x.startswith('type=bind,source=')).split('source=')[1].split(',target=')[0])
+                    with zipfile.ZipFile(path/'fabric-server-launch.jar', 'w') as jar:
+                        jar.writestr('fixture', 'fixture')
+                    rejected = path/bad; rejected.parent.mkdir(parents=True, exist_ok=True)
+                    if bad == '.fabric-manifest.json':
+                        rejected.symlink_to(path/'fabric-server-launch.jar')
+                    else:
+                        rejected.write_text('must not be packaged')
+                with self.assertRaisesRegex(RuntimeError, 'Live/private|Unsafe generated'):
+                    build(targets, spec, root/'out', run=installer)
+                self.assertFalse((root/'out').exists())
+
+    def test_quilt_entry_requires_exact_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); row = {**self.row, 'loader': 'quilt', 'minecraft': '1.20.5'}
+            spec = {**self.spec, 'loaderVersion': '0.30.2', 'serverEntry': 'auto'}
+            with zipfile.ZipFile(root/'quilt-server-1.20.5-0.30.1-launcher.jar', 'w') as jar:
+                jar.writestr('fixture', 'fixture')
+            with self.assertRaisesRegex(RuntimeError, 'Expected one recognized'):
+                resolve_server_entry(row, spec, root)
+            with zipfile.ZipFile(root/'quilt-server-1.20.5-0.30.2-launcher.jar', 'w') as jar:
+                jar.writestr('fixture', 'fixture')
+            self.assertEqual(resolve_server_entry(row, spec, root), 'quilt-server-1.20.5-0.30.2-launcher.jar')
 
     def test_acquisition_and_packaging_contract(self):
         with tempfile.TemporaryDirectory() as tmp:

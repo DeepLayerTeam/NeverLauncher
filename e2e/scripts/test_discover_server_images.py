@@ -37,6 +37,18 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(report['images']['21']['image'],'itzg/minecraft-server@'+result['digest'])
         self.assertEqual(report['images']['21']['serverEntries']['fabric'],{'linux':'auto','windows':'auto'})
         self.assertEqual(report['kind'],'unapproved-installer-image-proposal')
+    def test_legacy_quilt_uses_java17_installer_proposal(self):
+        rows = [dict(self.row(), loader='quilt', javaMajor=j) for j in (8,16,17)]
+        rows.append(dict(self.row(), javaMajor=8))
+        seen=[]
+        def inspector(tag):
+            seen.append(tag)
+            return {'tag':tag,'digest':'sha256:'+'a'*64,'platforms':{'amd64':'sha256:'+'b'*64}}
+        report=discover(rows,'all',inspector)
+        self.assertEqual(seen,['java8','java17'])
+        self.assertEqual(report['images']['8']['serverEntries'],{'fabric':{'linux':'auto'}})
+        self.assertEqual(report['images']['17']['serverEntries'],{'quilt':{'linux':'auto'}})
+        self.assertFalse(report['missing'])
     def test_missing_arm64_does_not_propose_wrong_arch(self):
         report=discover([self.row(),self.row('aarch64')],'all',lambda tag:inspect(tag,'public',self.fetch))
         self.assertEqual(report['images']['21']['architectures'],['x86_64'])
