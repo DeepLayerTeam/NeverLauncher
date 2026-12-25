@@ -34,24 +34,36 @@ def installer_java_major(row):
     return max(17, major) if row['loader'] == 'quilt' else major
 
 
-# These exact files are produced by the pinned container's setup-only step.
-# They are installer bookkeeping, not part of the server launch distribution.
-# Never relax the packer's rejection of other dotfiles or nested private data.
-INSTALLER_MANIFESTS = {loader: '.' + loader + '-manifest.json' for loader in LOADER_ENV}
+# Exact, top-level setup-only sidecars from the reviewed itzg image.
+# Source revision observed in the canary logs: 4bbd21d4a1cd18b3846e2c6db06b812255be6d19
+# scripts/start-deploy{Fabric,Quilt,Forge,NeoForge} and start-configuration.
+# These are container bookkeeping, not server runtime dependencies. RCON
+# sidecars may contain passwords: never read, print, or archive their contents.
+INSTALLER_METADATA = {
+    'fabric': ('.fabric-manifest.json', '.install-fabric.env'),
+    'quilt': ('.quilt-manifest.json', '.quilt.env'),
+    'forge': ('.forge-manifest.json', '.run-forge.env'),
+    'neoforge': ('.neoforge-manifest.json', '.run-neoforge.env'),
+}
+CONTAINER_CREDENTIAL_FILES = ('.rcon-cli.env', '.rcon-cli.yaml')
 
 
 def clean_installer_metadata(destination, loader):
-    name = INSTALLER_MANIFESTS.get(loader)
-    if name is None:
-        return
-    path = destination / name
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1,
-            'Unsafe generated installer manifest: ' + name)
-    path.unlink()
+    # Only the disposable container output is cleaned; the generic reviewed
+    # source packer still rejects ALL dotfiles, including these exact names.
+    paths = []
+    for name in (*INSTALLER_METADATA.get(loader, ()), *CONTAINER_CREDENTIAL_FILES):
+        path = destination / name
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1,
+                'Unsafe generated installer metadata: ' + name)
+        paths.append(path)
+    # Validate the full set before changing it, and do not follow links.
+    for path in paths:
+        path.unlink()
 
 
 def reviewed_image_for(row, images):
@@ -138,7 +150,10 @@ def candidate_command(row, spec, destination):
     # provide an explicitly reviewed entry and pass the real native certification.
     cmd = ['docker', 'run', '--rm', '--platform', 'linux/amd64' if row['arch'] == 'x86_64' else 'linux/arm64',
            '--mount', f'type=bind,source={destination},target=/data',
-           '-e', 'EULA=TRUE', '-e', 'SETUP_ONLY=TRUE', '-e', 'TYPE='+row['loader'].upper(),
+           '-e', 'EULA=TRUE', '-e', 'SETUP_ONLY=TRUE',
+           # Acquisition never runs the game; MatchingServer.prepare creates
+           # fresh RCON credentials and enables RCON for real gameplay evidence.
+           '-e', 'ENABLE_RCON=false', '-e', 'TYPE='+row['loader'].upper(),
            '-e', 'VERSION='+row['minecraft'], '-e', f'UID={os.getuid()}', '-e', f'GID={os.getgid()}']
     if version:
         # Legacy loader resolvers can include the Minecraft release in the exact ID.

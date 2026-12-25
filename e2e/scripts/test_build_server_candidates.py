@@ -8,7 +8,7 @@ from unittest.mock import patch
 from live_join import file_sha256
 
 from build_server_candidates import (build, candidate_command, resolve_server_entry, validated_specs,
-                                     reviewed_image_for, installer_java_major)
+                                     reviewed_image_for, installer_java_major, clean_installer_metadata)
 
 
 class CandidateTests(unittest.TestCase):
@@ -20,6 +20,7 @@ class CandidateTests(unittest.TestCase):
         cmd = candidate_command(self.row, self.spec, Path('/tmp/test'))
         self.assertIn('FABRIC_LOADER_VERSION=0.20.1', cmd)
         self.assertIn('SETUP_ONLY=TRUE', cmd)
+        self.assertIn('ENABLE_RCON=false', cmd)
         self.assertEqual(cmd[-1], self.spec['image'])
         for field, bad in [('image', 'itzg/minecraft-server:latest'), ('loaderVersion', 'latest-stable'), ('loaderVersion', 'recommended'), ('serverEntry', '../server.jar')]:
             with self.assertRaises(RuntimeError):
@@ -143,6 +144,8 @@ class CandidateTests(unittest.TestCase):
                  ('quilt', '1.20.5', '0.30.2', 'linux', 'quilt-server-1.20.5-0.30.2-launcher.jar'),
                  ('forge', '26.3', '66.1.13', 'windows', 'run.bat'),
                  ('neoforge', '1.21.4', '21.4.161', 'linux', 'run.sh')]
+        sidecars = {'fabric': '.install-fabric.env', 'quilt': '.quilt.env',
+                    'forge': '.run-forge.env', 'neoforge': '.run-neoforge.env'}
         for loader, minecraft, version, os_name, entry in cases:
             with self.subTest(loader=loader), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
@@ -157,7 +160,13 @@ class CandidateTests(unittest.TestCase):
                     else:
                         (path/entry).write_text('fixture launch script')
                     (path/('.'+loader+'-manifest.json')).write_text('{}')
-                    (path/'server.properties').write_text('rcon.password=test')
+                    (path/sidecars[loader]).write_text('SERVER=launcher.jar')
+                    # Fixtures include both generated credential files, even
+                    # when the acquisition container is told not to create them.
+                    (path/'.rcon-cli.env').write_text('password=fixture-secret')
+                    (path/'.rcon-cli.yaml').write_text('password: fixture-secret')
+                    (path/'server.properties').write_text('rcon.password=fixture-secret')
+                    (path/'eula.txt').write_text('eula=true')
                     (path/'libraries').mkdir()
                     (path/'libraries'/'dependency.jar').write_bytes(b'fixture')
                 out = root/'out'
@@ -168,7 +177,9 @@ class CandidateTests(unittest.TestCase):
                 self.assertEqual(json.loads((out/'compatibility-server-pins.json').read_text())['targets'][row['id']]['serverEntry'], entry)
 
     def test_unexpected_hidden_and_nested_data_remain_blocked(self):
-        for bad in ('.secret', '.forge-manifest.json', 'libraries/.fabric-manifest.json', 'libraries/playerdata', '.fabric-manifest.json'):
+        for bad in ('.secret', '.forge-manifest.json', '.run-forge.env',
+                    'libraries/.fabric-manifest.json', 'libraries/.install-fabric.env',
+                    'libraries/.rcon-cli.env', 'libraries/playerdata', '.fabric-manifest.json'):
             with self.subTest(bad=bad), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [self.row]}))
@@ -185,6 +196,24 @@ class CandidateTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'Live/private|Unsafe generated'):
                     build(targets, spec, root/'out', run=installer)
                 self.assertFalse((root/'out').exists())
+
+    def test_metadata_removal_refuses_symlinks_hardlinks_and_directories(self):
+        for name in ('.install-fabric.env', '.rcon-cli.env', '.rcon-cli.yaml'):
+            for kind in ('symlink', 'hardlink', 'directory'):
+                with self.subTest(name=name, kind=kind), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    original = root/'server.jar'; original.write_bytes(b'fixture')
+                    sidecar = root/name
+                    if kind == 'symlink':
+                        sidecar.symlink_to(original)
+                    elif kind == 'hardlink':
+                        sidecar.hardlink_to(original)
+                    else:
+                        sidecar.mkdir()
+                    with self.assertRaisesRegex(RuntimeError, 'Unsafe generated installer metadata'):
+                        clean_installer_metadata(root, 'fabric')
+                    self.assertEqual(original.read_bytes(), b'fixture')
+                    self.assertTrue(sidecar.exists())
 
     def test_quilt_entry_requires_exact_version(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -43,21 +43,35 @@ def pack_source(source, destination, entry):
     files = []
     seen = set()
     total = 0
+    private_paths = []
+    private_count = 0
+    entry_count = 0
     for folder, dirs, names in os.walk(source, followlinks=False):
         dirs.sort(); names.sort()
         for name in dirs + names:
+            entry_count += 1
+            require(entry_count <= MAX_FILES, 'Too many source entries')
             path = Path(folder) / name
             rel = path.relative_to(source).as_posix()
             info = path.lstat()
             require(not path.is_symlink() and (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)), 'Unsafe source entry: ' + rel)
-            require(not any(part.lower() in FORBIDDEN or part.startswith('.') for part in Path(rel).parts), 'Live/private server data: ' + rel)
+            if any(part.lower() in FORBIDDEN or part.startswith('.') for part in Path(rel).parts):
+                # Report the full class of unexpected installer files in one
+                # failure instead of retrying once per file. Never read them.
+                private_count += 1
+                if len(private_paths) < 20:
+                    private_paths.append(ascii(rel))
+                if name in dirs:
+                    dirs.remove(name)
+                continue
             require(not any(c in rel for c in ('\\', ':', '\x00')) and rel.casefold() not in seen, 'Unsafe or colliding source path: ' + rel)
             seen.add(rel.casefold())
-            require(len(seen) <= MAX_FILES, 'Too many source entries')
             if stat.S_ISREG(info.st_mode):
                 total += info.st_size
                 require(total <= MAX_BYTES, 'Server installation exceeds size limit')
                 files.append((rel, path, info.st_size))
+    require(not private_count, 'Live/private server data: ' + ', '.join(private_paths)
+            + (f' (and {private_count - len(private_paths)} more)' if private_count > len(private_paths) else ''))
     require(files, 'Empty server installation')
     with zipfile.ZipFile(destination, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for rel, path, size in sorted(files):

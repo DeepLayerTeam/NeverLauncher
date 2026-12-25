@@ -37,6 +37,20 @@ class PrepareServerBundleTests(unittest.TestCase):
         (self.source/'server.properties').write_text('rcon.password=secret')
         with self.assertRaisesRegex(RuntimeError,'Live/private'): self.run_prepare()
         self.assertFalse((self.root/'out').exists())
+    def test_all_private_paths_reported_without_reading_contents(self):
+        # The generic packer must reject these even though a disposable
+        # acquisition directory may be sanitized before invoking it.
+        for name in ('.rcon-cli.env', '.rcon-cli.yaml', '.install-fabric.env', 'server.properties'):
+            (self.source/name).write_text('fixture-password-must-not-be-printed')
+        (self.source/'libraries').mkdir()
+        (self.source/'libraries'/'.quilt.env').write_text('fixture-password-must-not-be-printed')
+        with self.assertRaises(RuntimeError) as error:
+            self.run_prepare()
+        message = str(error.exception)
+        for name in ('.rcon-cli.env', '.rcon-cli.yaml', '.install-fabric.env', 'server.properties', 'libraries/.quilt.env'):
+            self.assertIn(name, message)
+        self.assertNotIn('fixture-password-must-not-be-printed', message)
+        self.assertFalse((self.root/'out').exists())
     def test_reject_nonjar(self):
         (self.source/'server.jar').write_bytes(b'not a jar')
         with self.assertRaisesRegex(RuntimeError,'JAR'): self.run_prepare()
