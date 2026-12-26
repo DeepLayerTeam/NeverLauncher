@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import select
+import signal
 import socket
 import sys
 import tempfile
@@ -83,6 +84,10 @@ def serve(args: argparse.Namespace) -> None:
         "resourceGate": "minecraft:textures/atlas/blocks.png-atlas",
         "atlasReady": False,
         "backendConnected": False,
+        "acceptedConnections": 0,
+        "upstreamAttempts": 0,
+        "upstreamFailures": 0,
+        "closedBeforeReady": 0,
     }
 
     def report() -> None:
@@ -98,15 +103,42 @@ def serve(args: argparse.Namespace) -> None:
     stop = threading.Event()
     lock = threading.Lock()
     workers = []
-    accepted = 0
     deadline = time.monotonic() + args.timeout
+
+    def request_stop(_signum, _frame):
+        # The shell normally terminates the proxy once the client exits.
+        # Preserve the final *failed* diagnostic instead of losing the cause
+        # to an unconditional SIGTERM. This is not a successful release.
+        stop.set()
+        ready.set()
 
     def relay(client):
         try:
             with client:
-                if not ready.wait(max(0, deadline - time.monotonic())) or stop.is_set():
+                while not ready.is_set() and not stop.is_set() and time.monotonic() < deadline:
+                    readable, _, _ = select.select([client], [], [], 0.15)
+                    if readable:
+                        # Do not consume any handshake bytes before the gate;
+                        # a socket already at EOF has no live client to relay.
+                        if not client.recv(1, socket.MSG_PEEK):
+                            with lock:
+                                evidence['closedBeforeReady'] += 1
+                                report()
+                            return
+                        ready.wait(0.15)
+                if not ready.is_set() or stop.is_set():
                     return
-                with socket.create_connection(('127.0.0.1', args.backend_port), timeout=5) as upstream:
+                with lock:
+                    evidence['upstreamAttempts'] += 1
+                    report()
+                try:
+                    upstream_socket = socket.create_connection(('127.0.0.1', args.backend_port), timeout=5)
+                except OSError:
+                    with lock:
+                        evidence['upstreamFailures'] += 1
+                        report()
+                    return
+                with upstream_socket as upstream:
                     with lock:
                         if not evidence['backendConnected']:
                             evidence['backendConnected'] = True
@@ -128,6 +160,9 @@ def serve(args: argparse.Namespace) -> None:
             # Do not destroy the listener or claim gameplay success here.
             return
 
+    # CLI calls serve in the main thread. Keep this handler scoped to the
+    # proxy process; tests also exercise the actual signal path.
+    previous_term = signal.signal(signal.SIGTERM, request_stop)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind(('127.0.0.1', args.listen_port))
@@ -137,7 +172,7 @@ def serve(args: argparse.Namespace) -> None:
         report()
         write_atomic(args.port_file, str(evidence['listenPort']) + '\n')
         try:
-            while time.monotonic() < deadline:
+            while not stop.is_set() and time.monotonic() < deadline:
                 if not ready.is_set() and atlas_ready(args.logs, args.minecraft, profile):
                     with lock:
                         evidence['atlasReady'] = True
@@ -151,7 +186,9 @@ def serve(args: argparse.Namespace) -> None:
                 if len(workers) >= 8:
                     client.close()
                     continue
-                accepted += 1
+                with lock:
+                    evidence['acceptedConnections'] += 1
+                    report()
                 worker = threading.Thread(target=relay, args=(client,), daemon=True)
                 workers.append(worker)
                 worker.start()
@@ -160,10 +197,12 @@ def serve(args: argparse.Namespace) -> None:
             ready.set()  # wake workers waiting for readiness; stop prevents forwarding
             for worker in workers:
                 worker.join(timeout=6)
+            signal.signal(signal.SIGTERM, previous_term)
         if not evidence['backendConnected']:
-            evidence['reason'] = ('Ни один настоящий клиент Minecraft не подключился' if not accepted else
-                                  'Атлас текстур блоков не подготовлен' if not evidence['atlasReady'] else
-                                  'Не удалось соединиться с настоящим сервером')
+            evidence['reason'] = ('no-client-connection' if not evidence['acceptedConnections'] else
+                                  'atlas-not-ready' if not evidence['atlasReady'] else
+                                  'upstream-connect-failed' if evidence['upstreamFailures'] else
+                                  'client-closed-or-stopped-before-upstream')
             report()
             raise TimeoutError(evidence['reason'])
 

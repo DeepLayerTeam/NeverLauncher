@@ -121,6 +121,16 @@ def serve(args):
                             server_entry=server_entry, require_bridge=False)
     running = True
     normal_stop = False
+    legacy_list = args.loader == 'vanilla' and args.minecraft == '1.2.5'
+    probe_stage = 'waiting-for-server-login'
+    last_reported = None
+
+    def report_probe(stage):
+        # Never log raw RCON replies, paths, credentials or arbitrary exception messages.
+        nonlocal last_reported
+        if stage != last_reported:
+            print('[live-join] witness stage: ' + stage, flush=True)
+            last_reported = stage
 
     def stop(_signal, _frame):
         nonlocal running
@@ -152,11 +162,16 @@ def serve(args):
             log = server.log_text()
             if PLAYER in JOIN.findall(log):
                 try:
-                    if player_online(server.rcon.query('list'), PLAYER):
+                    probe_stage = 'rcon-list-before'
+                    listing = server.rcon.query('list')
+                    if player_online(listing, PLAYER, legacy=legacy_list):
+                        probe_stage = 'world-tick-before'
                         before = server.game_time()
                         time.sleep(1.2)
+                        probe_stage = 'world-tick-after'
                         after = server.game_time()
-                        if after > before and player_online(server.rcon.query('list'), PLAYER):
+                        probe_stage = 'rcon-list-after'
+                        if after > before and player_online(server.rcon.query('list'), PLAYER, legacy=legacy_list):
                             print('[live-join] реальный игрок обнаружен в сети, игровые такты продолжаются', flush=True)
                             atomically_write(runtime / 'live-server-witness.json', {
                                 'schema': 'launcher.compatibility-join-witness/0.52.4',
@@ -177,8 +192,16 @@ def serve(args):
                                     break
                                 time.sleep(.25)
                             break
-                except (OSError, ValueError, RuntimeError, PermissionError, ConnectionError):
-                    pass
+                        report_probe('ticks-not-advancing' if after <= before else 'player-not-in-second-list')
+                    else:
+                        # A response can contain the exact name but have an unknown
+                        # header; distinguish this from a player that is absent.
+                        report_probe('list-unrecognized-or-player-absent:' +
+                                     ('exact-name-present' if re.search(r'(?<![A-Za-z0-9_])' + re.escape(PLAYER) + r'(?![A-Za-z0-9_])', listing) else 'exact-name-absent'))
+                except (OSError, ValueError, RuntimeError, PermissionError, ConnectionError) as exc:
+                    report_probe(probe_stage + ':' + type(exc).__name__)
+            else:
+                report_probe('waiting-for-server-login')
             time.sleep(.35)
         else:
             if running:
@@ -189,11 +212,15 @@ def serve(args):
         healthy_at_stop = (normal_stop and server.process is not None
                            and server.process.poll() is None
                            and (runtime / 'live-server-witness.json').is_file())
+        if not healthy_at_stop:
+            print('[live-join] no clean-stop attempt: ' +
+                  ('no-stop-request' if not normal_stop else 'missing-witness' if not (runtime / 'live-server-witness.json').is_file() else 'process-not-running'), flush=True)
         if healthy_at_stop:
             # The private JVM console avoids old Minecraft RCON shutdown
             # deadlocks; wrappers retain authenticated RCON shutdown. Only a
             # normal exit of this same process can produce a stopped receipt.
             healthy_at_stop = server.stop_gracefully(timeout=60)
+            print('[live-join] shutdown result: ' + server.shutdown_reason, flush=True)
         server.close()
         if healthy_at_stop:
             atomically_write(runtime / 'live-server-stopped.json', {

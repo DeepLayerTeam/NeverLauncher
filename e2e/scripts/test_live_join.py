@@ -58,6 +58,32 @@ class LiveJoinNegativeTests(unittest.TestCase):
         self.assertFalse(player_online('There are 0/20 players online: NL_Cert_Client', 'NL_Cert_Client'))
         self.assertFalse(player_online('There are 1/20 players online: NL_Cert_Client2', 'NL_Cert_Client'))
 
+    def test_legacy_connected_players_requires_exact_authenticated_list(self):
+        # Historical explicit-list grammar; not a captured 1.2.5 RCON reply.
+        self.assertTrue(player_online('Connected players: NL_Cert_Client', 'NL_Cert_Client', legacy=True))
+        self.assertTrue(player_online('Connected players: Other, NL_Cert_Client', 'NL_Cert_Client', legacy=True))
+        for response in ('Connected players:', 'Connected players: NL_Cert_Client2',
+                         'Connected players: NL_Cert_Client, NL_Cert_Client',
+                         'Error: Connected players: NL_Cert_Client',
+                         'Connected players: NL_Cert_Client\nUnknown command',
+                         'There are 0/20 players online: NL_Cert_Client'):
+            self.assertFalse(player_online(response, 'NL_Cert_Client', legacy=True))
+        self.assertFalse(player_online('Connected players: NL_Cert_Client', 'NL_Cert_Client'))
+
+    def test_console_shutdown_sends_eof_and_preserves_exit_code(self):
+        for code in (0, 7):
+            server = MatchingServer(self.root, 'java', 'cli', '1.21.9', 'forge', '59.0.5')
+            server.process = subprocess.Popen([sys.executable, '-c',
+                'import sys; sys.exit(int(sys.argv[1]) if sys.stdin.read() == "stop\\n" else 9)', str(code)],
+                stdin=subprocess.PIPE)
+            try:
+                self.assertEqual(server.stop_gracefully(timeout=3), code == 0)
+                self.assertTrue(server.process.stdin.closed)
+                self.assertEqual(server.process.returncode, code)
+                self.assertEqual(server.shutdown_reason, 'clean-exit' if code == 0 else 'nonzero-exit:7')
+            finally:
+                server.close()
+
     def test_legacy_world_ticks_from_nbt(self):
         path = self.root / 'level.dat'
         def data(ticks):

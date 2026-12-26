@@ -120,12 +120,14 @@ certification_live_finish() {
   # Runtime завершился; запечатывайте журнал сервера только после остановки
   # выделенной JVM, иначе поздние строки завершения нарушат его SHA-256.
   [[ -s "$root/live-server-witness.json" ]] || {
+    [[ ! -f "$root/live-server-execution.log" ]] || tail -c 12000 "$root/live-server-execution.log" >&2
     echo '[live-join] отсутствует актуальное подтверждение RCON о нахождении клиента в сети' >&2
     return 3
   }
   certification_live_cleanup
   [[ -s "$root/live-server-stopped.json" ]] || {
-    echo '[live-join] выделенная JVM не работала в момент штатного завершения' >&2
+    [[ ! -f "$root/live-server-execution.log" ]] || tail -c 12000 "$root/live-server-execution.log" >&2
+    echo '[live-join] не подтверждено штатное завершение выделенной JVM' >&2
     return 3
   }
   python3 "$ROOT/e2e/scripts/live_join.py" verify \

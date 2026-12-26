@@ -113,6 +113,49 @@ class ResourceReadyProxyTests(unittest.TestCase):
                 backend.close()
                 worker.join(timeout=1)
 
+    @unittest.skipIf(sys.platform == 'win32', 'POSIX termination signal')
+    def test_termination_preserves_failed_receipt_and_drops_closed_client(self):
+        with tempfile.TemporaryDirectory() as tmp, socket.socket() as backend:
+            root = Path(tmp); logs = root / 'logs'; logs.mkdir()
+            backend.bind(('127.0.0.1', 0)); backend.listen(1); backend.settimeout(.2)
+            p = subprocess.Popen([sys.executable, str(SCRIPT), '--minecraft', '1.16.4',
+                '--backend-port', str(backend.getsockname()[1]), '--logs', str(logs),
+                '--port-file', str(root/'port'), '--evidence', str(root/'evidence.json'), '--timeout', '15'],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                deadline = time.monotonic() + 4
+                while not (root/'port').exists() and time.monotonic() < deadline:
+                    time.sleep(.02)
+                port = int((root/'port').read_text())
+                with socket.create_connection(('127.0.0.1', port), timeout=2):
+                    pass  # closed before any readiness or handshake bytes
+                while time.monotonic() < deadline:
+                    receipt = json.loads((root/'evidence.json').read_text())
+                    if receipt['closedBeforeReady']:
+                        break
+                    time.sleep(.02)
+                self.assertEqual(receipt['closedBeforeReady'], 1)
+                self.assertEqual(receipt['acceptedConnections'], 1)
+                self.assertFalse(receipt['backendConnected'])
+                (logs/'runtime-vanilla-certification-1.16.4-123.log').write_text(
+                    'Created: 1024x1024x0 minecraft:textures/atlas/blocks.png-atlas\n')
+                while time.monotonic() < deadline:
+                    receipt = json.loads((root/'evidence.json').read_text())
+                    if receipt['atlasReady']:
+                        break
+                    time.sleep(.02)
+                self.assertTrue(receipt['atlasReady'])
+                with self.assertRaises(socket.timeout):
+                    backend.accept()
+                p.terminate(); self.assertEqual(p.wait(timeout=4), 1)
+                receipt = json.loads((root/'evidence.json').read_text())
+                self.assertEqual(receipt['status'], 'failed')
+                self.assertEqual(receipt['reason'], 'client-closed-or-stopped-before-upstream')
+                self.assertEqual(receipt['upstreamAttempts'], 0)
+            finally:
+                if p.poll() is None:
+                    p.kill(); p.wait(timeout=3)
+
     def test_status_ping_does_not_consume_game_connection(self):
         with tempfile.TemporaryDirectory() as tmp, socket.socket() as backend:
             root = Path(tmp); logs = root / 'logs'; logs.mkdir()

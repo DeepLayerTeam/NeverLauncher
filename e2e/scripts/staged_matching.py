@@ -239,12 +239,17 @@ class Rcon:
             return "".join(response)
 
 
-def player_online(response, username):
+def player_online(response, username, *, legacy=False):
     # Ответ RCON `list` содержит перечисление игроков после двоеточия.
     # Older versions use "There are N/M players online" rather than "N of ...".
     match = re.search(r"(?im)\bThere are\s+(\d+)\s*(?:/\s*\d+|of\b[^:\r\n]*):", response)
     if not match:
         match = re.search(r"(?im)\bThere are\s+(\d+)\s*/\s*\d+\s+players online:", response)
+    if not match and legacy:
+        historical = re.fullmatch(r"Connected players:[ \t\r\n]*([A-Za-z0-9_]{1,16}(?:[ \t]*,[ \t]*[A-Za-z0-9_]{1,16})*)[ \t\r\n]*", response, re.I)
+        if historical:
+            players = [name.strip() for name in historical.group(1).split(",")]
+            return len(players) == len(set(players)) and username in players
     if not match or int(match.group(1)) < 1:
         return False
     return username in [part.strip() for part in response[match.end():].strip().split(",")]
@@ -663,6 +668,7 @@ class MatchingServer:
         """Request a normal shutdown of this exact server; never credit a kill."""
         proc = self.process
         if proc is None or proc.poll() is not None:
+            self.shutdown_reason = "process-not-running"
             return False
         if proc.stdin is not None:
             # The private JVM/wrapper console is independent of the RCON
@@ -670,7 +676,12 @@ class MatchingServer:
             try:
                 proc.stdin.write(b"stop\n")
                 proc.stdin.flush()
+                # This is a one-shot console: deliver EOF after the stop command.
+                # A server/wrapper waiting for console input must not keep the
+                # process alive merely because the coordinator retains the pipe.
+                proc.stdin.close()
             except (OSError, ValueError):
+                self.shutdown_reason = "console-stop-write-failed"
                 return False
         else:
             try:
@@ -680,8 +691,11 @@ class MatchingServer:
                 # as part of normal shutdown; the process must still exit zero.
                 pass
         try:
-            return proc.wait(timeout=timeout) == 0
+            code = proc.wait(timeout=timeout)
+            self.shutdown_reason = "clean-exit" if code == 0 else f"nonzero-exit:{code}"
+            return code == 0
         except subprocess.TimeoutExpired:
+            self.shutdown_reason = "clean-exit-timeout"
             return False
 
     def close(self):
@@ -702,7 +716,7 @@ class MatchingServer:
 
                     kill_tree(self.process)
                     self.process.wait(timeout=10)
-        if self.process and self.process.stdin is not None:
+        if self.process and self.process.stdin is not None and not self.process.stdin.closed:
             self.process.stdin.close()
         if self.log_stream:
             self.log_stream.close()

@@ -1117,12 +1117,12 @@
       "size": 5472
     },
     "e2e/scripts/lib/live-join.sh": {
-      "sha256": "026e4e84ac4f937c710dfba0358a1eaa81ce2508ba5411c9b0a94e6b007396ae",
-      "size": 8304
+      "sha256": "95ced4c825b115164cea9119e6a2836573bb255cb00da84086ef62f1c3c36de9",
+      "size": 8502
     },
     "e2e/scripts/live_join.py": {
-      "sha256": "204b7fb2b8cb8e6da76bcfdd906936207f21435598aac7401cd87a509934af49",
-      "size": 21808
+      "sha256": "22e571d67b4d8188ce3ae647bd349bead4cba96d738df20d7eda7a5c3d201c5a",
+      "size": 23578
     },
     "e2e/scripts/merge_server_candidates.py": {
       "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
@@ -1245,8 +1245,8 @@
       "size": 6517
     },
     "e2e/scripts/staged_matching.py": {
-      "sha256": "14c74480b159ce8ff5dc6d33b6939d10105730ffa4734459947e5cc99e95db61",
-      "size": 42154
+      "sha256": "19bd1ee59efe27fcc328d316d0c506df2778d8cfde23e63a0ae6b1fcfb5fa4aa",
+      "size": 43133
     },
     "e2e/scripts/test_assemble_candidate_pins.py": {
       "sha256": "7298bff52da5f852a5f0886193266cd1ac46189a6e47a5c8f3f919a637d96978",
@@ -1289,8 +1289,8 @@
       "size": 8562
     },
     "e2e/scripts/test_live_join.py": {
-      "sha256": "ec1595b16421f9bb4a043602ba1c740aeccd604ec2db183e772c4d98616e059a",
-      "size": 19910
+      "sha256": "009f5814f6721e60a39dc4e103fe06b3ed2f933e47f995fb88d19115eed7d102",
+      "size": 21644
     },
     "e2e/scripts/test_merge_server_candidates.py": {
       "sha256": "be767a789cfc1b94ab3d530144c8d6967b8f500380a743337205c124adb03fbf",
@@ -1345,12 +1345,12 @@
       "size": 21386
     },
     "e2e/scripts/test_vanilla_1171_resource_ready_proxy.py": {
-      "sha256": "d0caae8e66f2cf0cb7eecbd1ef604e0926716914ef1b9ad44e46453ee7628850",
-      "size": 7384
+      "sha256": "c941786f1c6079bad53c3aac169e73a073ab73c7c677162e65fa5b3b6d12cac3",
+      "size": 9988
     },
     "e2e/scripts/vanilla-1171-resource-ready-proxy.py": {
-      "sha256": "d03920cfed74eeeb58c2111f03b35b5e9354264a39699747b746599d7502338b",
-      "size": 8599
+      "sha256": "e3bf7b6892d52f847f24a59fd7a7b5ba0edc58e86056b46c7d50253f206edcbd",
+      "size": 10337
     },
     "examples/extensions/backend-health/backend/go.mod": {
       "sha256": "c435ecac25e134fc2aeec381b9c10ec2484bf79cd075936b078e4ec64972b8ac",
