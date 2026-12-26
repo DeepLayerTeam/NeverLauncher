@@ -233,25 +233,6 @@ pub fn certify(
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test] fn ak_handles_are_fixed_persistent_numeric_handles() {
-        assert_eq!(parse_ak_handle("0x81010001").unwrap(),"0x81010001");
-        for s in ["", "0x80000001", "0x8101", "-Q", "../../file.ctx", "0x81010001 extra", "0x82010001"] {
-            assert!(parse_ak_handle(s).is_err(),"{s}");
-        }
-    }
-    #[test] fn malformed_tpm_bytes_fail_closed() {
-        assert!(attestation_with_size(vec![0;14]).is_err());
-        assert!(to_tpm2b(&[],4096).is_err());
-        assert!(validate_outputs(&[0;3],&[0;9],&[0;4],&[4;65],&[0;32]).is_err());
-        let mut v=0xff544347u32.to_be_bytes().to_vec();v.extend_from_slice(&[0;10]);
-        let a=attestation_with_size(v).unwrap();
-        assert_eq!(&a[2..6],&0xff544347u32.to_be_bytes());
-    }
-}
-
 // 0.31.5: Quote — отдельная операция TPM. Байты PCR читаются через tpm2_pcrread, но
 // Backend доверяет только дайджесту в подписанном TPM Quote. Чтение PCR после Quote
 // намеренно приводит к отказу, если измерения изменились или возникла гонка.
@@ -317,4 +298,24 @@ pub fn quote0315(
         tpmt_signature:URL_SAFE_NO_PAD.encode(signature),
         pcr_values,ak_certificate_pem:ak_certificate_pem.to_owned(),intermediates_pem,
     })
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn ak_handles_are_fixed_persistent_numeric_handles() {
+        assert_eq!(parse_ak_handle("0x81010001").unwrap(),"0x81010001");
+        for s in ["", "0x80000001", "0x8101", "-Q", "../../file.ctx", "0x81010001 extra", "0x82010001"] {
+            assert!(parse_ak_handle(s).is_err(),"{s}");
+        }
+    }
+    #[test] fn malformed_tpm_bytes_fail_closed() {
+        assert!(attestation_with_size(vec![0;14]).is_err());
+        assert!(to_tpm2b(&[],4096).is_err());
+        assert!(validate_outputs(&[0;3],&[0;9],&[0;4],&[4;65],&[0;32]).is_err());
+        let mut v=0xff544347u32.to_be_bytes().to_vec();v.extend_from_slice(&[0;10]);
+        let a=attestation_with_size(v).unwrap();
+        assert_eq!(&a[2..6],&0xff544347u32.to_be_bytes());
+    }
 }

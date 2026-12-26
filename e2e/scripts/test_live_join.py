@@ -49,6 +49,11 @@ class LiveJoinNegativeTests(unittest.TestCase):
         self.assertTrue(BOOT_READY.search('Done (3276500000ns)! For help, type "help" or "?"'))
         self.assertTrue(BOOT_READY.search('Done (3276ms)! For help, type "help" or "?"'))
         self.assertEqual(JOIN.findall('NL_Cert_Client[/127.0.0.1:1234] logged in with entity id 5'), ['NL_Cert_Client'])
+        # Exact login format from real 1.2.5 job 160723191145.
+        line = '2026-12-26 18:03:28 [INFO] NL_Cert_Client [/127.0.0.1:37598] logged in with entity id 0 at (269.5, 5.620000004768372, -244.5)'
+        self.assertEqual(JOIN.findall(line), ['NL_Cert_Client'])
+        self.assertNotIn('NL_Cert_Client', JOIN.findall('NL_Cert_Client2 [/127.0.0.1:37598] logged in with entity id 0'))
+        self.assertNotIn('NL_Cert_Client', JOIN.findall('NL_Cert_Client\n[/127.0.0.1:37598] logged in with entity id 0'))
         self.assertTrue(player_online('There are 1/20 players online: NL_Cert_Client', 'NL_Cert_Client'))
         self.assertFalse(player_online('There are 0/20 players online: NL_Cert_Client', 'NL_Cert_Client'))
         self.assertFalse(player_online('There are 1/20 players online: NL_Cert_Client2', 'NL_Cert_Client'))
@@ -82,6 +87,29 @@ class LiveJoinNegativeTests(unittest.TestCase):
                     self.assertFalse(server.stop_gracefully(timeout=1))  # no stale process
                 finally:
                     server.close()
+
+    @unittest.skipIf(sys.platform == 'win32', 'POSIX wrapper lifecycle')
+    def test_posix_wrapper_private_console_shutdown_requires_clean_exit(self):
+        # Exercise the production start/stop wiring with a small process fixture.
+        # The stub boot and game_time are deliberately NOT game evidence.
+        for exit_code in (0, 7):
+            work = self.root / str(exit_code)
+            java = work / 'jdk' / 'bin' / 'java'
+            java.parent.mkdir(parents=True)
+            java.write_text('#!/bin/sh\nprintf "%s\\n" "Starting minecraft server version 1.21.9" "Forge mod loading, version 59.0.5, for MC 1.21.9" "Done (1.0s)! For help, type help"\nread -r line || exit 9\n[ "$line" = stop ] || exit 9\nexit ' + str(exit_code) + '\n')
+            java.chmod(0o700)
+            server = MatchingServer(work, str(java), 'cli', '1.21.9', 'forge', '59.0.5', require_bridge=False)
+            server.root.mkdir()
+            (server.root / 'run.sh').write_text('#!/bin/bash\njava "$@"\n')
+            server.entry = 'run.sh'
+            try:
+                with patch.object(server, 'game_time', return_value=42):
+                    server.start(timeout=5)
+                self.assertIsNotNone(server.process.stdin)
+                self.assertEqual(server.stop_gracefully(timeout=5), exit_code == 0)
+                self.assertEqual(server.process.returncode, exit_code)
+            finally:
+                server.close()
 
     def test_hung_console_shutdown_does_not_certify_forced_kill(self):
         from process_group import group_flags

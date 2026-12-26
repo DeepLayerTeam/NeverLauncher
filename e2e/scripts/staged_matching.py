@@ -31,7 +31,7 @@ from staged_readiness import command, find_window, log_health
 BOOT_VERSION = re.compile(r"(?im)Starting minecraft server version\s+([^\s]+)")
 BOOT_READY = re.compile(r'(?im)\bDone \([\d.,]+(?:ns|ms|s)\)! For help, type ["\x27]?help')
 JOIN = re.compile(
-    r"(?im)\b([A-Za-z0-9_]{1,16})(?:\[[^\]\r\n]{1,128}\])?\s+(?:joined the game|logged in with entity id)"
+    r"(?im)\b([A-Za-z0-9_]{1,16})(?:[ \t]*\[[^\]\r\n]{1,128}\])?\s+(?:joined the game|logged in with entity id)"
 )
 LOADER_MARKER = {
     "fabric": re.compile(r"(?i)Fabric Loader[^\n]{0,130}"),
@@ -613,9 +613,10 @@ class MatchingServer:
             command_line,
             cwd=self.root,
             env=env,
-            # For a direct JVM retain its private console. Older servers can
-            # deadlock when an RCON handler itself initiates shutdown.
-            stdin=subprocess.DEVNULL if self.entry.endswith((".sh", ".bat")) else subprocess.PIPE,
+            # Retain the private console for direct JVMs and POSIX wrappers.
+            # The RCON handler can deadlock while shutting itself down.
+            # Windows batch scripts retain their existing RCON shutdown path.
+            stdin=subprocess.DEVNULL if self.entry.endswith(".bat") else subprocess.PIPE,
             stdout=self.log_stream,
             stderr=subprocess.STDOUT,
             **group_flags(),
@@ -664,7 +665,7 @@ class MatchingServer:
         if proc is None or proc.poll() is not None:
             return False
         if proc.stdin is not None:
-            # The direct JVM's console command is independent of the RCON
+            # The private JVM/wrapper console is independent of the RCON
             # listener being shut down. RCON is still required for live witness.
             try:
                 proc.stdin.write(b"stop\n")

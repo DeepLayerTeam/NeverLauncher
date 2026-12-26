@@ -76,7 +76,7 @@ class InventoryTests(unittest.TestCase):
         write_json(stopped_file, stopped)
         cert['matchingServer'] = '127.0.0.1'
         proxy = None
-        if (target['os'] == 'linux' and ((loader == 'vanilla' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and re.fullmatch(r'1\.(14|15|16|17|18)(\.\d+)?', target['minecraft'])) or (loader == 'fabric' and target['minecraft'] == '1.19'))):
+        if (target['os'] == 'linux' and ((loader == 'vanilla' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and re.fullmatch(r'1\.(14|15|16|17|18)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and target['minecraft'] == '1.19'))):
             proxy = {'schemaVersion': '1.0', 'status': 'released', 'minecraftVersion': target['minecraft'],
                      'profileId': cert['minecraftVersion'],
                      'atlasReady': True, 'backendConnected': True, 'backendHost': '127.0.0.1',
@@ -219,6 +219,25 @@ class InventoryTests(unittest.TestCase):
 
     def test_fabric_119_proxy_profile_mismatch_rejected_on_replay(self):
         target = next(row for row in self.targets if row['id'] == 'fabric-1.19-linux-x64')
+        path = self.make(target)
+        runtime = path.parent.parent / 'runtime'
+        self.assertEqual(self.run_inventory()['counts']['observed'], 1)
+        proxy_path = runtime / 'resource-ready-proxy.json'
+        live_path = runtime / 'live-join.json'
+        proxy = json.loads(proxy_path.read_text())
+        proxy['profileId'] = 'another-client'
+        write_json(proxy_path, proxy)
+        live = json.loads(live_path.read_text())
+        live['resourceGateSha256'] = inv.digest(proxy_path)
+        write_json(live_path, live)
+        doc = json.loads(path.read_text())
+        for file in (proxy_path, live_path):
+            doc['evidence']['sha256'][file.name] = inv.digest(file)
+        write_json(path, doc)
+        self.assertEqual(self.run_inventory()['counts']['observed'], 0)
+
+    def test_quilt_119_proxy_profile_mismatch_rejected_on_replay(self):
+        target = next(row for row in self.targets if row['id'] == 'quilt-1.19-linux-x64')
         path = self.make(target)
         runtime = path.parent.parent / 'runtime'
         self.assertEqual(self.run_inventory()['counts']['observed'], 1)

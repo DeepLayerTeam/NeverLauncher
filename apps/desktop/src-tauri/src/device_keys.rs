@@ -939,138 +939,6 @@ pub fn delete_device_key(backend_url: &str, user_id: &str) -> Result<(), String>
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[cfg(not(target_os = "macos"))]
-    #[test]
-    fn macos_capability_probe_elevates_non_mac_hosts_0316() {
-        let info = macos_trust_status_0316("https://example.test", "user").unwrap();
-        assert_eq!(info.remote_device_key_provenance, "not-verified");
-        assert_eq!(info.strict_profile, "deny");
-        assert_eq!(info.app_attest, "unsupported");
-    }
-
-    #[test]
-    fn native_replacement_payload_refuses_forged_scope_0316() {
-        let payload = "Launcher Device Key Replacement v1\npurpose=recover\nchallenge=x\nuser=user-a\nsession=s\nold-device=d1\nold-fingerprint=f1\nnew-device=d2\nnew-fingerprint=f2\nnew-algorithm=ed25519\nnew-binding=software\nnew-provider=\nissued-at=2026-01-01T00:00:00Z\nexpires-at=2026-01-01T00:01:00Z\n";
-        assert!(validate_device_replacement_payload(payload, "user-a").is_ok());
-        assert!(validate_device_replacement_payload(payload, "user-b").is_err());
-        assert!(validate_device_replacement_payload(&payload.replace("purpose=recover", "purpose=admin"), "user-a").is_err());
-    }
-
-    #[test]
-    fn storage_username_is_scoped_by_backend_and_user() {
-        let a = device_key_username("https://example.test/", "user-a").unwrap();
-        let b = device_key_username("https://example.test", "user-b").unwrap();
-        let c = device_key_username("https://other.test", "user-a").unwrap();
-        assert_ne!(a, b);
-        assert_ne!(a, c);
-        assert!(a.starts_with("device:"));
-    }
-
-    #[test]
-    fn hardware_backend_classification_is_fail_closed() {
-        assert!(is_hardware_backend_kind("MacOsSecureEnclave"));
-        assert!(is_hardware_backend_kind("WindowsTpm"));
-        assert!(is_hardware_backend_kind("LinuxTpm"));
-        assert!(is_hardware_backend_kind("WslBridge"));
-        assert!(!is_hardware_backend_kind("LinuxKeyring"));
-        assert!(!is_hardware_backend_kind("Software"));
-        assert!(!is_hardware_backend_kind("TestSoftware"));
-        assert!(!is_hardware_backend_kind("UnknownFutureBackend"));
-    }
-
-    #[test]
-    fn hardware_generation_labels_are_scoped_and_rotate() {
-        let a1 = hardware_key_label_generation("https://example.test", "user-a", "generation-1").unwrap();
-        let a2 = hardware_key_label_generation("https://example.test", "user-a", "generation-2").unwrap();
-        let b1 = hardware_key_label_generation("https://example.test", "user-b", "generation-1").unwrap();
-        assert_ne!(a1, a2);
-        assert_ne!(a1, b1);
-        assert!(a1.starts_with("nl-device-"));
-    }
-
-    #[test]
-    fn replacement_payload_is_canonical_and_user_scoped() {
-        let good = "Launcher Device Key Replacement v1\npurpose=rotate\nchallenge=abc\nuser=user-a\nsession=sess-1\nold-device=dev-old\nold-fingerprint=oldfp\nnew-device=dev-new\nnew-fingerprint=newfp\nnew-algorithm=ed25519\nnew-binding=software\nnew-provider=\nissued-at=2026-09-22T12:00:00Z\nexpires-at=2026-09-22T12:02:00Z\n";
-        assert!(validate_device_replacement_payload(good, "user-a").is_ok());
-        assert!(validate_device_replacement_payload(good, "user-b").is_err());
-        assert!(validate_device_replacement_payload(&good.replace("purpose=rotate", "purpose=delete"), "user-a").is_err());
-    }
-
-    #[test]
-    fn rejects_remote_plain_http_backend() {
-        assert!(normalize_backend_url("http://example.test").is_err());
-        assert!(normalize_backend_url("http://localhost.evil.test").is_err());
-        assert!(normalize_backend_url("http://127.0.0.1.evil.test").is_err());
-        assert!(normalize_backend_url("http://localhost:8080").is_ok());
-    }
-
-    #[test]
-    fn signing_payload_is_scoped_to_device_trust_and_user() {
-        let good = "Launcher Device Trust v1\npurpose=register\nchallenge=abc\nuser=user-a\ndevice=dev-1\nsession=sess-1\n";
-        assert!(validate_device_signing_payload(good, "user-a").is_ok());
-        assert!(validate_device_signing_payload(good, "user-b").is_err());
-        assert!(validate_device_signing_payload("arbitrary payload", "user-a").is_err());
-    }
-
-    #[test]
-    fn refresh_payload_binds_session_device_epoch_and_token_hash_without_token_disclosure() {
-        let payload = session_refresh_payload("user-a", "sess-1", "dev-1", 3, "nlr_secret-refresh").unwrap();
-        assert!(payload.contains("user=user-a\n"));
-        assert!(payload.contains("session=sess-1\n"));
-        assert!(payload.contains("device=dev-1\n"));
-        assert!(payload.contains("binding-epoch=3\n"));
-        assert!(payload.contains("refresh-token-sha256="));
-        assert!(!payload.contains("nlr_secret-refresh"));
-        assert!(session_refresh_payload("user-a", "sess-1", "dev-1", 0, "x").is_err());
-    }
-
-    #[test]
-    fn attestation_payload_is_hardware_only_and_identity_bound() {
-        let record = SecureDeviceKeyRecord {
-            schema_version: DEVICE_KEY_SCHEMA_VERSION.into(),
-            user_id: "user-a".into(),
-            public_key: "pub".into(),
-            fingerprint: "fp123".into(),
-            private_seed_hex: String::new(),
-            device_id: Some("dev-1".into()),
-            created_at_unix: 1,
-            storage_backend: "platform-hardware-enclave".into(),
-            key_algorithm: "p256".into(),
-            key_binding: "hardware".into(),
-            hardware_provider: "WindowsTpm".into(),
-            hardware_label: "nl-device-test".into(),
-        };
-        let good = "Launcher Device Attestation v1\npurpose=attest\nchallenge=abc\nuser=user-a\ndevice=dev-1\nsession=sess-1\nfingerprint=fp123\nalgorithm=p256\nbinding=hardware\nprovider=WindowsTpm\nissued-at=2026-09-16T20:00:00Z\nchallenge-expires-at=2026-09-16T20:02:00Z\nattestation-valid-until=2026-09-17T08:00:00Z\n";
-        assert!(validate_device_attestation_payload(good, "user-a", &record).is_ok());
-        assert!(validate_device_attestation_payload(good, "user-b", &record).is_err());
-        assert!(validate_device_attestation_payload(&good.replace("fingerprint=fp123", "fingerprint=other"), "user-a", &record).is_err());
-
-        let mut software = record;
-        software.key_algorithm = "ed25519".into();
-        software.key_binding = "software".into();
-        assert!(validate_device_attestation_payload(good, "user-a", &software).is_err());
-    }
-    #[test]
-    fn device_trust_release_0130_is_fail_closed() {
-        assert_eq!(DEVICE_KEY_SCHEMA_VERSION, "2");
-        assert!(normalize_backend_url("http://example.invalid").is_err());
-        assert!(!is_hardware_backend_kind("Software"));
-        assert!(!is_hardware_backend_kind("UnknownFutureBackend"));
-        let info = DeviceKeyInfo {
-            user_id: "user-a".into(), public_key: "pub".into(), fingerprint: "fp".into(), device_id: Some("dev-1".into()),
-            created_at_unix: 1, storage_backend: "os-keyring".into(), key_algorithm: "ed25519".into(), key_binding: "software".into(),
-            hardware_provider: String::new(), hardware_bound: false, private_key_exposed_to_frontend: false,
-        };
-        assert!(!info.private_key_exposed_to_frontend);
-    }
-
-}
-
-
 /// Вызывать этот модуль подписи разрешено только из нативного пути с проверенным установленным выпуском.
 /// Универсальный JS API подписи устройства намеренно отклоняет этот домен.
 pub fn sign_verified_plan_payload_02412(backend_url: &str, user_id: &str, device_id: &str, payload: &str) -> Result<DeviceSignatureResult, String> {
@@ -1268,4 +1136,136 @@ pub fn macos_trust_status_0316(backend_url: &str, user_id: &str) -> Result<MacOS
                                "guard-runtime-evidence-unavailable"],
         })
     }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn macos_capability_probe_elevates_non_mac_hosts_0316() {
+        let info = macos_trust_status_0316("https://example.test", "user").unwrap();
+        assert_eq!(info.remote_device_key_provenance, "not-verified");
+        assert_eq!(info.strict_profile, "deny");
+        assert_eq!(info.app_attest, "unsupported");
+    }
+
+    #[test]
+    fn native_replacement_payload_refuses_forged_scope_0316() {
+        let payload = "Launcher Device Key Replacement v1\npurpose=recover\nchallenge=x\nuser=user-a\nsession=s\nold-device=d1\nold-fingerprint=f1\nnew-device=d2\nnew-fingerprint=f2\nnew-algorithm=ed25519\nnew-binding=software\nnew-provider=\nissued-at=2026-01-01T00:00:00Z\nexpires-at=2026-01-01T00:01:00Z\n";
+        assert!(validate_device_replacement_payload(payload, "user-a").is_ok());
+        assert!(validate_device_replacement_payload(payload, "user-b").is_err());
+        assert!(validate_device_replacement_payload(&payload.replace("purpose=recover", "purpose=admin"), "user-a").is_err());
+    }
+
+    #[test]
+    fn storage_username_is_scoped_by_backend_and_user() {
+        let a = device_key_username("https://example.test/", "user-a").unwrap();
+        let b = device_key_username("https://example.test", "user-b").unwrap();
+        let c = device_key_username("https://other.test", "user-a").unwrap();
+        assert_ne!(a, b);
+        assert_ne!(a, c);
+        assert!(a.starts_with("device:"));
+    }
+
+    #[test]
+    fn hardware_backend_classification_is_fail_closed() {
+        assert!(is_hardware_backend_kind("MacOsSecureEnclave"));
+        assert!(is_hardware_backend_kind("WindowsTpm"));
+        assert!(is_hardware_backend_kind("LinuxTpm"));
+        assert!(is_hardware_backend_kind("WslBridge"));
+        assert!(!is_hardware_backend_kind("LinuxKeyring"));
+        assert!(!is_hardware_backend_kind("Software"));
+        assert!(!is_hardware_backend_kind("TestSoftware"));
+        assert!(!is_hardware_backend_kind("UnknownFutureBackend"));
+    }
+
+    #[test]
+    fn hardware_generation_labels_are_scoped_and_rotate() {
+        let a1 = hardware_key_label_generation("https://example.test", "user-a", "generation-1").unwrap();
+        let a2 = hardware_key_label_generation("https://example.test", "user-a", "generation-2").unwrap();
+        let b1 = hardware_key_label_generation("https://example.test", "user-b", "generation-1").unwrap();
+        assert_ne!(a1, a2);
+        assert_ne!(a1, b1);
+        assert!(a1.starts_with("nl-device-"));
+    }
+
+    #[test]
+    fn replacement_payload_is_canonical_and_user_scoped() {
+        let good = "Launcher Device Key Replacement v1\npurpose=rotate\nchallenge=abc\nuser=user-a\nsession=sess-1\nold-device=dev-old\nold-fingerprint=oldfp\nnew-device=dev-new\nnew-fingerprint=newfp\nnew-algorithm=ed25519\nnew-binding=software\nnew-provider=\nissued-at=2026-09-22T12:00:00Z\nexpires-at=2026-09-22T12:02:00Z\n";
+        assert!(validate_device_replacement_payload(good, "user-a").is_ok());
+        assert!(validate_device_replacement_payload(good, "user-b").is_err());
+        assert!(validate_device_replacement_payload(&good.replace("purpose=rotate", "purpose=delete"), "user-a").is_err());
+    }
+
+    #[test]
+    fn rejects_remote_plain_http_backend() {
+        assert!(normalize_backend_url("http://example.test").is_err());
+        assert!(normalize_backend_url("http://localhost.evil.test").is_err());
+        assert!(normalize_backend_url("http://127.0.0.1.evil.test").is_err());
+        assert!(normalize_backend_url("http://localhost:8080").is_ok());
+    }
+
+    #[test]
+    fn signing_payload_is_scoped_to_device_trust_and_user() {
+        let good = "Launcher Device Trust v1\npurpose=register\nchallenge=abc\nuser=user-a\ndevice=dev-1\nsession=sess-1\n";
+        assert!(validate_device_signing_payload(good, "user-a").is_ok());
+        assert!(validate_device_signing_payload(good, "user-b").is_err());
+        assert!(validate_device_signing_payload("arbitrary payload", "user-a").is_err());
+    }
+
+    #[test]
+    fn refresh_payload_binds_session_device_epoch_and_token_hash_without_token_disclosure() {
+        let payload = session_refresh_payload("user-a", "sess-1", "dev-1", 3, "nlr_secret-refresh").unwrap();
+        assert!(payload.contains("user=user-a\n"));
+        assert!(payload.contains("session=sess-1\n"));
+        assert!(payload.contains("device=dev-1\n"));
+        assert!(payload.contains("binding-epoch=3\n"));
+        assert!(payload.contains("refresh-token-sha256="));
+        assert!(!payload.contains("nlr_secret-refresh"));
+        assert!(session_refresh_payload("user-a", "sess-1", "dev-1", 0, "x").is_err());
+    }
+
+    #[test]
+    fn attestation_payload_is_hardware_only_and_identity_bound() {
+        let record = SecureDeviceKeyRecord {
+            schema_version: DEVICE_KEY_SCHEMA_VERSION.into(),
+            user_id: "user-a".into(),
+            public_key: "pub".into(),
+            fingerprint: "fp123".into(),
+            private_seed_hex: String::new(),
+            device_id: Some("dev-1".into()),
+            created_at_unix: 1,
+            storage_backend: "platform-hardware-enclave".into(),
+            key_algorithm: "p256".into(),
+            key_binding: "hardware".into(),
+            hardware_provider: "WindowsTpm".into(),
+            hardware_label: "nl-device-test".into(),
+        };
+        let good = "Launcher Device Attestation v1\npurpose=attest\nchallenge=abc\nuser=user-a\ndevice=dev-1\nsession=sess-1\nfingerprint=fp123\nalgorithm=p256\nbinding=hardware\nprovider=WindowsTpm\nissued-at=2026-09-16T20:00:00Z\nchallenge-expires-at=2026-09-16T20:02:00Z\nattestation-valid-until=2026-09-17T08:00:00Z\n";
+        assert!(validate_device_attestation_payload(good, "user-a", &record).is_ok());
+        assert!(validate_device_attestation_payload(good, "user-b", &record).is_err());
+        assert!(validate_device_attestation_payload(&good.replace("fingerprint=fp123", "fingerprint=other"), "user-a", &record).is_err());
+
+        let mut software = record;
+        software.key_algorithm = "ed25519".into();
+        software.key_binding = "software".into();
+        assert!(validate_device_attestation_payload(good, "user-a", &software).is_err());
+    }
+    #[test]
+    fn device_trust_release_0130_is_fail_closed() {
+        assert_eq!(DEVICE_KEY_SCHEMA_VERSION, "2");
+        assert!(normalize_backend_url("http://example.invalid").is_err());
+        assert!(!is_hardware_backend_kind("Software"));
+        assert!(!is_hardware_backend_kind("UnknownFutureBackend"));
+        let info = DeviceKeyInfo {
+            user_id: "user-a".into(), public_key: "pub".into(), fingerprint: "fp".into(), device_id: Some("dev-1".into()),
+            created_at_unix: 1, storage_backend: "os-keyring".into(), key_algorithm: "ed25519".into(), key_binding: "software".into(),
+            hardware_provider: String::new(), hardware_bound: false, private_key_exposed_to_frontend: false,
+        };
+        assert!(!info.private_key_exposed_to_frontend);
+    }
+
 }
