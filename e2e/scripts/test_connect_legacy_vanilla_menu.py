@@ -87,6 +87,33 @@ class LegacyMenuTests(unittest.TestCase):
         pixels[192*width+x:192*width+x+200]=bytes([90])*200
         self.assertEqual(menu.active_title_buttons(bytes(pixels),width,height),[])
 
+    def test_dialog_fallback_recognizes_only_active_unique_bordered_buttons(self):
+        width,height=854,480
+        pixels=bytearray([32])*(width*height)
+        def button(x,y,w,fill):
+            for row in range(y,y+20):
+                pixels[row*width+x:row*width+x+w] = (bytes(w) if row in (y,y+19)
+                    else b'\0'+bytes([fill])*(w-2)+b'\0')
+        button(273,428,100,43)  # disabled Join Server
+        button(377,428,100,105)
+        button(481,428,100,105)
+        self.assertEqual(menu.active_dialog_buttons(bytes(pixels),width,height),
+                         [(377,428,100,20),(481,428,100,20)])
+        def recognize(args,**kwargs):
+            if args[-1]=='gray:-': return SimpleNamespace(stdout=bytes(pixels))
+            if args[0]=='convert': return SimpleNamespace(stdout=b'prepared')
+            return SimpleNamespace(stdout=next(outputs))
+        outputs=iter([b'Direct Connect\n',b'Add server\n'])
+        with patch.object(menu.subprocess,'run',side_effect=recognize):
+            self.assertEqual(menu.dialog_button_fallback(b'png',('Join Server','Direct Connect'),width,height),
+                             {'Direct Connect':(427,438)})
+        outputs=iter([b'Direct Connect\n',b'Direct Connect\n'])
+        with patch.object(menu.subprocess,'run',side_effect=recognize):
+            self.assertEqual(menu.dialog_button_fallback(b'png',('Direct Connect',),width,height),{})
+        # A broken border must never produce a coordinate, even with exact OCR text.
+        pixels[428*width+377:428*width+477]=bytes([100])*100
+        self.assertNotIn((377,428,100,20),menu.active_dialog_buttons(bytes(pixels),width,height))
+
     def test_menu_driver_targets_only_observed_labels(self):
         for version in ('1.16.4','1.16.5','1.17','1.4.2'):
             labels=[('Multiplayer',(421,202)),('NeverLauncher CI',(215,45)),('Join Server',(180,445))]

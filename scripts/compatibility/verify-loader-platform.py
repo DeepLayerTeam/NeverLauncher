@@ -60,7 +60,8 @@ def main() -> int:
         fail("Свидетельство установки загрузчика не подтверждает состояние «установлен и проверен»")
     resource_required = (os_name == "linux" and loader in ("fabric", "quilt")
                          and isinstance(install.get("minecraftVersion"), str)
-                         and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", install["minecraftVersion"]))
+                         and (re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", install["minecraftVersion"])
+                              or (loader == "fabric" and install["minecraftVersion"] == "1.19")))
     if cert.get("status") != "passed" or resource_required:
         live = load(args.live_join) if args.live_join else {}
         client_port = live.get("serverPort")

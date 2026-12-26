@@ -196,6 +196,63 @@ def title_multiplayer_fallback(png: bytes, width: int, height: int) -> dict[str,
     return {'Multiplayer':matches[0]} if len(matches)==1 else {}
 
 
+
+# Small controls on historical server-list and Direct Connect screens are
+# difficult for sparse full-window OCR. Locate the visible active control by
+# its own borders, then recognize its cropped pixel-font label. Never use a
+# fixed button coordinate or treat a disabled control as an input target.
+DIALOG_BUTTON_LABELS = frozenset(('Direct Connect', 'Join Server', 'Proceed'))
+
+
+def active_dialog_buttons(gray: bytes, width: int, height: int) -> list[tuple[int, int, int, int]]:
+    if len(gray) != width * height or not 640 <= width <= 1280 or not 480 <= height <= 900:
+        return []
+    boxes = []
+    bh = 20
+    for y in range(height - bh + 1):
+        inner = (y + 1) * width
+        for bw in (98, 100, 150, 200):
+            for x in range(width - bw + 1):
+                right = x + bw - 1
+                if (gray[inner+x] > 16 or gray[inner+right] > 16
+                        or gray[inner+x+1] < 75 or gray[inner+right-1] < 75):
+                    continue
+                if any(gray[row*width+x] > 16 or gray[row*width+right] > 16
+                       for row in range(y+1, y+bh-1)):
+                    continue
+                top = gray[y*width+x:y*width+x+bw]
+                bottom = gray[(y+bh-1)*width+x:(y+bh-1)*width+x+bw]
+                if sum(v <= 16 for v in top) < bw-2 or sum(v <= 16 for v in bottom) < bw-2:
+                    continue
+                fill = gray[(y+2)*width+x+10:(y+2)*width+right-9]
+                if fill and sum(fill)/len(fill) >= 75:
+                    boxes.append((x, y, bw, bh))
+                    if len(boxes) > 12:
+                        return []
+    return boxes
+
+
+def dialog_button_fallback(png: bytes, labels: tuple[str, ...], width: int, height: int) -> dict[str, tuple[int, int]]:
+    expected = {label.casefold(): label for label in labels if label in DIALOG_BUTTON_LABELS}
+    if not expected:
+        return {}
+    gray = subprocess.run(['convert','png:-','-colorspace','gray','-depth','8','gray:-'],
+                          input=png,check=True,capture_output=True,timeout=8).stdout
+    matches = collections.defaultdict(set)
+    for x,y,w,h in active_dialog_buttons(gray,width,height):
+        crop = f'{w-20}x{h-4}+{x+10}+{y+2}'
+        prepared = subprocess.run(['convert','png:-','-crop',crop,'+repage',
+                                   '-colorspace','gray','-threshold','65%','-negate',
+                                   '-filter','point','-resize','800%',
+                                   '-bordercolor','white','-border','20','png:-'],
+                                  input=png,check=True,capture_output=True,timeout=8).stdout
+        result = subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','7'],
+                                input=prepared,check=True,capture_output=True,timeout=5).stdout.decode('utf-8','replace')
+        label = expected.get(result.strip().casefold())
+        if label:
+            matches[label].add((x+w//2,y+h//2))
+    return {label:next(iter(points)) for label,points in matches.items() if len(points)==1}
+
 def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int,
                    evidence: Path | None = None) -> dict[str, tuple[int,int]]:
     # The caller runs in a dedicated Xvfb display. Capture the selected game
@@ -223,6 +280,8 @@ def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int
         # Full-window OCR is known to miss the small pixel-font title in
         # actual historical clients. Only recognize an active observed button.
         return title_multiplayer_fallback(png,width,height)
+    if not visible and DIALOG_BUTTON_LABELS.intersection(labels):
+        return dialog_button_fallback(png,labels,width,height)
     return visible
 
 

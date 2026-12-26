@@ -36,7 +36,7 @@ certification_live_start() {
   if [[ "${TARGET_OS:-}" == linux ]]; then
     if [[ "$loader" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
       resource_gate=true
-    elif [[ ( "$loader" == fabric || "$loader" == quilt ) && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18)(\.[0-9]+)?$ ]]; then
+    elif [[ ( ( "$loader" == fabric || "$loader" == quilt ) && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18)(\.[0-9]+)?$ ) || ( "$loader" == fabric && "$MINECRAFT_VERSION" == 1.19 ) ]]; then
       resource_gate=true
       [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( 10#$client_runtime >= 5 && 10#$client_runtime <= 240 )) || return 3
       # Same bounded budget as legacy Vanilla; no acceptance on timeout alone.

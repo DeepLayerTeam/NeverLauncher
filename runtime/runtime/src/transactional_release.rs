@@ -914,6 +914,155 @@ pub async fn rollback(root: &Path, key: &str) -> Result<(), String> {
     }).await.map_err(|e| e.to_string())?
 }
 
+/// Прочитать ПРОВЕРЕННУЮ запись владения установленными файлами для сравнения компонентов Desktop.
+/// Никогда не определять владение сканированием диска и не читать неподписанный список клиента.
+pub fn installed_component_state_0247(manifest:&Manifest,root:&Path,key:&str)->Result<(Option<String>,Vec<String>),String>{
+    verify_manifest_signature(manifest,key)?;
+    if journal(root)?.is_some_and(|j|j.state!="complete"){
+        return Err("Транзакция релиза не завершена: восстановите её перед изменением компонентов".into());
+    }
+    let Some(active)=pointer(root)?.active else {return Ok((None,Vec::new()))};
+    validate_release(&active,key)?;
+    if active.manifest.signature.as_ref().map(|v|(&v.public_key,&v.signature))!=
+       manifest.signature.as_ref().map(|v|(&v.public_key,&v.signature)) {
+        // Другой выпуск: пути по-прежнему принадлежат ПРОВЕРЕННОМУ старому выпуску.
+        return Ok((active.preset,active.installed));
+    }
+    Ok((active.preset,active.installed))
+}
+
+/// Проверяйте предложенный путь управляемого файла, не принимая владение им. Коллизии установленных
+/// файлов обрабатываются транзакционной подготовкой, но UI не должен показывать вводящий в
+/// заблуждение «нулевой объём загрузки» поверх пользовательских файлов.
+pub fn check_unowned_path_0247(root:&Path,relative:&str)->Result<(),String>{
+    let destination=safe_join(root,relative)?;
+    file_ownership::ensure_no_symlinks(root,&destination)?;
+    if destination.exists(){return Err(format!("Конфликт с пользовательским файлом: {relative}"))}
+    Ok(())
+}
+
+// 0.35.9: пользовательские файлы никогда не входили в подписанное управляемое владение. До
+// закрепления их путей новым выпуском игрок может явным действием переместить их в долговечный
+// обнаруживаемый архив. Это не ослабляет проверки перед фиксацией.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerConflict0359 {
+    pub path: String,
+    pub size: u64,
+    pub sha256: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerConflictResult0359 {
+    pub files: Vec<PlayerConflict0359>,
+    pub archive_directory: Option<String>,
+}
+
+fn find_player_conflicts_0359(root:&Path,manifest:&Manifest,key:&str,preset:Option<&str>)->Result<Vec<PlayerConflict0359>,String>{
+    verify_manifest_signature(manifest,key)?;
+    file_ownership::validate_download_targets(manifest)?;
+    let plan=resolved_download_0246::resolve(manifest,preset)?;
+    let active=pointer(root)?.active;
+    if let Some(ref old)=active{validate_release(old,key)?;}
+    let mut files=Vec::new();
+    let mut bytes=0_u64;
+    for f in &plan.files {
+        if active.as_ref().is_some_and(|old|old.installed.contains(&f.path)){continue;}
+        let live=safe_join(root,&f.path)?;
+        file_ownership::ensure_no_symlinks(root,&live)?;
+        match fs::symlink_metadata(&live){
+            Ok(meta)=>{
+                if !meta.is_file() || meta.file_type().is_symlink(){return Err(format!("Конфликт с пользовательским файлом: {}",f.path))}
+                if files.len()>=4096 {return Err("Слишком много конфликтующих пользовательских файлов".into());}
+                bytes=bytes.checked_add(meta.len()).ok_or("Переполнение размера архива конфликтов")?;
+                if bytes>20*1024*1024*1024 {return Err("Архив конфликтующих файлов превышает 20 ГиБ; используйте ручной экспорт".into());}
+                files.push(PlayerConflict0359{path:f.path.clone(),size:meta.len(),sha256:hash(&live)?});
+            },
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>(),
+            Err(e)=>return Err(format!("Не удалось проверить пользовательский файл {}: {e}",f.path)),
+        }
+    }
+    Ok(files)
+}
+
+pub fn preview_player_conflicts_0359(manifest:&Manifest,root:&Path,key:&str,preset:Option<&str>)->Result<PlayerConflictResult0359,String>{
+    let _guard=lock(root)?;
+    let root=root.canonicalize().map_err(|e|e.to_string())?;
+    recover_locked(&root,key)?;
+    Ok(PlayerConflictResult0359{files:find_player_conflicts_0359(&root,manifest,key,preset)?,archive_directory:None})
+}
+
+// Вызывающая сторона обязана подтвердить точный предварительно показанный набор путей и хешей. Надёжный индекс
+// записывается до первого переименования, чтобы прерванное сохранение оставалось обнаружимым. Переименования
+// выполняются в пределах одной файловой системы и никогда не перезаписывают архивы.
+pub fn preserve_player_conflicts_0359(manifest:&Manifest,root:&Path,key:&str,preset:Option<&str>,expected:&[PlayerConflict0359])->Result<PlayerConflictResult0359,String>{
+    let _guard=lock(root)?;
+    let root=root.canonicalize().map_err(|e|e.to_string())?;
+    recover_locked(&root,key)?;
+    let files=find_player_conflicts_0359(&root,manifest,key,preset)?;
+    if files.len()!=expected.len()||files.iter().zip(expected).any(|(a,b)|a.path!=b.path||a.sha256!=b.sha256||a.size!=b.size){
+        return Err("После предварительного просмотра пользовательские файлы изменились; обновите список конфликтов перед сохранением".into());
+    }
+    if files.is_empty(){return Ok(PlayerConflictResult0359{files,archive_directory:None})}
+    let archive=base(&root).join("player-conflicts").join(format!("{:032x}",rand::random::<u128>()));
+    safe_dir(&root,&archive)?;
+    // Сохраните полный неизменяемый список перед переносом любых пользовательских байтов.
+    let index=serde_json::to_vec_pretty(&serde_json::json!({
+        "schemaVersion":"1.0","projectId":&manifest.project_id,"profileId":&manifest.profile_id,
+        "channel":&manifest.channel,"release":&manifest.version,"files":&files
+    })).map_err(|e|e.to_string())?;
+    if index.len()>1024*1024{return Err("Индекс конфликтов пользовательских файлов превышает допустимый размер".into());}
+    let index_path=archive.join("index.json");
+    let mut file=fs::OpenOptions::new().write(true).create_new(true).open(&index_path).map_err(|e|e.to_string())?;
+    file.write_all(&index).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;
+    drop(file);
+    sync_dir(&archive)?;
+    let targets:Vec<_>=files.iter().map(|f|safe_join(&root,&f.path)).collect::<Result<_,_>>()?;
+    platform_fs::preflight_targets(&root,&targets)?;
+    for conflict in &files {
+        let source=safe_join(&root,&conflict.path)?;
+        let dest=safe_join(&archive,&conflict.path)?;
+        file_ownership::ensure_no_symlinks(&root,&source)?;
+        file_ownership::ensure_no_symlinks(&root,&dest)?;
+        if !matches_digest(&source,&conflict.sha256,conflict.size){
+            return Err(format!("Пользовательский файл изменился при сохранении конфликтов: {}; ранее сохранённые файлы находятся в {}",conflict.path,archive.display()));
+        }
+        safe_dir(&root,dest.parent().ok_or("Недопустимый путь архива конфликтов")?)?;
+        if fs::symlink_metadata(&dest).is_ok(){return Err("Каталог назначения архива игрока уже существует".into())}
+        fs::rename(&source,&dest).map_err(|e|format!("Не удалось сохранить пользовательский файл {}: {e}; ранее перемещённые файлы находятся в {}",conflict.path,archive.display()))?;
+        if !matches_digest(&dest,&conflict.sha256,conflict.size){
+            return Err(format!("Архивируемый файл игрока изменился во время сохранения: {}; архив оставлен в {}",conflict.path,archive.display()));
+        }
+        if let Some(parent)=source.parent(){sync_dir(parent)?;}
+        if let Some(parent)=dest.parent(){sync_dir(parent)?;}
+    }
+    Ok(PlayerConflictResult0359{files,archive_directory:Some(archive.to_string_lossy().into_owned())})
+}
+
+/// Внешний Option отличает отсутствие совпадающего активного выпуска от
+/// стандартного выбора установленного выпуска (внутренний None).
+pub fn matching_installed_preset_0247(manifest:&Manifest,root:&Path,key:&str)->Result<Option<Option<String>>,String>{
+    verify_manifest_signature(manifest,key)?;
+    let Some(active)=pointer(root)?.active else {return Ok(None)};
+    validate_release(&active,key)?;
+    let same=active.manifest.signature.as_ref().map(|s|(&s.signature,&s.public_key))==
+        manifest.signature.as_ref().map(|s|(&s.signature,&s.public_key));
+    Ok(if same{Some(active.preset)}else{None})
+}
+
+/// Возвращайте только проверенный целый активный выпуск. Используется миграцией, экспортом и
+/// синхронизацией UI отката. Сохранённые предпочтения Desktop не определяют установленный
+/// выбор, а указатель выпуска без подписи недостоверен.
+pub fn verified_active_selection_02410(root:&Path,key:&str)->Result<Option<(Manifest,Option<String>)>,String>{
+    let _guard=lock(root)?;
+    let root=root.canonicalize().map_err(|e|e.to_string())?;
+    recover_locked(&root,key)?;
+    let Some(active)=pointer(&root)?.active else{return Ok(None)};
+    validate_release(&active,key)?;
+    if !verify_installed(&root,&active)? {return Err("В активном релизе есть повреждённые файлы; восстановите их перед экспортом или миграцией".into())}
+    Ok(Some((active.manifest,active.preset)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1612,153 +1761,4 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-}
-
-/// Прочитать ПРОВЕРЕННУЮ запись владения установленными файлами для сравнения компонентов Desktop.
-/// Никогда не определять владение сканированием диска и не читать неподписанный список клиента.
-pub fn installed_component_state_0247(manifest:&Manifest,root:&Path,key:&str)->Result<(Option<String>,Vec<String>),String>{
-    verify_manifest_signature(manifest,key)?;
-    if journal(root)?.is_some_and(|j|j.state!="complete"){
-        return Err("Транзакция релиза не завершена: восстановите её перед изменением компонентов".into());
-    }
-    let Some(active)=pointer(root)?.active else {return Ok((None,Vec::new()))};
-    validate_release(&active,key)?;
-    if active.manifest.signature.as_ref().map(|v|(&v.public_key,&v.signature))!=
-       manifest.signature.as_ref().map(|v|(&v.public_key,&v.signature)) {
-        // Другой выпуск: пути по-прежнему принадлежат ПРОВЕРЕННОМУ старому выпуску.
-        return Ok((active.preset,active.installed));
-    }
-    Ok((active.preset,active.installed))
-}
-
-/// Проверяйте предложенный путь управляемого файла, не принимая владение им. Коллизии установленных
-/// файлов обрабатываются транзакционной подготовкой, но UI не должен показывать вводящий в
-/// заблуждение «нулевой объём загрузки» поверх пользовательских файлов.
-pub fn check_unowned_path_0247(root:&Path,relative:&str)->Result<(),String>{
-    let destination=safe_join(root,relative)?;
-    file_ownership::ensure_no_symlinks(root,&destination)?;
-    if destination.exists(){return Err(format!("Конфликт с пользовательским файлом: {relative}"))}
-    Ok(())
-}
-
-// 0.35.9: пользовательские файлы никогда не входили в подписанное управляемое владение. До
-// закрепления их путей новым выпуском игрок может явным действием переместить их в долговечный
-// обнаруживаемый архив. Это не ослабляет проверки перед фиксацией.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlayerConflict0359 {
-    pub path: String,
-    pub size: u64,
-    pub sha256: String,
-}
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlayerConflictResult0359 {
-    pub files: Vec<PlayerConflict0359>,
-    pub archive_directory: Option<String>,
-}
-
-fn find_player_conflicts_0359(root:&Path,manifest:&Manifest,key:&str,preset:Option<&str>)->Result<Vec<PlayerConflict0359>,String>{
-    verify_manifest_signature(manifest,key)?;
-    file_ownership::validate_download_targets(manifest)?;
-    let plan=resolved_download_0246::resolve(manifest,preset)?;
-    let active=pointer(root)?.active;
-    if let Some(ref old)=active{validate_release(old,key)?;}
-    let mut files=Vec::new();
-    let mut bytes=0_u64;
-    for f in &plan.files {
-        if active.as_ref().is_some_and(|old|old.installed.contains(&f.path)){continue;}
-        let live=safe_join(root,&f.path)?;
-        file_ownership::ensure_no_symlinks(root,&live)?;
-        match fs::symlink_metadata(&live){
-            Ok(meta)=>{
-                if !meta.is_file() || meta.file_type().is_symlink(){return Err(format!("Конфликт с пользовательским файлом: {}",f.path))}
-                if files.len()>=4096 {return Err("Слишком много конфликтующих пользовательских файлов".into());}
-                bytes=bytes.checked_add(meta.len()).ok_or("Переполнение размера архива конфликтов")?;
-                if bytes>20*1024*1024*1024 {return Err("Архив конфликтующих файлов превышает 20 ГиБ; используйте ручной экспорт".into());}
-                files.push(PlayerConflict0359{path:f.path.clone(),size:meta.len(),sha256:hash(&live)?});
-            },
-            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>(),
-            Err(e)=>return Err(format!("Не удалось проверить пользовательский файл {}: {e}",f.path)),
-        }
-    }
-    Ok(files)
-}
-
-pub fn preview_player_conflicts_0359(manifest:&Manifest,root:&Path,key:&str,preset:Option<&str>)->Result<PlayerConflictResult0359,String>{
-    let _guard=lock(root)?;
-    let root=root.canonicalize().map_err(|e|e.to_string())?;
-    recover_locked(&root,key)?;
-    Ok(PlayerConflictResult0359{files:find_player_conflicts_0359(&root,manifest,key,preset)?,archive_directory:None})
-}
-
-// Вызывающая сторона обязана подтвердить точный предварительно показанный набор путей и хешей. Надёжный индекс
-// записывается до первого переименования, чтобы прерванное сохранение оставалось обнаружимым. Переименования
-// выполняются в пределах одной файловой системы и никогда не перезаписывают архивы.
-pub fn preserve_player_conflicts_0359(manifest:&Manifest,root:&Path,key:&str,preset:Option<&str>,expected:&[PlayerConflict0359])->Result<PlayerConflictResult0359,String>{
-    let _guard=lock(root)?;
-    let root=root.canonicalize().map_err(|e|e.to_string())?;
-    recover_locked(&root,key)?;
-    let files=find_player_conflicts_0359(&root,manifest,key,preset)?;
-    if files.len()!=expected.len()||files.iter().zip(expected).any(|(a,b)|a.path!=b.path||a.sha256!=b.sha256||a.size!=b.size){
-        return Err("После предварительного просмотра пользовательские файлы изменились; обновите список конфликтов перед сохранением".into());
-    }
-    if files.is_empty(){return Ok(PlayerConflictResult0359{files,archive_directory:None})}
-    let archive=base(&root).join("player-conflicts").join(format!("{:032x}",rand::random::<u128>()));
-    safe_dir(&root,&archive)?;
-    // Сохраните полный неизменяемый список перед переносом любых пользовательских байтов.
-    let index=serde_json::to_vec_pretty(&serde_json::json!({
-        "schemaVersion":"1.0","projectId":&manifest.project_id,"profileId":&manifest.profile_id,
-        "channel":&manifest.channel,"release":&manifest.version,"files":&files
-    })).map_err(|e|e.to_string())?;
-    if index.len()>1024*1024{return Err("Индекс конфликтов пользовательских файлов превышает допустимый размер".into());}
-    let index_path=archive.join("index.json");
-    let mut file=fs::OpenOptions::new().write(true).create_new(true).open(&index_path).map_err(|e|e.to_string())?;
-    file.write_all(&index).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;
-    drop(file);
-    sync_dir(&archive)?;
-    let targets:Vec<_>=files.iter().map(|f|safe_join(&root,&f.path)).collect::<Result<_,_>>()?;
-    platform_fs::preflight_targets(&root,&targets)?;
-    for conflict in &files {
-        let source=safe_join(&root,&conflict.path)?;
-        let dest=safe_join(&archive,&conflict.path)?;
-        file_ownership::ensure_no_symlinks(&root,&source)?;
-        file_ownership::ensure_no_symlinks(&root,&dest)?;
-        if !matches_digest(&source,&conflict.sha256,conflict.size){
-            return Err(format!("Пользовательский файл изменился при сохранении конфликтов: {}; ранее сохранённые файлы находятся в {}",conflict.path,archive.display()));
-        }
-        safe_dir(&root,dest.parent().ok_or("Недопустимый путь архива конфликтов")?)?;
-        if fs::symlink_metadata(&dest).is_ok(){return Err("Каталог назначения архива игрока уже существует".into())}
-        fs::rename(&source,&dest).map_err(|e|format!("Не удалось сохранить пользовательский файл {}: {e}; ранее перемещённые файлы находятся в {}",conflict.path,archive.display()))?;
-        if !matches_digest(&dest,&conflict.sha256,conflict.size){
-            return Err(format!("Архивируемый файл игрока изменился во время сохранения: {}; архив оставлен в {}",conflict.path,archive.display()));
-        }
-        if let Some(parent)=source.parent(){sync_dir(parent)?;}
-        if let Some(parent)=dest.parent(){sync_dir(parent)?;}
-    }
-    Ok(PlayerConflictResult0359{files,archive_directory:Some(archive.to_string_lossy().into_owned())})
-}
-
-/// Внешний Option отличает отсутствие совпадающего активного выпуска от
-/// стандартного выбора установленного выпуска (внутренний None).
-pub fn matching_installed_preset_0247(manifest:&Manifest,root:&Path,key:&str)->Result<Option<Option<String>>,String>{
-    verify_manifest_signature(manifest,key)?;
-    let Some(active)=pointer(root)?.active else {return Ok(None)};
-    validate_release(&active,key)?;
-    let same=active.manifest.signature.as_ref().map(|s|(&s.signature,&s.public_key))==
-        manifest.signature.as_ref().map(|s|(&s.signature,&s.public_key));
-    Ok(if same{Some(active.preset)}else{None})
-}
-
-/// Возвращайте только проверенный целый активный выпуск. Используется миграцией, экспортом и
-/// синхронизацией UI отката. Сохранённые предпочтения Desktop не определяют установленный
-/// выбор, а указатель выпуска без подписи недостоверен.
-pub fn verified_active_selection_02410(root:&Path,key:&str)->Result<Option<(Manifest,Option<String>)>,String>{
-    let _guard=lock(root)?;
-    let root=root.canonicalize().map_err(|e|e.to_string())?;
-    recover_locked(&root,key)?;
-    let Some(active)=pointer(&root)?.active else{return Ok(None)};
-    validate_release(&active,key)?;
-    if !verify_installed(&root,&active)? {return Err("В активном релизе есть повреждённые файлы; восстановите их перед экспортом или миграцией".into())}
-    Ok(Some((active.manifest,active.preset)))
 }
