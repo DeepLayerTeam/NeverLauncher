@@ -230,7 +230,7 @@ class LiveJoinNegativeTests(unittest.TestCase):
                     logPath=f"/tmp/logs/runtime-vanilla-certification-{args.minecraft}-1700000000.log")
         args.profile = args.minecraft
         put(runtime / 'vanilla-certification.json', cert)
-        proxy = {'schemaVersion':'1.0', 'status':'released', 'minecraftVersion':args.minecraft,
+        proxy = {'schemaVersion':'1.0', 'status':'released', 'minecraftVersion':args.minecraft, 'profileId':args.profile,
                  'atlasReady':True, 'backendConnected':True, 'listenHost':'127.0.0.1',
                  'backendHost':'127.0.0.1', 'listenPort':4444, 'backendPort':3334}
         put(runtime / 'resource-ready-proxy.json', proxy)
@@ -243,6 +243,31 @@ class LiveJoinNegativeTests(unittest.TestCase):
         self.assertEqual(live['serverPort'], 3333)
         self.assertEqual(live['clientConnectPort'], 4444)
         self.assertEqual(live['resourceGateSha256'], gate.file_sha256(runtime / 'resource-ready-proxy.json'))
+
+    def test_modded_proxy_requires_exact_profile_and_live_witness(self):
+        runtime, args = self.construct_fake_negative_fixture()
+        cert_path = runtime / 'fabric-certification.json'
+        cert = gate.read_json(cert_path)
+        cert.update(matchingServerPort=4444, status='inconclusive', timedOut=True, success=False)
+        put(cert_path, cert)
+        proxy = {'schemaVersion':'1.0', 'status':'released', 'minecraftVersion':args.minecraft,
+                 'profileId':'wrong-profile', 'atlasReady':True, 'backendConnected':True,
+                 'listenHost':'127.0.0.1', 'backendHost':'127.0.0.1', 'listenPort':4444, 'backendPort':3333}
+        p = runtime / 'resource-ready-proxy.json'
+        put(p, proxy)
+        with self.assertRaisesRegex(RuntimeError, 'барьера ресурсов'):
+            gate.verify(args)
+        proxy['profileId'] = args.profile
+        put(p, proxy)
+        self.assertEqual(gate.verify(args), 0)
+        live = gate.read_json(runtime / 'live-join.json')
+        self.assertEqual(live['clientConnectPort'], 4444)
+        self.assertEqual(live['resourceGateSha256'], gate.file_sha256(p))
+        (runtime / 'live-join.json').unlink()
+        cert.update(status='failed', timedOut=False, exitCode=255)
+        put(cert_path, cert)
+        with self.assertRaisesRegex(RuntimeError, 'не был направлен'):
+            gate.verify(args)
 
     def test_failed_probe_rejected_even_with_online_witness(self):
         runtime, args = self.construct_fake_negative_fixture()

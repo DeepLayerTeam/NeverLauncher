@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -62,6 +63,39 @@ class LoaderPlatformVerifierTests(unittest.TestCase):
         proc, _ = self.run_case(native_path="natives/windows/x86_64/lwjgl.dll")
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("посторонний путь к нативной библиотеке", proc.stderr)
+
+    def test_old_fabric_proxy_requires_hash_bound_profile_and_ports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            install = {"status":"installed-and-verified", "loader":"fabric", "minecraftVersion":"1.14.3", "loaderVersion":"0.20.1",
+                       "vanilla":{"status":"installed-and-verified", "targets":[{"os":"linux","arch":"x86_64"}],
+                                  "files":[{"kind":"native","path":"natives/linux/x86_64/liblwjgl.so","size":12,"sha256":"a"*64}]}}
+            cert = {"status":"inconclusive","timedOut":True,"success":False,"requiredJavaMajor":8,"detectedJavaMajor":8,
+                    "minecraftVersion":"fabric-loader-0.20.1-1.14.3","matchingServer":"127.0.0.1","matchingServerPort":4444,
+                    "nativesDirectory":"/tmp/natives/linux/x86_64","classpathEntries":42,"mainClass":"net.fabricmc.loader.impl.launch.knot.KnotClient"}
+            live = {"schema":"launcher.compatibility-live-join/0.52.4","status":"passed","loader":"fabric","loaderVersion":"0.20.1",
+                    "minecraftVersion":"1.14.3","profileId":cert["minecraftVersion"],"javaMajor":8,"serverPort":3333,"clientConnectPort":4444,
+                    "playerJoined":True,"playerOnlineViaRcon":True,"worldTicksAdvanced":True}
+            proxy = {"schemaVersion":"1.0","status":"released","minecraftVersion":"1.14.3","profileId":cert["minecraftVersion"],
+                     "atlasReady":True,"backendConnected":True,"listenHost":"127.0.0.1","backendHost":"127.0.0.1","listenPort":4444,"backendPort":3333}
+            def put(name, value):
+                path=root/name; path.write_text(json.dumps(value),encoding="utf-8"); return hashlib.sha256(path.read_bytes()).hexdigest()
+            put("install.json",install)
+            live["clientCertificationSha256"]=put("cert.json",cert)
+            live["resourceGateSha256"]=put("resource-ready-proxy.json",proxy)
+            put("live-join.json",live)
+            def run():
+                return subprocess.run(["python3",str(TOOL),"--install",str(root/"install.json"),"--certification",str(root/"cert.json"),
+                    "--live-join",str(root/"live-join.json"),"--loader","fabric","--os","linux","--arch","x86_64","--output",str(root/"out.json")],capture_output=True,text=True)
+            proc=run(); self.assertEqual(proc.returncode,0,proc.stderr)
+            proxy["profileId"]="wrong-profile"
+            live["resourceGateSha256"]=put("resource-ready-proxy.json",proxy); put("live-join.json",live)
+            self.assertNotEqual(run().returncode,0)
+            proxy["profileId"]=cert["minecraftVersion"]
+            live["resourceGateSha256"]=put("resource-ready-proxy.json",proxy); put("live-join.json",live)
+            cert["status"]="failed"; cert["timedOut"]=False
+            live["clientCertificationSha256"]=put("cert.json",cert); put("live-join.json",live)
+            self.assertNotEqual(run().returncode,0)
 
     def test_rejects_runtime_native_directory_mismatch(self):
         proc, _ = self.run_case(runtime_dir="C:/work/client/natives/windows/x86_64")

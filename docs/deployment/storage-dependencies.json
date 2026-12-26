@@ -14168,11 +14168,11 @@
         {
           "category": "postgresql-sql-dialect",
           "line": 32,
-          "evidence": "local loader=\"$1\" resolved=\"$2\" cli=\"$3\" profile_root=\"$4\""
+          "evidence": "local loader=\"$1\" resolved=\"$2\" cli=\"$3\" profile_root=\"$4\" profile_id=\"${5:-$MINECRAFT_VERSION}\""
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 105,
+          "line": 118,
           "evidence": "local loader=\"$1\" resolved=\"$2\" profile=\"$3\""
         }
       ]

@@ -274,7 +274,9 @@ def verify(args):
     proxy_path = runtime / 'resource-ready-proxy.json'
     if proxy_path.exists():
         proxy = read_json(proxy_path)
-        require(args.loader == 'vanilla' and proxy.get('minecraftVersion') == args.minecraft
+        require(args.loader in ('vanilla', 'fabric', 'quilt')
+                and proxy.get('minecraftVersion') == args.minecraft
+                and proxy.get('profileId') == args.profile
                 and proxy.get('schemaVersion') == '1.0' and proxy.get('status') == 'released'
                 and proxy.get('atlasReady') is True and proxy.get('backendConnected') is True
                 and proxy.get('backendHost') == proxy.get('listenHost') == '127.0.0.1'

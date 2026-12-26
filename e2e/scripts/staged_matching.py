@@ -36,10 +36,6 @@ JOIN = re.compile(
 LOADER_MARKER = {
     "fabric": re.compile(r"(?i)Fabric Loader[^\n]{0,130}"),
     "quilt": re.compile(r"(?i)Quilt Loader[^\n]{0,130}"),
-    "forge": re.compile(
-        r"(?i)(?:MinecraftForge|Forge Mod Loader|Forge version)[^\n]{0,130}"
-    ),
-    "neoforge": re.compile(r"(?i)(?:NeoForge|NeoForged)[^\n]{0,130}"),
 }
 BRIDGE_READY = re.compile(
     r"(?im)Launcher[^\n]{0,130}(?:Server\s*Bridge|Bridge)[^\n]{0,130}(?:ready|enabled|started)"
@@ -98,6 +94,35 @@ def safe_bundle_extract(bundle, directory):
                 shutil.copyfileobj(src, dst, 1024 * 1024)
 
 
+# Only actual initialization/loading messages, not class names, dependency paths,
+# download logs or version-check results. FML 1.7.10 has its own version.
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+FORGE_START = {
+    "forge": re.compile(r"(?:^|\]:\s*)(?:MinecraftForge v(?P<initialized>[0-9][0-9A-Za-z._+-]*) Initialized|Forge mod loading, version (?P<loading>[0-9][0-9A-Za-z._+-]*), for MC (?P<mc>[^\s,]+)(?: with MCP [^\s]+)?)[ \t]*$", re.MULTILINE),
+    "neoforge": re.compile(r"(?:^|\]:\s*)(?:NeoForge v(?P<initialized>[0-9][0-9A-Za-z._+-]*) Initialized|NeoForge mod loading, version (?P<loading>[0-9][0-9A-Za-z._+-]*), for MC (?P<mc>[^\s,]+)(?: with MCP [^\s]+)?)[ \t]*$", re.MULTILINE),
+}
+FML_START = re.compile(r"(?:^|\]:\s*)Forge Mod Loader version ([0-9][0-9A-Za-z._+-]*) for Minecraft ([^\s,]+) loading[ \t]*$", re.MULTILINE)
+
+
+def forge_version_matches(log, minecraft, loader, version):
+    if not version:
+        return False
+    # Older pinned Maven coordinates include the Minecraft release, whereas
+    # the actual game logs only the Forge/NeoForge version. Strip exactly
+    # the known Minecraft affix, never an arbitrary version prefix/suffix.
+    expected = version.removeprefix(minecraft + "-").removesuffix("-" + minecraft)
+    clean = ANSI_ESCAPE.sub("", log).replace("\r", "")
+    markers = list(FORGE_START[loader].finditer(clean))
+    if markers:
+        return all((m.group("initialized") or m.group("loading")) == expected
+                   and (m.group("mc") is None or m.group("mc") == minecraft)
+                   for m in markers)
+    if loader == "forge":
+        markers = list(FML_START.finditer(clean))
+        return bool(markers) and all(m.group(1) == expected and m.group(2) == minecraft for m in markers)
+    return False
+
+
 def verify_matching_server(
     log, minecraft, loader, loader_version="", requires_bridge=False, bridge_version=""
 ):
@@ -113,7 +138,10 @@ def verify_matching_server(
         raise RuntimeError("Сервер ещё не завершил подготовку мира")
     if loader not in ("vanilla", "fabric", "quilt", "forge", "neoforge"):
         raise RuntimeError("Неподдерживаемый загрузчик Minecraft в подготовленном пакете")
-    if loader != "vanilla":
+    if loader in FORGE_START:
+        if not forge_version_matches(log, minecraft, loader, loader_version):
+            raise RuntimeError("Загрузчик или версия сервера не подтверждены реальным журналом запуска")
+    elif loader != "vanilla":
         match = LOADER_MARKER[loader].search(log)
         if (
             not match

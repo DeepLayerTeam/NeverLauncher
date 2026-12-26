@@ -199,12 +199,12 @@ def verify_runtime_bytes(target, result_path: Path):
         # same server that RCON observed. Never accept a direct connection as a substitute
         # for the mandatory resource gate on the affected Linux versions.
         client_port = live.get('serverPort')
-        proxy_required = (loader == 'vanilla' and target['os'] == 'linux' and
-                          re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft']))
+        proxy_required = (target['os'] == 'linux' and ((loader == 'vanilla' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and re.fullmatch(r'1\.(14|15|16|17|18)(\.\d+)?', target['minecraft']))))
         proxy_path = runtime / 'resource-ready-proxy.json'
         if proxy_required or live.get('resourceGateSha256') is not None or proxy_path.exists():
             proxy = read_json(proxy_path)
-            require(loader == 'vanilla' and proxy.get('schemaVersion') == '1.0' and
+            require(loader in ('vanilla', 'fabric', 'quilt') and proxy.get('schemaVersion') == '1.0' and
+                    proxy.get('profileId') == cert.get('minecraftVersion') and
                     proxy.get('minecraftVersion') == target['minecraft'] and
                     proxy.get('status') == 'released' and proxy.get('atlasReady') is True and
                     proxy.get('backendConnected') is True and

@@ -29,9 +29,22 @@ certification_live_cleanup() {
 }
 
 certification_live_start() {
-  local loader="$1" resolved="$2" cli="$3" profile_root="$4"
+  local loader="$1" resolved="$2" cli="$3" profile_root="$4" profile_id="${5:-$MINECRAFT_VERSION}"
   local root="$ROOT/e2e/runtime"
   local client_runtime="${LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS:-120}"
+  local resource_gate=false
+  if [[ "${TARGET_OS:-}" == linux ]]; then
+    if [[ "$loader" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
+      resource_gate=true
+    elif [[ ( "$loader" == fabric || "$loader" == quilt ) && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18)(\.[0-9]+)?$ ]]; then
+      resource_gate=true
+      [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( 10#$client_runtime >= 5 && 10#$client_runtime <= 240 )) || return 3
+      # Same bounded budget as legacy Vanilla; no acceptance on timeout alone.
+      MAX_RUNTIME_SECONDS=240
+      client_runtime=240
+      export LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS="$client_runtime"
+    fi
+  fi
   [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( 10#$client_runtime >= 5 && 10#$client_runtime <= 240 )) || return 3
   local -a args=(serve --runtime "$root" --target "$TARGET_ID" --minecraft "$MINECRAFT_VERSION"
     --loader "$loader" --loader-version "$resolved" --java "$JAVA_BIN" --cli "$cli"
@@ -69,14 +82,14 @@ PY
 )" || return 3
   # The loopback proxy forwards actual game traffic only after the block atlas is ready.
   # Its endpoint is bound to the original server by live_join.verify; RCON still observes that server.
-  if [[ "$loader" == vanilla && "${TARGET_OS:-}" == linux && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
+  if [[ "$resource_gate" == true ]]; then
     [[ ! -e "$root/resource-ready-proxy.port" && ! -e "$root/resource-ready-proxy.json" ]] || return 3
     # The game runtime may spend the full certification interval loading assets
     # on a CPU-only GitHub runner. Keep the proxy alive through that interval;
     # it still forwards only a *real* client connection after a real atlas marker.
     local proxy_timeout=$((10#$client_runtime + 30))
     python3 "$ROOT/e2e/scripts/vanilla-1171-resource-ready-proxy.py" \
-      --minecraft "$MINECRAFT_VERSION" --backend-port "$LIVE_JOIN_SERVER_PORT" \
+      --minecraft "$MINECRAFT_VERSION" --profile "$profile_id" --backend-port "$LIVE_JOIN_SERVER_PORT" \
       --logs "$profile_root/logs" --port-file "$root/resource-ready-proxy.port" \
       --evidence "$root/resource-ready-proxy.json" --timeout "$proxy_timeout" > "$root/resource-ready-proxy.log" 2>&1 &
     LIVE_JOIN_PROXY_PID=$!

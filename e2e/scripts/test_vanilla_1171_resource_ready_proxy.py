@@ -21,7 +21,10 @@ class ResourceReadyProxyTests(unittest.TestCase):
     def test_waits_until_atlas_ready_119(self):
         self.assert_gate_forwards_after_atlas('1.19')
 
-    def assert_gate_forwards_after_atlas(self, version):
+    def test_modded_waits_for_exact_profile_and_final_atlas(self):
+        self.assert_gate_forwards_after_atlas('1.18.2', profile='quilt-loader-0.30.2-1.18.2')
+
+    def assert_gate_forwards_after_atlas(self, version, profile=None):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             logs = root / "logs"
@@ -49,6 +52,7 @@ class ResourceReadyProxyTests(unittest.TestCase):
                     sys.executable,
                     str(SCRIPT),
                     "--minecraft", version,
+                    "--profile", profile or version,
                     "--backend-port",
                     str(backend.getsockname()[1]),
                     "--logs",
@@ -74,19 +78,30 @@ class ResourceReadyProxyTests(unittest.TestCase):
                     with self.assertRaises(socket.timeout):
                         client.recv(1)
                     self.assertFalse(bytes_received)
-                    cert_log = logs / f"runtime-vanilla-certification-{version}-123.log"
+                    if profile:
+                        (logs / f"runtime-vanilla-certification-{version}-123.log").write_text(
+                            "Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas\nCreated: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas\n")
+                        with self.assertRaises(socket.timeout):
+                            client.recv(1)
+                    cert_log = logs / f"runtime-vanilla-certification-{profile or version}-123.log"
                     cert_log.write_text("Reloading ResourceManager: Default\n")
                     with self.assertRaises(socket.timeout):
                         client.recv(1)
                     cert_log.write_text(
                         "Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas\n"
                     )
+                    if profile:
+                        with self.assertRaises(socket.timeout):
+                            client.recv(1)
+                        with cert_log.open('a') as f:
+                            f.write("Created: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas\n")
                     client.settimeout(3)
                     self.assertEqual(client.recv(128), b"actual handshake bytes")
                 self.assertEqual(bytes_received, [b"actual handshake bytes"])
                 evidence = json.loads((root / "evidence.json").read_text())
                 self.assertEqual(evidence["status"], "released")
                 self.assertEqual(evidence["minecraftVersion"], version)
+                self.assertEqual(evidence["profileId"], profile or version)
                 self.assertTrue(evidence["atlasReady"])
                 self.assertTrue(evidence["backendConnected"])
             finally:

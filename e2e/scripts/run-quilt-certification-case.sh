@@ -119,7 +119,7 @@ MAIN_CLASS="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],enco
 [[ -n "$PROFILE_ID" && -n "$RESOLVED_LOADER" && -n "$MAIN_CLASS" ]] || { echo "[quilt-cert] неполные свидетельства профиля Quilt" >&2; exit 1; }
 case "$RESOLVED_LOADER" in latest|latest-stable|stable|recommended) echo "[quilt-cert] изменяемое значение выбора загрузчика попало в определённую версию" >&2; exit 1 ;; esac
 
-certification_live_start quilt "$RESOLVED_LOADER" "$NL_BIN" "$RUNTIME_DIR/materialized-client"
+certification_live_start quilt "$RESOLVED_LOADER" "$NL_BIN" "$RUNTIME_DIR/materialized-client" "$PROFILE_ID"
 
 printf '[quilt-cert] Запуск реального профиля клиента Quilt %s на Java %s\n' "$PROFILE_ID" "$JAVA_MAJOR"
 export LAUNCHER_RESOLUTION_WIDTH=854

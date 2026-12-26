@@ -58,10 +58,31 @@ def main() -> int:
         or install.get("loader") != loader
     ):
         fail("Свидетельство установки загрузчика не подтверждает состояние «установлен и проверен»")
-    if cert.get("status") != "passed":
+    resource_required = (os_name == "linux" and loader in ("fabric", "quilt")
+                         and isinstance(install.get("minecraftVersion"), str)
+                         and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", install["minecraftVersion"]))
+    if cert.get("status") != "passed" or resource_required:
         live = load(args.live_join) if args.live_join else {}
+        client_port = live.get("serverPort")
+        if resource_required:
+            if not args.live_join:
+                fail("Отсутствует свидетельство барьера ресурсов")
+            proxy_path = args.live_join.parent / "resource-ready-proxy.json"
+            proxy = load(proxy_path)
+            if not (proxy.get("schemaVersion") == "1.0" and proxy.get("status") == "released"
+                    and proxy.get("profileId") == cert.get("minecraftVersion")
+                    and proxy.get("minecraftVersion") == install.get("minecraftVersion")
+                    and proxy.get("atlasReady") is True and proxy.get("backendConnected") is True
+                    and proxy.get("listenHost") == proxy.get("backendHost") == "127.0.0.1"
+                    and proxy.get("backendPort") == live.get("serverPort")
+                    and type(proxy.get("listenPort")) is int and 1 <= proxy["listenPort"] <= 65535
+                    and proxy["listenPort"] != proxy.get("backendPort")
+                    and proxy["listenPort"] == live.get("clientConnectPort")
+                    and live.get("resourceGateSha256") == hashlib.sha256(proxy_path.read_bytes()).hexdigest()):
+                fail("Недействительное свидетельство барьера ресурсов")
+            client_port = proxy["listenPort"]
         if not (
-            cert.get("status") == "inconclusive"
+            cert.get("status") in ("passed", "inconclusive")
             and (cert.get("success") is True or cert.get("timedOut") is True)
             and live.get("schema") == "launcher.compatibility-live-join/0.52.4"
             and live.get("status") == "passed"
@@ -72,7 +93,7 @@ def main() -> int:
             and live.get("javaMajor") == cert.get("detectedJavaMajor")
             and cert.get("requiredJavaMajor") == cert.get("detectedJavaMajor")
             and cert.get("matchingServer") == "127.0.0.1"
-            and live.get("serverPort") == cert.get("matchingServerPort")
+            and client_port == cert.get("matchingServerPort")
             and live.get("playerJoined") is True
             and live.get("playerOnlineViaRcon") is True
             and live.get("worldTicksAdvanced") is True

@@ -23,6 +23,10 @@ import time
 ATLAS_READY = re.compile(
     rb"Created:\s*\d+x\d+(?:x\d+)?\s+(?:minecraft:textures/atlas/blocks\.png-atlas|textures-atlas)\b"
 )
+FINAL_ATLAS_READY = re.compile(
+    rb"Created:\s*\d+x\d+(?:x\d+)?\s+(?:minecraft:textures/atlas/mob_effects\.png-atlas|textures/mob_effect-atlas)\b"
+)
+PROFILE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}\Z")
 MAX_READ_BYTES = 256 * 1024
 
 
@@ -40,16 +44,21 @@ def write_atomic(path: Path, data: str) -> None:
             os.unlink(tmp)
 
 
-def atlas_ready(logs: Path, minecraft: str = "1.17.1") -> bool:
+def atlas_ready(logs: Path, minecraft: str = "1.17.1", profile: str | None = None) -> bool:
+    profile = profile or minecraft
+    if not PROFILE_ID.fullmatch(profile):
+        return False
     if not logs.is_dir() or logs.is_symlink():
         return False
     # Проверяйте только журналы, созданные под этим изолированным корнем сертификации.
-    for path in logs.glob(f"runtime-vanilla-certification-{minecraft}-*.log"):
-        if path.is_symlink() or not path.is_file():
+    for path in logs.glob(f"runtime-vanilla-certification-{profile}-*.log"):
+        if (not re.fullmatch(r"runtime-vanilla-certification-" + re.escape(profile) + r"-\d+\.log", path.name)
+                or path.is_symlink() or not path.is_file()):
             continue
         with path.open("rb") as stream:
             stream.seek(max(0, path.stat().st_size - MAX_READ_BYTES))
-            if ATLAS_READY.search(stream.read(MAX_READ_BYTES)):
+            data = stream.read(MAX_READ_BYTES)
+            if ATLAS_READY.search(data) and (profile == minecraft or FINAL_ATLAS_READY.search(data)):
                 return True
     return False
 
@@ -59,7 +68,11 @@ def serve(args: argparse.Namespace) -> None:
         raise ValueError("Unsupported resource gate version")
     if not (1 <= args.backend_port <= 65535) or not (0 <= args.listen_port <= 65535):
         raise ValueError("Недопустимый порт")
+    profile = args.profile or args.minecraft
+    if not PROFILE_ID.fullmatch(profile):
+        raise ValueError("Invalid exact certification profile")
     evidence = {
+        "profileId": profile,
         "schemaVersion": "1.0",
         "status": "failed",
         "backendHost": "127.0.0.1",
@@ -125,7 +138,7 @@ def serve(args: argparse.Namespace) -> None:
         write_atomic(args.port_file, str(evidence['listenPort']) + '\n')
         try:
             while time.monotonic() < deadline:
-                if not ready.is_set() and atlas_ready(args.logs, args.minecraft):
+                if not ready.is_set() and atlas_ready(args.logs, args.minecraft, profile):
                     with lock:
                         evidence['atlasReady'] = True
                         report()
@@ -158,6 +171,7 @@ def serve(args: argparse.Namespace) -> None:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--minecraft", default="1.17.1")
+    p.add_argument("--profile", help="Exact installed Runtime profile ID; defaults to Minecraft version")
     p.add_argument("--listen-port", type=int, default=0)
     p.add_argument("--backend-port", type=int, required=True)
     p.add_argument("--logs", type=Path, required=True)

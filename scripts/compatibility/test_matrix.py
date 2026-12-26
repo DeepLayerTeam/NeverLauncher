@@ -65,7 +65,7 @@ class MatrixToolTests(unittest.TestCase):
             files.extend(["live-join.json", "live-server-ready.json",
                           "live-server-witness.json", "live-server-stopped.json", "matching-server.log",
                           "live-server-execution.log"])
-            if target["loader"] == "vanilla" and target["os"] == "linux" and re.fullmatch(r"1\.(14|15|16|17|18|19)(\.\d+)?", target["minecraft"]):
+            if target["os"] == "linux" and ((target["loader"] == "vanilla" and re.fullmatch(r"1\.(14|15|16|17|18|19)(\.\d+)?", target["minecraft"])) or (target["loader"] in ("fabric", "quilt") and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", target["minecraft"]))):
                 files.append("resource-ready-proxy.json")
             if target.get("matchingServer") is True:
                 checks.update(
@@ -1244,6 +1244,17 @@ class MatrixToolTests(unittest.TestCase):
             doc = self.target_doc()
             def mutate(target: dict, result: dict) -> None:
                 if target["id"] == "vanilla-1.19-linux-x64":
+                    result["evidence"]["files"].remove("resource-ready-proxy.json")
+            proc = self.aggregate(path, doc, mutate)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("Неполный набор файлов доказательств", proc.stderr)
+
+    def test_modded_118_requires_resource_gate_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            doc = self.target_doc()
+            def mutate(target: dict, result: dict) -> None:
+                if target["id"] == "quilt-1.18.2-linux-x64":
                     result["evidence"]["files"].remove("resource-ready-proxy.json")
             proc = self.aggregate(path, doc, mutate)
             self.assertNotEqual(proc.returncode, 0)

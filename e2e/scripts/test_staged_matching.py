@@ -91,6 +91,29 @@ class MatchingValidationTests(unittest.TestCase):
                 "0.34.4",
             )
 
+    def test_forge_startup_evidence_from_real_ci_formats(self):
+        cases = (
+            ("forge", "1.7.10", "10.13.4.1614-1.7.10", "[11:07:56] [main/INFO] [FML]: Forge Mod Loader version 7.99.40.1614 for Minecraft 1.7.10 loading\n[11:07:59] [Server thread/INFO] [FML]: MinecraftForge v10.13.4.1614 Initialized"),
+            ("forge", "1.12.2", "14.23.5.2864", "[11:08:15] [main/INFO] [FML]: Forge Mod Loader version 14.23.5.2864 for Minecraft 1.12.2 loading\n[11:08:19] [Server thread/INFO] [FML]: MinecraftForge v14.23.5.2864 Initialized"),
+            ("forge", "1.20.1", "47.4.32", "[main/INFO]: Loading net.minecraftforge.fml\n[11:28:32] [modloading-worker-0/INFO] [ne.mi.co.ForgeMod/FORGEMOD]: Forge mod loading, version 47.4.32, for MC 1.20.1 with MCP 20230612.114412\n[11:28:32] [modloading-worker-0/INFO] [ne.mi.co.MinecraftForge/FORGE]: MinecraftForge v47.4.32 Initialized"),
+            ("neoforge", "1.20.1", "1.20.1-47.1.106", "\x1b[32m[main/WARN]: libraries/net/neoforged/fancymodloader/core/47.2.2/core-47.2.2.jar\x1b[m\n[11:36:18] [modloading-worker-0/INFO] [ne.mi.co.ForgeMod/FORGEMOD]: NeoForge mod loading, version 47.1.106, for MC 1.20.1 with MCP 20230612.114412\n[11:36:18] [modloading-worker-0/INFO] [ne.mi.co.MinecraftForge/FORGE]: NeoForge v47.1.106 Initialized"),
+            ("neoforge", "26.2", "26.2.0.95", "[main/INFO]: Starting FancyModLoader version 11.0.16\n[03:20:54] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 26.2.0.95, for MC 26.2"),
+        )
+        for loader, mc, version, marker in cases:
+            with self.subTest(loader=loader, mc=mc):
+                boot = BOOT.replace(VERSION, mc)
+                self.assertTrue(verify_matching_server(marker + "\n" + boot, mc, loader, version))
+                with self.assertRaises(RuntimeError):
+                    verify_matching_server(marker + "\n" + boot, mc, loader, version + ".1")
+                with self.assertRaises(RuntimeError):
+                    verify_matching_server("[INFO]: downloading " + loader + "-" + version + ".jar\n" + boot, mc, loader, version)
+        with self.assertRaises(RuntimeError):
+            verify_matching_server(BOOT + "Forge mod loading, version 52.1.0, for MC 1.21.1\nMinecraftForge v52.1.1 Initialized\n", VERSION, "forge", "52.1.0")
+        with self.assertRaises(RuntimeError):
+            verify_matching_server(BOOT + "Forge mod loading, version 52.1.0, for MC 1.21.2\n", VERSION, "forge", "52.1.0")
+        with self.assertRaises(RuntimeError):
+            verify_matching_server(BOOT + "MinecraftForge v52.1.0 Initialized\n", VERSION, "neoforge", "52.1.0")
+
     def test_rcon_result_requires_enumerated_online_player_and_world(self):
         self.assertFalse(player_online("Client joined the game", "NL_Cert_Client"))
         self.assertFalse(
