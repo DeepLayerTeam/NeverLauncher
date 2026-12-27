@@ -261,6 +261,70 @@ def dialog_button_fallback(png: bytes, labels: tuple[str, ...], width: int, heig
             matches[label].add((x+w//2,y+h//2))
     return {label:next(iter(points)) for label,points in matches.items() if len(points)==1}
 
+def address_field(gray: bytes, width: int, height: int,
+                  label: tuple[int, int]) -> tuple[int, int] | None:
+    """Find the visible text box below the recognized Server Address label.
+
+    Old applets may ignore guiScale:1. The input border is light on a dark
+    interior at either scale; the OCR label alone is not an input coordinate.
+    Ambiguous, broken or absent input geometry must fail closed.
+    """
+    if len(gray) != width * height or not 640 <= width <= 1280 or not 480 <= height <= 900:
+        return None
+    lx, ly = label
+    if not (0 <= lx < width and 0 <= ly < height):
+        return None
+    candidates = set()
+    for y in range(ly + 5, min(ly + 65, height - 19)):
+        # Locate contiguous bright horizontal borders in the actual capture.
+        row = gray[y*width:(y+1)*width]
+        for match in re.finditer(rb'[\x80-\xff]{180,430}', row):
+            x, right = match.span()
+            if not x <= lx < right or right - x < 180:
+                continue
+            if all(v >= 128 for v in gray[(y-1)*width+x:(y-1)*width+right]):
+                continue  # second row of a scaled border
+            for scale in (1, 2):
+                h = 22 * scale
+                if y+h >= height or not 180*scale <= right-x <= 215*scale:
+                    continue
+                if any(min(gray[r*width+x:r*width+right]) < 128
+                       for r in (*range(y,y+scale), *range(y+h-scale,y+h))):
+                    continue
+                if all(v >= 128 for v in gray[(y+h)*width+x:(y+h)*width+right]):
+                    continue
+                if any(min(gray[r*width+x:r*width+x+scale]) < 128 or
+                       min(gray[r*width+right-scale:r*width+right]) < 128
+                       for r in range(y+scale,y+h-scale)):
+                    continue
+                interior = b''.join(gray[r*width+x+scale:r*width+right-scale]
+                                    for r in range(y+scale,y+h-scale))
+                if sum(v <= 32 for v in interior) < len(interior)*0.85:
+                    continue
+                candidates.add(((x+right)//2, y+h//2))
+    return next(iter(candidates)) if len(candidates) == 1 else None
+
+
+def observed_controls(visible: dict[str, tuple[int, int]], gray: bytes,
+                      width: int, height: int) -> dict[str, tuple[int, int]]:
+    """OCR establishes text identity, pixels establish whether it can be clicked."""
+    result = dict(visible)
+    if 'Server Address' in result:
+        field = address_field(gray,width,height,result.pop('Server Address'))
+        if field is not None:
+            result['Server Address'] = field
+    buttons = DIALOG_BUTTON_LABELS | {'Multiplayer'}
+    if buttons.intersection(result):
+        boxes = active_dialog_buttons(gray,width,height)
+        for label in buttons.intersection(result):
+            px, py = result.pop(label)
+            matches = [(x+w//2,y+h//2) for x,y,w,h in boxes
+                       if x <= px < x+w and y <= py < y+h]
+            if len(matches) == 1:
+                result[label] = matches[0]
+    return result
+
+
 def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int,
                    evidence: Path | None = None) -> dict[str, tuple[int,int]]:
     # The caller runs in a dedicated Xvfb display. Capture the selected game
@@ -284,6 +348,10 @@ def capture_labels(window: str, labels: tuple[str, ...], width: int, height: int
     tsv=subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','11','tsv'],
                        input=prepared,check=True,capture_output=True,timeout=12).stdout.decode('utf-8','replace')
     visible = label_centres(tsv,labels,width,height)
+    if (DIALOG_BUTTON_LABELS | {'Multiplayer','Server Address'}).intersection(visible):
+        gray = subprocess.run(['convert','png:-','-colorspace','gray','-depth','8','gray:-'],
+                              input=png,check=True,capture_output=True,timeout=8).stdout
+        visible = observed_controls(visible,gray,width,height)
     if labels == ('Multiplayer',) and not visible:
         # Full-window OCR is known to miss the small pixel-font title in
         # actual historical clients. Only recognize an active observed button.
@@ -341,9 +409,8 @@ def navigate(window: str, version: str, port: int, proxy: Path | None = None,
         label,pos=visible('NeverLauncher CI','Direct Connect')
     held_click(window,pos)
     if label=='Direct Connect':
-        _,address=visible('Server Address')
-        # Vanilla's single address textbox sits below its visible label.
-        field=(address[0],address[1]+20)
+        # capture_labels returns the observed textbox centre, never a label offset.
+        _,field=visible('Server Address')
         if not (0<=field[0]<width and 0<=field[1]<height):
             raise RuntimeError('Server address field outside selected window')
         held_click(window,field)

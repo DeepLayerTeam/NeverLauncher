@@ -147,6 +147,33 @@ class LegacyMenuTests(unittest.TestCase):
         pixels[320*width+290] = 105
         self.assertNotIn((289,305,200,40), menu.active_dialog_buttons(bytes(pixels), width, height))
 
+    def test_address_field_uses_observed_scale_and_position(self):
+        width,height = 854,480
+        for scale,x,y in ((1,277,178),(2,224,230),(2,120,165)):
+            gray = bytearray([29]) * (width*height)
+            w,h = 202*scale,22*scale
+            for r in range(y,y+h):
+                gray[r*width+x:r*width+x+w] = (bytes([160])*w if r<y+scale or r>=y+h-scale
+                    else bytes([160])*scale + bytes(w-2*scale) + bytes([160])*scale)
+            label=(x+75,y-23)
+            self.assertEqual(menu.address_field(bytes(gray),width,height,label),(x+w//2,y+h//2))
+            self.assertEqual(menu.observed_controls({'Server Address':label},bytes(gray),width,height),
+                             {'Server Address':(x+w//2,y+h//2)})
+            gray[(y+h//2)*width+x]=29
+            self.assertIsNone(menu.address_field(bytes(gray),width,height,label))
+
+    def test_ocr_cannot_activate_disabled_join_or_multiplayer(self):
+        width,height=854,480
+        gray=bytearray([29])*(width*height)
+        for x,y,w,h,scale,fill in ((226,336,400,40,2,43),(226,384,400,40,2,105),
+                                    (327,192,200,20,1,43)):
+            for r in range(y,y+h):
+                gray[r*width+x:r*width+x+w] = (bytes(w) if r<y+scale or r>=y+h-scale
+                    else bytes(scale)+bytes([fill])*(w-2*scale)+bytes(scale))
+        self.assertEqual(menu.observed_controls({'Join Server':(425,355),'Proceed':(425,403),
+                                                'Multiplayer':(427,202)},bytes(gray),width,height),
+                         {'Proceed':(426,404)})
+
     def test_menu_driver_targets_only_observed_labels(self):
         for version in ('1.16.4','1.16.5','1.17','1.4.2'):
             labels=[('Multiplayer',(421,202)),('NeverLauncher CI',(215,45)),('Join Server',(180,445))]
@@ -164,11 +191,11 @@ class LegacyMenuTests(unittest.TestCase):
         click.assert_not_called()
 
     def test_actual_direct_connect_fallback_types_only_loopback(self):
-        labels=[('Multiplayer',(421,202)),('Proceed',(422,410)),('Direct Connect',(421,438)),('Server Address',(350,155)),('Join Server',(425,420))]
+        labels=[('Multiplayer',(421,202)),('Proceed',(422,410)),('Direct Connect',(421,438)),('Server Address',(427,252)),('Join Server',(425,420))]
         with patch.object(menu,'xdotool',return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu,'wait_label',side_effect=labels), patch.object(menu,'held_click') as click, patch.object(menu,'resources_ready',return_value=True), patch.object(menu,'proxy_connected',return_value=True):
             menu.navigate('12345','1.16.4',12345,Path('proxy.json'))
         self.assertIn(('type','--clearmodifiers','127.0.0.1:12345'),[x.args for x in cmd.call_args_list])
-        self.assertEqual([x.args for x in click.call_args_list],[('12345',p) for _,p in labels[:3]]+[('12345',(350,175)),('12345',(425,420))])
+        self.assertEqual([x.args for x in click.call_args_list],[('12345',p) for _,p in labels[:3]]+[('12345',(427,252)),('12345',(425,420))])
 
     def test_historical_options_locale_preserves_other_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
