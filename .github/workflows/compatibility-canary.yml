@@ -1,0 +1,414 @@
+name: Диагностика выбранных клиентов Minecraft (не сертификат)
+# Manual-only development workflow. Never participates in release certification.
+# The job steps mirror compatibility.yml; the parity test rejects drift.
+on:
+  workflow_dispatch:
+    inputs:
+      target_ids_json:
+        description: 'JSON array of 1–8 exact Linux x64 client target IDs'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: launcher-compatibility-canary-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  CI: "true"
+  PYTHONUTF8: "1"
+
+jobs:
+  matrix-plan:
+    name: Проверка выбранных диагностических целей (не сертификат)
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        name: Проверить совместимость и сформировать неизменяемый план CI
+        env:
+          MANUAL_TAG: ""
+          MANUAL_RUN: ""
+          MANUAL_SHA: ""
+          MANUAL_SOURCES: ""
+          CONFIG_TAG: ${{ vars.LAUNCHER_E2E_SERVER_RELEASE_TAG }}
+          CONFIG_RUN: ${{ vars.LAUNCHER_E2E_SERVER_CANDIDATE_RUN_ID }}
+          CONFIG_SHA: ${{ vars.LAUNCHER_E2E_SERVER_PINS_SHA256 }}
+          CONFIG_SOURCES: ${{ vars.LAUNCHER_E2E_SERVER_CANDIDATE_SOURCES_JSON }}
+          GH_TOKEN: ${{ github.token }}
+          TARGET_IDS_JSON: ${{ inputs.target_ids_json }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A manual override is one independently approved pair, never a mix
+          # of an input tag and a repository-variable digest (or vice versa).
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import re
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'e2e/scripts')
+          from live_join import no_duplicates
+          manual = (os.environ['MANUAL_TAG'], os.environ['MANUAL_RUN'], os.environ['MANUAL_SHA'], os.environ['MANUAL_SOURCES'])
+          configured = (os.environ['CONFIG_TAG'], os.environ['CONFIG_RUN'], os.environ['CONFIG_SHA'], os.environ['CONFIG_SOURCES'])
+          tag, run, digest, raw_sources = manual if any(manual) else configured
+          if raw_sources and (tag or run or digest):
+              raise SystemExit('Choose multiple approved candidate sources OR one source and digest')
+          sources = json.loads(raw_sources, object_pairs_hook=no_duplicates) if raw_sources else []
+          if raw_sources and (type(sources) is not list or not 1 <= len(sources) <= 64):
+              raise SystemExit('Expected 1–64 independently approved candidate sources')
+          if (tag and run) or bool(tag or run) != bool(digest):
+              raise SystemExit('Specify exactly one server source (release tag or candidate run) and its independently approved manifest SHA-256')
+          if tag and (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,127}', tag) or '..' in tag):
+              raise SystemExit('Invalid server release tag')
+          if run and not re.fullmatch(r'[1-9][0-9]{0,19}', run):
+              raise SystemExit('Invalid candidate run ID')
+          if digest and not re.fullmatch(r'[0-9a-f]{64}', digest):
+              raise SystemExit('Invalid approved manifest SHA-256')
+          if not (tag or run or sources):
+              print('::warning::No approved server source configured; modded and historical Vanilla targets require independently approved local server bundles. The real compatibility gate remains mandatory.')
+          if tag or run:
+              sources = [{('releaseTag' if tag else 'runId'): tag or run, 'manifestSha256': digest}]
+          Path(os.environ['RUNNER_TEMP'], 'approved-server-sources.json').write_text(json.dumps(sources), encoding='utf-8')
+          PYTHON
+          python3 scripts/compatibility/matrix.py validate --targets compatibility/targets.json
+          python3 e2e/scripts/test_prepare_vanilla_1171_void_world.py
+          python3 e2e/scripts/test_vanilla_1171_resource_ready_proxy.py
+          python3 e2e/scripts/test_connect_legacy_vanilla_menu.py
+          python3 e2e/scripts/test_bridge_heartbeat.py
+          python3 e2e/scripts/test_minecraft_e2e_trust.py
+          python3 e2e/scripts/test_seal_fabric_remap.py
+          python3 scripts/compatibility/test_certify_jre.py
+          python3 e2e/scripts/test_record_serverbridge_runtime.py
+          python3 e2e/scripts/test_live_join.py
+          python3 e2e/scripts/test_staged_matching.py
+          python3 e2e/scripts/test_observe_loader_native.py
+          python3 e2e/scripts/test_fetch_server_bundle.py
+          python3 e2e/scripts/test_route_server_candidates.py
+          python3 e2e/scripts/test_assemble_candidate_pins.py
+          python3 e2e/scripts/test_prepare_server_bundle.py
+          python3 e2e/scripts/test_build_server_candidates.py
+          python3 e2e/scripts/test_plan_server_candidates.py
+          python3 e2e/scripts/test_merge_server_candidates.py
+          python3 e2e/scripts/test_compatibility_preflight.py
+          # All sources, including legacy single-source inputs, go through the
+          # same per-target manifest validation. No global partial-source fallback.
+          python3 -m pip install 'PyYAML==6.0.2'
+          python3 e2e/scripts/test_select_compatibility_canaries.py
+          matrix="$(python3 scripts/compatibility/matrix.py plan --targets compatibility/targets.json | python3 e2e/scripts/route_server_candidates.py --repo "$GITHUB_REPOSITORY" --sources "$RUNNER_TEMP/approved-server-sources.json" | python3 e2e/scripts/select_compatibility_canaries.py --target-ids-json "$TARGET_IDS_JSON" | python3 e2e/scripts/compatibility_preflight.py --repo "$GITHUB_REPOSITORY" --report "$RUNNER_TEMP/compatibility-preflight.json")"
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          printf '%s\n' '## Diagnostic subset only — not a compatibility certificate' >> "$GITHUB_STEP_SUMMARY"
+      - name: Сохранить отчёт готовности зависимостей (не сертификат)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostic-dependency-readiness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/compatibility-preflight.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  diagnostic-client:
+    name: Диагностика · ${{ matrix.loader }} ${{ matrix.minecraft }} · ${{ matrix.os }}/${{ matrix.arch }}
+    needs: matrix-plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix-plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - name: Обязательная предварительная проверка серверного источника
+        id: dependency_preflight
+        shell: bash
+        env:
+          SERVER_PREFLIGHT: ${{ matrix.serverPreflight }}
+          TARGET_ID: ${{ matrix.id }}
+          COLLECT_EVIDENCE: "false"
+        run: |
+          set -euo pipefail
+          case "$SERVER_PREFLIGHT" in
+            ready-integration|ready-approved-source|ready-official-metadata) exit 0 ;;
+            missing-approved-bundle|missing-official-server-metadata)
+              if [[ "$COLLECT_EVIDENCE" == true ]]; then
+                echo "::warning::Diagnostic acquisition evidence only for $TARGET_ID; all live checks still apply"
+                exit 0
+              fi ;;
+          esac
+          echo "::error::Blocked dependency for $TARGET_ID: $SERVER_PREFLIGHT (see dependency-readiness artifact)"
+          exit 3
+      - uses: actions/checkout@v4
+      - name: Загрузить утверждённый серверный комплект для временного CI runner
+        id: server_bundle
+        if: matrix.scope == 'client' && !matrix.matchingServer && (matrix.serverCandidateRun || matrix.serverReleaseTag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER_RELEASE_TAG: ${{ matrix.serverReleaseTag }}
+          SERVER_CANDIDATE_RUN: ${{ matrix.serverCandidateRun }}
+          SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 }}
+          SERVER_TARGET: ${{ matrix.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$SERVER_CANDIDATE_RUN" ]]; then
+            source_args=(--run-id "$SERVER_CANDIDATE_RUN")
+          else
+            source_args=(--tag "$SERVER_RELEASE_TAG")
+          fi
+          python3 e2e/scripts/fetch_server_bundle.py --repo "$GITHUB_REPOSITORY" \
+            "${source_args[@]}" --manifest-sha256 "$SERVER_PINS_SHA256" \
+            --target "$SERVER_TARGET" --directory "$RUNNER_TEMP/compat-server-$SERVER_TARGET"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - name: Установка целевой Java ${{ matrix.javaMajor }}
+        id: target_java
+        continue-on-error: true
+        uses: actions/setup-java@v5
+        with:
+          distribution: ${{ matrix.javaDistribution }}
+          # Forge 1.16.3/1.16.4 содержит ModLauncher 8.0.x, который использует
+          # однопараметрический конструктор ManifestEntryVerifier, удалённый в Java 8u321.
+          # Только для этой проверки совместимости требуется исходное поддерживаемое
+          # обновление Java 8; остальные цели используют актуальную исправленную Java.
+          # Не применяйте устаревший JDK в производстве или при работе с аутентификацией.
+          java-version: ${{ matrix.loader == 'forge' && (matrix.minecraft == '1.16.3' || matrix.minecraft == '1.16.4') && '8.0.312+7' || matrix.javaMajor }}
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
+      - name: Повторная установка целевой Java после сетевого сбоя
+        if: steps.target_java.outcome == 'failure'
+        uses: actions/setup-java@v5
+        with:
+          distribution: ${{ matrix.javaDistribution }}
+          java-version: ${{ matrix.loader == 'forge' && (matrix.minecraft == '1.16.3' || matrix.minecraft == '1.16.4') && '8.0.312+7' || matrix.javaMajor }}
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
+      - name: Закрепление исполняемого файла Java для клиента Minecraft
+        shell: bash
+        run: |
+          set -euo pipefail
+          # setup-java exports JAVA_HOME for the selected distribution. On macOS
+          # command -v can instead select /usr/bin/java (the system launcher).
+          : "${JAVA_HOME:?setup-java did not provide JAVA_HOME}"
+          if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
+            java_path="$(cygpath -m "$JAVA_HOME")/bin/java.exe"
+          else
+            java_path="$JAVA_HOME/bin/java"
+          fi
+          # Resolve symlinks and validate the installed JVM before saving its path.
+          java_path="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve(strict=True).as_posix())' "$java_path")"
+          python3 scripts/compatibility/certify-jre.py \
+            --java "$java_path" --major '${{ matrix.javaMajor }}' \
+            --os '${{ matrix.os }}' --arch '${{ matrix.arch }}' \
+            --output "$RUNNER_TEMP/target-java-preflight.json"
+          printf 'LAUNCHER_E2E_JAVA=%s\n' "$java_path" >> "$GITHUB_ENV"
+      - name: Восстановление Java 21 для инструментов загрузчика и Gradle
+        # Сертификация Vanilla запускает только Go, Rust и уже закреплённую целевую
+        # JVM; Gradle не используется. Повторная загрузка JDK приводит к сбоям
+        # корректных ARM64-заданий при временных ошибках HTTP 5xx от Adoptium/GitHub.
+        # Для загрузчиков и интеграционных проверок сохраняется Java 21.
+        if: matrix.loader != 'vanilla' && matrix.javaMajor != 21
+        id: java21_tooling
+        continue-on-error: true
+        uses: actions/setup-java@v5
+        with:
+          # Только для Gradle и инструментов; реальный клиент использует закреплённую JDK.
+          # На публичных агентах Temurin обычно кэширован заранее, что по возможности избегает
+          # сбоя извлечения ZIP Microsoft ARM64 внутри PowerShell CLR.
+          distribution: temurin
+          java-version: '21'
+          check-latest: false
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
+      # Публичный агент Windows ARM64 иногда завершается аварийно внутри PowerShell CLR
+      # при извлечении корректного ZIP JDK 21. Повторить реальное действие настройки;
+      # продолжить сертификацию клиента даже без работоспособной JDK.
+      - name: Повторная установка инструментов Java 21 после временного сбоя распаковки
+        if: matrix.loader != 'vanilla' && matrix.javaMajor != 21 && steps.java21_tooling.outcome == 'failure'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          check-latest: false
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'aarch64' }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.scope == 'integration'
+        with:
+          gradle-version: '9.7.1'
+      - name: Установка зависимостей для реальных сквозных тестов Minecraft
+        if: runner.os == 'Linux'
+        env:
+          MINECRAFT_LOADER: ${{ matrix.loader }}
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
+        shell: bash
+        run: |
+          menu_tools=()
+          if [[ "$MINECRAFT_LOADER" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
+            menu_tools=(imagemagick tesseract-ocr tesseract-ocr-eng)
+          fi
+          # Внешние репозитории Ubuntu иногда возвращают HTTP 503 во время
+          # установки Mesa. Повторите именно реальную установку: отсутствие
+          # системной библиотеки по-прежнему завершает задание с ошибкой.
+          installed=false
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y \
+              -o Acquire::Retries=3 --no-install-recommends \
+              jq postgresql-client xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \
+              libvulkan1 mesa-vulkan-drivers \
+              libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 x11-xserver-utils libxcursor1 libxinerama1 libasound2t64 libflite1 "${menu_tools[@]}"; then
+              installed=true
+              break
+            fi
+            if [[ "$attempt" != "3" ]]; then sleep $((attempt * 15)); fi
+          done
+          if [[ "$installed" != "true" ]]; then
+            echo 'Не удалось установить обязательные зависимости Minecraft/Mesa после 3 попыток' >&2
+            exit 1
+          fi
+          # Minecraft 26.x может требовать Vulkan WSI наряду с OpenGL. Выбирайте настоящий
+          # программный ICD Mesa вместо отсутствующего GPU на размещённом агенте.
+          for icd in /usr/share/vulkan/icd.d/lvp_icd.*.json; do
+            if [[ -f "$icd" ]] && [[ "$icd" == *"$(uname -m)"* ]]; then
+              printf 'VK_DRIVER_FILES=%s\n' "$icd" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+      - name: Проверка синтаксиса установщика Mesa для Windows
+        if: runner.os == 'Windows' && matrix.scope == 'client'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/compatibility/install-windows-mesa.ps1'),
+            [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -ne 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.ToString() }
+            throw 'Некорректный синтаксис установщика Mesa для Windows'
+          }
+      - name: Установка проверенной программной реализации OpenGL для сквозных тестов клиента Windows
+        if: runner.os == 'Windows' && matrix.scope == 'client'
+        shell: pwsh
+        run: |
+          ./scripts/compatibility/install-windows-mesa.ps1 `
+            -Architecture '${{ matrix.arch }}' `
+            -JavaExecutable "$env:LAUNCHER_E2E_JAVA"
+      - name: Запуск проверки совместимости на настоящем клиенте
+        env:
+          LAUNCHER_COMPAT_TARGET_ID: ${{ matrix.id }}
+          LAUNCHER_COMPAT_OS: ${{ matrix.os }}
+          LAUNCHER_COMPAT_ARCH: ${{ matrix.arch }}
+          LAUNCHER_COMPAT_SCOPE: ${{ matrix.scope }}
+          LAUNCHER_COMPAT_MATCHING_SERVER: ${{ matrix.matchingServer }}
+          LAUNCHER_E2E_MINECRAFT_VERSION: ${{ matrix.minecraft }}
+          LAUNCHER_E2E_LOADER: ${{ matrix.loader }}
+          LAUNCHER_E2E_LOADER_VERSION: ${{ matrix.loaderVersion }}
+          # Подготовленные оператором ZIP соответствующего сервера с независимым закреплённым SHA-256.
+          # Отсутствие дистрибутивов намеренно БЛОКИРУЕТ обязательные цели многопользовательской игры.
+          LAUNCHER_E2E_SERVER_PINS: ${{ steps.server_bundle.outputs.pins }}
+          LAUNCHER_E2E_SERVER_BUNDLE_DIR: ${{ steps.server_bundle.outputs.bundle_dir }}
+          LAUNCHER_E2E_JAVA_MAJOR: ${{ matrix.javaMajor }}
+          LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS: ${{ matrix.scope == 'client' && '120' || '90' }}
+          # У агентов CI нет физического аудиоустройства — принудительно включается настоящий
+          # нулевой Backend OpenAL Soft, а не ошибка открытия устройства по умолчанию.
+          # Это влияет только на агентов сертификации, а не на релизы Launcher.
+          ALSOFT_DRIVERS: "null"
+        shell: bash
+        run: bash e2e/scripts/run-compatibility-case.sh
+      - name: Экспорт ограниченных метаданных нативного сбоя Windows
+        if: always() && steps.dependency_preflight.outcome == 'success' && runner.os == 'Windows' && matrix.scope == 'client'
+        shell: pwsh
+        run: |
+          ./scripts/compatibility/export-windows-faults.ps1 `
+            -OutputPath 'e2e/runtime/windows-fault-summary.txt'
+      - name: Экспорт ограниченной и обезличенной диагностики сбоя Minecraft
+        if: always() && steps.dependency_preflight.outcome == 'success'
+        shell: bash
+        run: |
+          python3 scripts/compatibility/export-client-diagnostics.py \
+            --runtime e2e/runtime \
+            --output e2e/runtime/client-diagnostics.txt
+      - name: Загрузка машиночитаемого результата проверки совместимости
+        id: compatibility_evidence_upload
+        if: always() && steps.dependency_preflight.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with: &compatibility_evidence_a
+          name: diagnostic-compatibility-${{ matrix.id }}
+          # Each target owns one artifact. A finalize timeout may have already
+          # reserved this name; replace it with the same local evidence on retry.
+          # Aggregation still verifies the exact commit, run, attempt and hashes.
+          overwrite: true
+          path: |
+            e2e/compatibility-result/compatibility-result.json
+            e2e/compatibility-result/compatibility-execution.log
+            e2e/compatibility-result/java-runtime.json
+            e2e/compatibility-result/platform-runtime.json
+            e2e/runtime/result.json
+            e2e/runtime/client-package.json
+            e2e/runtime/client-diagnostics.txt
+            e2e/runtime/windows-fault-summary.txt
+            e2e/runtime/certification-retry.json
+            e2e/runtime/fabric-certification.first-attempt.json
+            e2e/runtime/forge-certification.first-attempt.json
+            e2e/runtime/vanilla-certification.first-attempt.json
+            e2e/runtime/materialized-client-verify.json
+            e2e/runtime/vanilla-install.json
+            e2e/runtime/vanilla-server-install.json
+            e2e/runtime/vanilla-certification.json
+            e2e/runtime/resource-ready-proxy.json
+            e2e/runtime/resource-ready-proxy.log
+            e2e/runtime/legacy-menu.log
+            e2e/runtime/legacy-menu-last.png
+            e2e/runtime/fabric-install.json
+            e2e/runtime/fabric-certification.json
+            e2e/runtime/quilt-install.json
+            e2e/runtime/quilt-certification.json
+            e2e/runtime/forge-install.json
+            e2e/runtime/forge-certification.json
+            e2e/runtime/neoforge-install.json
+            e2e/runtime/neoforge-certification.json
+            e2e/runtime/loader-platform.json
+            e2e/runtime/loader-hardening.json
+            e2e/runtime/loader-hardening-package.json
+            e2e/runtime/materialized-client/.launcher/installers/**/processor-journal.json
+            e2e/runtime/fabric-resolution-lock.json
+            e2e/runtime/quilt-resolution-lock.json
+            e2e/runtime/forge-resolution-lock.json
+            e2e/runtime/neoforge-resolution-lock.json
+            e2e/runtime/loader-native-server.json
+            e2e/runtime/loader-native-client.json
+            e2e/runtime/loader-native-witness.json
+            e2e/runtime/loader-native-server.log
+            e2e/runtime/loader-native-server-artifacts.txt
+            e2e/runtime/loader-native-server-process.txt
+            e2e/runtime/health-loader-native.json
+            e2e/runtime/live-join.json
+            e2e/runtime/live-server-ready.json
+            e2e/runtime/live-server-witness.json
+            e2e/runtime/live-server-stopped.json
+            e2e/runtime/live-server-execution.log
+            e2e/runtime/matching-server-install.json
+            e2e/runtime/matching-server.json
+            e2e/runtime/matching-server.log
+            e2e/runtime/matching-server.initial.log
+            e2e/runtime/manifest.json
+            e2e/runtime/runtime-verify.json
+            e2e/runtime/runtime-sync.json
+            e2e/runtime/runtime-launch-minecraft.json
+            e2e/runtime/health-paper.json
+            e2e/runtime/bridge-diagnostics.json
+          if-no-files-found: error
+          retention-days: 14
+      # Сервис артефактов GitHub иногда выдаёт тайм-аут CreateArtifact даже после
+      # успешной сертификации реального клиента Minecraft. Повторно отправляйте
+      # те же машинно проверяемые свидетельства, никогда не подделывайте PASS.
+      # Неудачная повторная попытка остаётся обязательным проваленным заданием.
+      - name: Повторная загрузка подтверждений совместимости после временного сбоя
+        if: always() && steps.compatibility_evidence_upload.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with: *compatibility_evidence_a
+

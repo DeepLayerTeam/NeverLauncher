@@ -218,6 +218,8 @@ SOURCES = (
     'e2e/scripts/run-vanilla-certification-case.sh',
     'e2e/scripts/connect_legacy_vanilla_menu.py',
     'e2e/scripts/test_connect_legacy_vanilla_menu.py',
+    'e2e/scripts/select_compatibility_canaries.py',
+    'e2e/scripts/test_select_compatibility_canaries.py',
     'runtime/runtime/src/bin/runtime.rs',
     'scripts/storageparity/main.go',
     'scripts/storageparity/main_test.go',

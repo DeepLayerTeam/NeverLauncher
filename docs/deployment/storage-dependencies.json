@@ -1103,6 +1103,16 @@
       ]
     },
     {
+      "path": ".github/workflows/compatibility-canary.yml",
+      "findings": [
+        {
+          "category": "postgresql-config-or-literal",
+          "line": 259,
+          "evidence": "jq postgresql-client xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \\"
+        }
+      ]
+    },
+    {
       "path": ".github/workflows/compatibility.yml",
       "findings": [
         {

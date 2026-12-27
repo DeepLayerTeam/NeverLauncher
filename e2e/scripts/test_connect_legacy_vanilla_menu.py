@@ -114,6 +114,39 @@ class LegacyMenuTests(unittest.TestCase):
         pixels[428*width+377:428*width+477]=bytes([100])*100
         self.assertNotIn((377,428,100,20),menu.active_dialog_buttons(bytes(pixels),width,height))
 
+    def test_scale_two_buttons_are_discovered_without_fixed_coordinates(self):
+        width, height = 854, 480
+        pixels = bytearray([32]) * (width * height)
+
+        def button(x, y, w, fill):
+            for row in range(y, y + 40):
+                pixels[row*width+x:row*width+x+w] = (bytes(w) if row < y+2 or row >= y+38
+                    else bytes(2)+bytes([fill])*(w-4)+bytes(2))
+
+        # Actual 1.4.5 evidence has a 200x40 Direct Connect control.
+        # Move it away from that screenshot's coordinates: geometry must
+        # be discovered and the disabled neighbour must never be clicked.
+        button(61, 305, 200, 43)
+        button(289, 305, 200, 105)
+        button(517, 305, 200, 105)
+        self.assertEqual(menu.active_dialog_buttons(bytes(pixels), width, height),
+                         [(289,305,200,40), (517,305,200,40)])
+        labels = iter([b'Direct Connect\n', b'Add server\n'])
+        def recognize(args, **kwargs):
+            if args[-1] == 'gray:-':
+                return SimpleNamespace(stdout=bytes(pixels))
+            if args[0] == 'convert':
+                self.assertIn('400%', args)
+                self.assertIn(args[args.index('-crop')+1], ('160x32+309+309', '160x32+537+309'))
+                return SimpleNamespace(stdout=b'prepared')
+            return SimpleNamespace(stdout=next(labels))
+        with patch.object(menu.subprocess, 'run', side_effect=recognize):
+            self.assertEqual(menu.dialog_button_fallback(b'png', ('Direct Connect','Join Server'), width, height),
+                             {'Direct Connect': (389,325)})
+        # Break the second pixel of the scale-2 side border.
+        pixels[320*width+290] = 105
+        self.assertNotIn((289,305,200,40), menu.active_dialog_buttons(bytes(pixels), width, height))
+
     def test_menu_driver_targets_only_observed_labels(self):
         for version in ('1.16.4','1.16.5','1.17','1.4.2'):
             labels=[('Multiplayer',(421,202)),('NeverLauncher CI',(215,45)),('Join Server',(180,445))]

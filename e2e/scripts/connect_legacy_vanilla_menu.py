@@ -208,27 +208,34 @@ def active_dialog_buttons(gray: bytes, width: int, height: int) -> list[tuple[in
     if len(gray) != width * height or not 640 <= width <= 1280 or not 480 <= height <= 900:
         return []
     boxes = []
-    bh = 20
-    for y in range(height - bh + 1):
-        inner = (y + 1) * width
-        for bw in (98, 100, 150, 200):
-            for x in range(width - bw + 1):
-                right = x + bw - 1
-                if (gray[inner+x] > 16 or gray[inner+right] > 16
-                        or gray[inner+x+1] < 75 or gray[inner+right-1] < 75):
-                    continue
-                if any(gray[row*width+x] > 16 or gray[row*width+right] > 16
-                       for row in range(y+1, y+bh-1)):
-                    continue
-                top = gray[y*width+x:y*width+x+bw]
-                bottom = gray[(y+bh-1)*width+x:(y+bh-1)*width+x+bw]
-                if sum(v <= 16 for v in top) < bw-2 or sum(v <= 16 for v in bottom) < bw-2:
-                    continue
-                fill = gray[(y+2)*width+x+10:(y+2)*width+right-9]
-                if fill and sum(fill)/len(fill) >= 75:
-                    boxes.append((x, y, bw, bh))
-                    if len(boxes) > 12:
-                        return []
+    # Some pre-1.6 applet clients render at GUI scale 2 despite the
+    # disposable options file specifying guiScale:1. Derive scale from
+    # the observed rectangle, not from the requested option or version.
+    for scale in (1, 2):
+        bh = 20 * scale
+        for y in range(height - bh + 1):
+            inner = (y + scale) * width
+            for bw in (98 * scale, 100 * scale, 150 * scale, 200 * scale):
+                for x in range(width - bw + 1):
+                    right = x + bw - 1
+                    if (gray[inner+x] > 16 or gray[inner+right] > 16
+                            or gray[inner+x+scale] < 75 or gray[inner+right-scale] < 75):
+                        continue
+                    if any(gray[row*width+x] > 16 or gray[row*width+right] > 16
+                           for row in range(y+scale, y+bh-scale)):
+                        continue
+                    borders = [gray[row*width+x:row*width+x+bw]
+                               for row in (*range(y,y+scale), *range(y+bh-scale,y+bh))]
+                    if any(sum(v <= 16 for v in edge) < bw-2 for edge in borders):
+                        continue
+                    if any(gray[row*width+x+offset] > 16 or gray[row*width+right-offset] > 16
+                           for row in range(y+scale,y+bh-scale) for offset in range(1,scale)):
+                        continue
+                    fill = gray[(y+2*scale)*width+x+10*scale:(y+2*scale)*width+right-10*scale+1]
+                    if fill and sum(fill)/len(fill) >= 75:
+                        boxes.append((x, y, bw, bh))
+                        if len(boxes) > 12:
+                            return []
     return boxes
 
 
@@ -240,10 +247,11 @@ def dialog_button_fallback(png: bytes, labels: tuple[str, ...], width: int, heig
                           input=png,check=True,capture_output=True,timeout=8).stdout
     matches = collections.defaultdict(set)
     for x,y,w,h in active_dialog_buttons(gray,width,height):
-        crop = f'{w-20}x{h-4}+{x+10}+{y+2}'
+        scale = h // 20
+        crop = f'{w-20*scale}x{h-4*scale}+{x+10*scale}+{y+2*scale}'
         prepared = subprocess.run(['convert','png:-','-crop',crop,'+repage',
                                    '-colorspace','gray','-threshold','65%','-negate',
-                                   '-filter','point','-resize','800%',
+                                   '-filter','point','-resize',f'{800//scale}%',
                                    '-bordercolor','white','-border','20','png:-'],
                                   input=png,check=True,capture_output=True,timeout=8).stdout
         result = subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','7'],
