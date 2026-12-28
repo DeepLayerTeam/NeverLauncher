@@ -224,6 +224,11 @@ func handleRuntimeForgeLikePackage(loader string, args []string) error {
 	if err != nil {
 		return err
 	}
+	if loader == "neoforge" {
+		if err := prepareNeoForgePackageJiJ(opts.ClientDir, result); err != nil {
+			return fmt.Errorf("NeoForge: подготовка подписываемых Jar-in-Jar: %w", err)
+		}
+	}
 	releaseVersion := flagValue(args, "--version", result.MinecraftVersion+"-"+loader+"-"+result.LoaderVersion)
 	pkg, err := buildClientPackage(opts.ClientDir, flagValue(args, "--project", "demo-project"), flagValue(args, "--profile", loader), flagValue(args, "--channel", "stable"), releaseVersion, flagValue(args, "--base-url", ""))
 	if err != nil {
@@ -306,6 +311,199 @@ func parseForgeMaterializeOptions(loader string, args []string) (forgeMaterializ
 		LoaderCacheOnly:    strings.EqualFold(flagValue(args, "--loader-cache-only", "false"), "true"),
 		EnforceGASupport:   true,
 	}, nil
+}
+
+// prepareNeoForgePackageJiJ materializes only metadata-declared embedded JARs
+// from the exact verified NeoForge universal artifact. FML's content-addressed
+// cache must be part of the signed package before Guard starts observing JVM
+// mappings. The cache is never an independent source of executable content.
+// This is derived packaging output, not a change to the installer lock.
+func prepareNeoForgePackageJiJ(root string, result forgeMaterializeResult) error {
+	if result.Loader != "neoforge" || !safeJiJComponent(result.ArtifactVersion) {
+		return errors.New("invalid NeoForge package identity")
+	}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	v := result.ArtifactVersion
+	parent := "libraries/net/neoforged/neoforge/" + v + "/neoforge-" + v + "-universal.jar"
+	expected := map[string][]byte{}
+	var total int64
+	for _, source := range result.Files {
+		if source.Path != parent {
+			continue
+		}
+		file, err := secureClientDestination(root, parent)
+		if err != nil {
+			return err
+		}
+		info, err := os.Lstat(file)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || info.Size() != source.Size || info.Size() > 128<<20 {
+			return errors.New("invalid verified NeoForge universal JAR size or type")
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		if int64(len(data)) != source.Size || sha256HexBytes(data) != source.SHA256 {
+			return errors.New("NeoForge universal JAR differs from verified materialization")
+		}
+		if err := collectNeoForgeJiJ(data, expected, &total, 0); err != nil {
+			return err
+		}
+		break
+	}
+	cache, err := secureClientDestination(root, ".cache/jij")
+	if err != nil {
+		return err
+	}
+	if _, err := os.Lstat(cache); err == nil {
+		// An existing cache may contain arbitrary user-provided files. Do not
+		// allow the generic package walker to sign any of them implicitly.
+		if err := filepath.WalkDir(cache, func(name string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			rel, err := filepath.Rel(root, name)
+			if err != nil {
+				return err
+			}
+			want, ok := expected[filepath.ToSlash(rel)]
+			if !ok || !d.Type().IsRegular() {
+				return fmt.Errorf("unverified NeoForge JiJ cache entry: %s", rel)
+			}
+			sum, size, err := hashFile(name)
+			if err != nil {
+				return err
+			}
+			if size != int64(len(want)) || sum != sha256HexBytes(want) {
+				return fmt.Errorf("NeoForge JiJ cache checksum mismatch: %s", rel)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	paths := make([]string, 0, len(expected))
+	for rel := range expected {
+		paths = append(paths, rel)
+	}
+	sort.Strings(paths)
+	for _, rel := range paths {
+		dst, err := secureClientDestination(root, rel)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Lstat(dst); err == nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := writeAtomicBytes(dst, expected[rel], 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func safeJiJComponent(s string) bool {
+	if len(s) == 0 || len(s) > 200 || s == "." || s == ".." || strings.HasSuffix(s, ".") {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("._+-", c)) {
+			return false
+		}
+	}
+	return true
+}
+
+func collectNeoForgeJiJ(data []byte, expected map[string][]byte, total *int64, depth int) error {
+	if depth > 4 {
+		return errors.New("NeoForge JiJ nesting exceeds limit")
+	}
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return err
+	}
+	entries := map[string]*zip.File{}
+	for _, f := range z.File {
+		if _, exists := entries[f.Name]; exists {
+			return fmt.Errorf("duplicate JAR entry: %s", f.Name)
+		}
+		entries[f.Name] = f
+	}
+	metadata := entries["META-INF/jarjar/metadata.json"]
+	if metadata == nil {
+		return nil
+	}
+	read := func(f *zip.File, limit int64) ([]byte, error) {
+		if f == nil || !f.Mode().IsRegular() || f.UncompressedSize64 > uint64(limit) {
+			return nil, errors.New("invalid or oversized NeoForge JiJ entry")
+		}
+		r, err := f.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		b, err := io.ReadAll(io.LimitReader(r, limit+1))
+		if err != nil {
+			return nil, err
+		}
+		if int64(len(b)) > limit || uint64(len(b)) != f.UncompressedSize64 {
+			return nil, errors.New("invalid NeoForge JiJ entry size")
+		}
+		return b, nil
+	}
+	raw, err := read(metadata, 1<<20)
+	if err != nil {
+		return err
+	}
+	var doc struct {
+		Jars []struct {
+			Path string `json:"path"`
+		} `json:"jars"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return err
+	}
+	if doc.Jars == nil || len(doc.Jars) > 128 {
+		return errors.New("invalid NeoForge JiJ metadata")
+	}
+	seen := map[string]bool{}
+	for _, j := range doc.Jars {
+		name := strings.TrimPrefix(j.Path, "META-INF/jarjar/")
+		if name == j.Path || !safeJiJComponent(name) || !strings.HasSuffix(name, ".jar") || seen[j.Path] {
+			return fmt.Errorf("invalid or duplicate NeoForge JiJ path: %q", j.Path)
+		}
+		seen[j.Path] = true
+		b, err := read(entries[j.Path], 64<<20)
+		if err != nil {
+			return err
+		}
+		rel := ".cache/jij/" + sha256HexBytes(b) + "/" + name
+		if _, ok := expected[rel]; ok {
+			continue
+		}
+		*total += int64(len(b))
+		if *total > 128<<20 || len(expected) >= 128 {
+			return errors.New("NeoForge JiJ package exceeds limit")
+		}
+		expected[rel] = b
+		if err := collectNeoForgeJiJ(b, expected, total, depth+1); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func installForgeLike(ctx context.Context, opts forgeMaterializeOptions) (forgeMaterializeResult, error) {

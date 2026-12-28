@@ -31,6 +31,8 @@ SOURCES = (
     'scripts/operations/restore_accept.py',
     'scripts/operations/test_restore_accept.py',
     'cli/cmd/launcher/release_commands.go',
+    'cli/cmd/launcher/forge_runtime.go',
+    'cli/cmd/launcher/forge_runtime_test.go',
     'cli/cmd/launcher/component_trust.go',
     'cli/cmd/launcher/component_update.go',
     'cli/cmd/launcher/component_selftest_trust.go',

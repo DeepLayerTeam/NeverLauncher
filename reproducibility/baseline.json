@@ -948,6 +948,14 @@
       "sha256": "bf80800404e39c49c43a319461c183f60df5d0a43f77e568cc4e30a4c005cc88",
       "size": 4244
     },
+    "cli/cmd/launcher/forge_runtime.go": {
+      "sha256": "61211e4ba651ec181521eef0f9cec8df58e2b671e736717d5b25bbf435afbd97",
+      "size": 111587
+    },
+    "cli/cmd/launcher/forge_runtime_test.go": {
+      "sha256": "7f1f3dea1101d697cdfbd9507f88be943eaa9d1a7957637d564464589f091dcf",
+      "size": 49388
+    },
     "cli/cmd/launcher/jna_native.go": {
       "sha256": "99169978db7ba9b54b475b004325eced7a45a5b1f027526de6ba104fa57a0c53",
       "size": 3380
@@ -1057,7 +1065,7 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "6a3ad5acd4665bf6f9ed6ef2b679b4acc053172f076872ba6b557f04185d57fe",
+      "sha256": "1b0a8ce2ccce36ec58e8716dfe832bcb126d7691d1f00475ae8afa304e862c6e",
       "size": 1590720
     },
     "e2e/docker-compose.federation-e2e.yml": {
@@ -1829,8 +1837,8 @@
       "size": 9940
     },
     "scripts/release/inputs_guard.py": {
-      "sha256": "62c427d4cc8956297841f43b67f5f51a1f66111f13c14c193a9d26587cbc0980",
-      "size": 16911
+      "sha256": "b65602a1d14b0dff571895f1279ce99be1adc80ac88a7467f9afc1943ea72c66",
+      "size": 16998
     },
     "scripts/release/linux-package.py": {
       "sha256": "0e49eadfbff96d9c3e44335e27d77b9c43349886fd1e68371788de79bd8806b6",

@@ -886,3 +886,102 @@ func TestForgeInstallerTransportRecoveryDoesNotRetryIntegrityOrHTTPFailures(t *t
 		})
 	}
 }
+
+func TestNeoForgeJiJVerifiedPackage(t *testing.T) {
+	makeJar := func(entries map[string][]byte) []byte {
+		t.Helper()
+		var b bytes.Buffer
+		w := zip.NewWriter(&b)
+		for name, data := range entries {
+			f, err := w.Create(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.Write(data); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	inner := makeJar(map[string][]byte{"META-INF/MANIFEST.MF": []byte("Manifest-Version: 1.0\n")})
+	name := "mixinextras-neoforge-0.5.5.jar"
+	entry := "META-INF/jarjar/" + name
+	meta := func(p string) []byte {
+		b, _ := json.Marshal(map[string]any{"jars": []map[string]string{{"path": p}}})
+		return b
+	}
+	parent := makeJar(map[string][]byte{"META-INF/jarjar/metadata.json": meta(entry), entry: inner, "META-INF/jarjar/undeclared.jar": inner})
+	for _, tc := range []string{"package-manifest", "tampered-parent", "tampered-cache", "unknown-cache", "symlink-cache", "traversal", "missing-entry"} {
+		t.Run(tc, func(t *testing.T) {
+			root := t.TempDir()
+			v := "21.1.269"
+			rel := "libraries/net/neoforged/neoforge/" + v + "/neoforge-" + v + "-universal.jar"
+			data := parent
+			if tc == "traversal" {
+				data = makeJar(map[string][]byte{"META-INF/jarjar/metadata.json": meta("META-INF/jarjar/../evil.jar")})
+			}
+			if tc == "missing-entry" {
+				data = makeJar(map[string][]byte{"META-INF/jarjar/metadata.json": meta(entry)})
+			}
+			result := forgeMaterializeResult{Loader: "neoforge", ArtifactVersion: v, Files: []vanillaDownloadedFile{{Path: rel, Size: int64(len(data)), SHA256: sha256HexBytes(data)}}}
+			if tc == "tampered-parent" {
+				result.Files[0].SHA256 = strings.Repeat("0", 64)
+			}
+			if err := writeAtomicBytes(filepath.Join(root, filepath.FromSlash(rel)), data, 0644); err != nil {
+				t.Fatal(err)
+			}
+			cacheRel := ".cache/jij/" + sha256HexBytes(inner) + "/" + name
+			cache := filepath.Join(root, filepath.FromSlash(cacheRel))
+			switch tc {
+			case "tampered-cache":
+				if err := writeAtomicBytes(cache, []byte("bad"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "unknown-cache":
+				if err := writeAtomicBytes(filepath.Join(filepath.Dir(cache), "other.jar"), inner, 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "symlink-cache":
+				if err := os.MkdirAll(filepath.Dir(cache), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Join(root, rel), cache); err != nil {
+					t.Skip(err)
+				}
+			}
+			err := prepareNeoForgePackageJiJ(root, result)
+			if tc != "package-manifest" {
+				if err == nil {
+					t.Fatal("unsafe input accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := prepareNeoForgePackageJiJ(root, result); err != nil {
+				t.Fatal(err)
+			}
+			pkg, err := buildClientPackage(root, "test", "neoforge", "stable", "1", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := pkg["manifest"].(ClientPackageManifest).Files
+			if len(files) != 2 {
+				t.Fatalf("unexpected package entries: %+v", files)
+			}
+			for _, f := range files {
+				if f.Path == cacheRel {
+					if f.SHA256 != sha256HexBytes(inner) || !f.Required {
+						t.Fatalf("invalid cache manifest entry: %+v", f)
+					}
+					return
+				}
+			}
+			t.Fatal("derived cache entry not included in package")
+		})
+	}
+}
