@@ -7,6 +7,7 @@ The operator must review each distribution before preparing the trusted pin mani
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ import stat
 import subprocess
 import tempfile
 import zipfile
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from prepare_server_bundle import VERSION, ENTRY, FORBIDDEN, prepare
 from live_join import ID, SHA, file_sha256, read_json, require
@@ -130,11 +132,72 @@ def acquire_release_jar(row, spec, destination, *, run=subprocess.run):
     return {'directory': str(destination), 'loaderVersion': '', 'serverEntry': 'server.jar'}
 
 
+# Explicit recovery candidates only. These are historical community archives,
+# NOT Mojang metadata or an automatic trust root. The independent checksum
+# catalogue predates the archive file timestamps. SHA-1 and size detect ordinary
+# version mismatches; independent review and a SHA-256 pin remain mandatory.
+# https://apocalyptech.com/games/minecraft/ (server checksum table, 2017-11-09)
+# https://files.betacraft.uk/server-archive/release/{1.0,1.1,1.2}/
+HISTORICAL_VANILLA = {
+    '1.0': ('1.0/1.0.0.jar', 745974, '38cafa1bf1e927c5cdb4cfb8cc6a34dfdcfab2b8'),
+    '1.1': ('1.1/1.1.jar', 1254515, '3dbadea4e8a0923ac5fde9f4b9e98a244ea2589a'),
+    '1.2.1': ('1.2/1.2.1.jar', 1345638, '50bbca507680a248c4d8e965c800593dc5853026'),
+    '1.2.2': ('1.2/1.2.2.jar', 1345638, '673f50223b363c4c474d520c99104bd8481f0ce6'),
+    '1.2.3': ('1.2/1.2.3.jar', 1345637, 'd0e0dab53361e16e154f5b6cba2a7d8e4323fb8e'),
+    '1.2.4': ('1.2/1.2.4.jar', 1350940, 'ab5203296605bdb3a020b8b4ea6c8d03fd3a3e66'),
+}
+HISTORICAL_BASE = 'https://files.betacraft.uk/server-archive/release/'
+
+
+def historical_jar_source(row, spec):
+    if not isinstance(spec, dict) or set(spec) != {'historicalArchive'}:
+        return False
+    version = row.get('minecraft')
+    require(spec['historicalArchive'] == 'betacraft', 'Unknown historical archive')
+    require(row.get('loader') == 'vanilla' and row.get('scope') == 'client'
+            and not row.get('matchingServer') and row.get('loaderVersion', '') == ''
+            and row.get('os') == 'linux' and row.get('arch') == 'x86_64'
+            and isinstance(version, str) and version in HISTORICAL_VANILLA
+            and row.get('id') == 'vanilla-' + version + '-linux-x64',
+            'Historical archive is restricted to the six exact Vanilla client targets')
+    return True
+
+
+class HistoricalNoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError('Historical archive redirect requires independent review')
+
+
+def acquire_historical_jar(row, spec, destination):
+    require(historical_jar_source(row, spec), 'Invalid historical JAR source')
+    path, size, sha1 = HISTORICAL_VANILLA[row['minecraft']]
+    url = HISTORICAL_BASE + path
+    # No operator-controlled URL, no HTTP fallback, no credential forwarding,
+    # no redirects. Never execute a downloaded historical JAR during acquisition.
+    request = Request(url, headers={'User-Agent': 'NeverLauncher-Historical-Candidates'})
+    with build_opener(HistoricalNoRedirect()).open(request, timeout=30) as response:
+        require(response.geturl() == url, 'Unexpected historical source URL')
+        raw = response.read(size + 1)
+    require(len(raw) == size, 'Historical JAR size mismatch')
+    require(hashlib.sha1(raw).hexdigest() == sha1, 'Historical JAR SHA-1 mismatch')
+    source = destination / 'server.jar'
+    with source.open('xb') as stream:
+        stream.write(raw)
+    require(zipfile.is_zipfile(source), 'Historical JAR is not a ZIP archive')
+    with zipfile.ZipFile(source) as jar:
+        require('META-INF/MANIFEST.MF' in jar.namelist(), 'Historical JAR has no manifest')
+    print('UNAPPROVED historical source:', json.dumps({
+        'target': row['id'], 'url': url, 'size': size, 'sha1': sha1,
+        'jarSha256': file_sha256(source), 'checksumCatalogue': 'https://apocalyptech.com/games/minecraft/',
+    }, sort_keys=True))
+    return {'directory': str(destination), 'loaderVersion': '', 'serverEntry': 'server.jar'}
+
+
 def candidate_command(row, spec, destination):
     require(row['scope'] == 'client' and not row.get('matchingServer') and row['os'] in ('linux', 'windows', 'macos') and row['arch'] in ('x86_64', 'aarch64'),
             'Candidate installer supports ordinary client targets only')
-    if release_jar_source(row, spec):
-        return None  # a verified release asset is acquired without a Docker installer
+    if release_jar_source(row, spec) or historical_jar_source(row, spec):
+        return None  # direct historical JAR acquisition never uses a Docker installer
     require(set(spec) == {'image', 'loaderVersion', 'serverEntry'}, 'Unexpected candidate fields')
     image, version, entry = spec['image'], spec['loaderVersion'], spec['serverEntry']
     require(type(image) is str and IMAGE.fullmatch(image), 'Installer image must be pinned by SHA-256')
@@ -247,7 +310,10 @@ def build(targets_path, spec_path, output, *, run=subprocess.run, target=None):
             destination.mkdir()
             command = candidate_command(targets[target], spec, destination)
             if command is None:
-                sources[target] = acquire_release_jar(targets[target], spec, destination, run=run)
+                if historical_jar_source(targets[target], spec):
+                    sources[target] = acquire_historical_jar(targets[target], spec, destination)
+                else:
+                    sources[target] = acquire_release_jar(targets[target], spec, destination, run=run)
                 continue
             run(command, check=True, timeout=1800)
             clean_installer_metadata(destination, targets[target]['loader'])

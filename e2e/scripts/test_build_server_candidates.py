@@ -1,4 +1,5 @@
 import json
+import io
 from pathlib import Path
 import tempfile
 import unittest
@@ -8,7 +9,8 @@ from unittest.mock import patch
 from live_join import file_sha256
 
 from build_server_candidates import (build, candidate_command, resolve_server_entry, validated_specs,
-                                     reviewed_image_for, installer_java_major, clean_installer_metadata)
+                                     reviewed_image_for, installer_java_major, clean_installer_metadata,
+                                     HISTORICAL_VANILLA, HISTORICAL_BASE, HistoricalNoRedirect)
 
 
 class CandidateTests(unittest.TestCase):
@@ -125,6 +127,74 @@ class CandidateTests(unittest.TestCase):
                     candidate_command(row, invalid, root)
             with self.assertRaises(RuntimeError):
                 candidate_command(self.row, spec, root)
+
+    def test_historical_catalog_is_explicit_and_exact(self):
+        expected = {'1.0', '1.1', '1.2.1', '1.2.2', '1.2.3', '1.2.4'}
+        self.assertEqual(set(HISTORICAL_VANILLA), expected)
+        spec = {'historicalArchive': 'betacraft'}
+        for version in expected:
+            row = {**self.row, 'id': f'vanilla-{version}-linux-x64', 'loader': 'vanilla',
+                   'minecraft': version, 'loaderVersion': ''}
+            self.assertIsNone(candidate_command(row, spec, Path('/tmp/test')))
+            for invalid in ({**row, 'os': 'windows'}, {**row, 'arch': 'aarch64'},
+                            {**row, 'id': 'wrong-target'}, {**row, 'matchingServer': True},
+                            {**row, 'minecraft': '1.2.5'}, {**row, 'loader': 'fabric'}):
+                with self.assertRaises(RuntimeError):
+                    candidate_command(invalid, spec, Path('/tmp/test'))
+            for invalid in ({'historicalArchive': 'other'},
+                            {**spec, 'url': 'https://other.invalid/file.jar'}):
+                with self.assertRaises(RuntimeError):
+                    candidate_command(row, invalid, Path('/tmp/test'))
+
+    def test_historical_jar_packaging_and_failure_modes(self):
+        row = {**self.row, 'id': 'vanilla-1.2.2-linux-x64', 'loader': 'vanilla',
+               'minecraft': '1.2.2', 'loaderVersion': ''}
+        spec = {'historicalArchive': 'betacraft'}
+        path = '1.2/1.2.2.jar'
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as archive:
+            archive.writestr('META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\n')
+            archive.writestr('fixture', 'not executable')
+        raw = buf.getvalue()
+        expected_url = HISTORICAL_BASE + path
+        class Response(io.BytesIO):
+            def geturl(self):
+                return self.url
+        def download(data, url=expected_url):
+            response = Response(data)
+            response.url = url
+            return response
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [row]}))
+            specs = root/'spec.json'; specs.write_text(json.dumps({row['id']: spec}))
+            with patch.dict(HISTORICAL_VANILLA, {'1.2.2': (path, len(raw), hashlib.sha1(raw).hexdigest())}):
+                with patch('build_server_candidates.build_opener') as opener:
+                    opener.return_value.open.return_value = download(raw)
+                    build(targets, specs, root/'out', run=lambda *a, **k: self.fail('unexpected execution'))
+                    req = opener.return_value.open.call_args.args[0]
+                    self.assertEqual(req.full_url, expected_url)
+                    self.assertEqual(opener.return_value.open.call_args.kwargs['timeout'], 30)
+                    with zipfile.ZipFile(root/'out'/(row['id']+'.zip')) as bundle:
+                        self.assertEqual(bundle.namelist(), ['server.jar'])
+                        self.assertEqual(bundle.read('server.jar'), raw)
+                    for i, (data, url, error) in enumerate(((raw+b'x', expected_url, 'size mismatch'),
+                        (raw[:-1], expected_url, 'size mismatch'), (bytes([raw[0]^1])+raw[1:], expected_url, 'SHA-1 mismatch'),
+                        (raw, 'https://other.invalid/1.2.2.jar', 'Unexpected historical source URL'))):
+                        with self.subTest(error=error):
+                            opener.return_value.open.return_value = download(data, url)
+                            dest = root/f'bad-{i}'
+                            with self.assertRaisesRegex(RuntimeError, error):
+                                build(targets, specs, dest, run=lambda *a, **k: self.fail('unexpected execution'))
+                            self.assertFalse(dest.exists())
+            for i, data in enumerate((b'not a zip', io.BytesIO().getvalue())):
+                # A matching historical digest is still insufficient for an invalid JAR.
+                with patch.dict(HISTORICAL_VANILLA, {'1.2.2': (path, len(data), hashlib.sha1(data).hexdigest())}),                      patch('build_server_candidates.build_opener') as opener:
+                    opener.return_value.open.return_value = download(data)
+                    with self.assertRaisesRegex(RuntimeError, 'not a ZIP'):
+                        build(targets, specs, root/f'invalid-{i}')
+            with self.assertRaisesRegex(RuntimeError, 'redirect'):
+                HistoricalNoRedirect().redirect_request(None, None, 302, '', {}, 'https://other.invalid/')
 
     def test_quilt_installer_java_is_separate_from_game_java(self):
         images = {str(j): {'image': 'itzg/minecraft-server@sha256:'+str(j)[0]*64,

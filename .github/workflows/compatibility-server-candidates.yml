@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       spec_json:
-        description: 'JSON: target overrides (image, loaderVersion, serverEntry; or reviewed legacy Vanilla releaseTag, jarAsset, jarSha256)'
+        description: 'JSON: target overrides (image, loaderVersion, serverEntry; or reviewed legacy Vanilla releaseTag, jarAsset, jarSha256; or historicalArchive: betacraft)'
         type: string
         required: false
         default: '{}'
@@ -123,6 +123,8 @@ jobs:
           python3 e2e/scripts/test_build_server_candidates.py
           python3 e2e/scripts/test_prepare_server_bundle.py
           python3 e2e/scripts/test_merge_server_candidates.py
+          python3 e2e/scripts/test_assemble_candidate_pins.py
+          python3 e2e/scripts/test_preserve_server_candidates.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -141,7 +143,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Получить реальные дистрибутивы из закреплённого образа
+      - name: Получить реальные дистрибутивы из проверяемого источника
         env:
           SPEC_JSON: ${{ needs.plan.outputs.spec }}
           TARGET: ${{ matrix.target }}

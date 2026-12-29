@@ -62,6 +62,23 @@ class AssemblePinsTests(unittest.TestCase):
         assemble(self.targets, self.spec, self.pins, self.out)
         self.assertEqual(json.loads(self.out.read_text())['targets'][self.target], self.entry)
 
+    def test_historical_archive_requires_canonical_entry(self):
+        old = self.folder
+        self.target = 'vanilla-1.2.2-linux-x64'
+        self.folder = self.pins / ('server-candidate-pin-' + self.target)
+        old.rename(self.folder)
+        rows = json.loads(self.targets.read_text())
+        rows['targets'][0].update(id=self.target, loader='vanilla', minecraft='1.2.2', loaderVersion='')
+        self.targets.write_text(json.dumps(rows))
+        self.spec.write_text(json.dumps({self.target: {'historicalArchive': 'betacraft'}}))
+        self.entry.update(loader='vanilla', minecraft='1.2.2', loaderVersion='', file=self.target+'.zip', serverEntry='other.jar')
+        self.write_pin()
+        with self.assertRaisesRegex(RuntimeError, 'does not match acquisition plan'):
+            assemble(self.targets, self.spec, self.pins, self.out)
+        self.entry['serverEntry'] = 'server.jar'; self.write_pin()
+        assemble(self.targets, self.spec, self.pins, self.out)
+        self.assertEqual(json.loads(self.out.read_text())['targets'], {self.target: self.entry})
+
     def test_missing_and_unexpected_artifacts(self):
         self.folder.rmdir()
         with self.assertRaisesRegex(RuntimeError, 'exact acquisition plan'):

@@ -199,6 +199,8 @@ SOURCES = (
     'e2e/scripts/record-serverbridge-runtime.py',
     'e2e/scripts/test_record_serverbridge_runtime.py',
     'e2e/scripts/build_server_candidates.py',
+    'e2e/scripts/preserve_server_candidates.py',
+    'e2e/scripts/test_preserve_server_candidates.py',
     'e2e/scripts/bootstrap_server_candidates.py',
     'e2e/scripts/test_bootstrap_server_candidates.py',
     'e2e/scripts/discover_server_images.py',

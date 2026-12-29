@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from build_server_candidates import automatic_entry_allowed, release_jar_source, validated_specs
+from build_server_candidates import automatic_entry_allowed, historical_jar_source, release_jar_source, validated_specs
 from fetch_server_bundle import ASSET
 from live_join import SHA, file_sha256, read_json, require
 
@@ -28,7 +28,7 @@ def assemble(targets, spec, pins_dir, output):
         entry = doc['targets'][target]
         row = rows[target]
         require(type(entry) is dict and set(entry) == {'loader', 'minecraft', 'loaderVersion', 'file', 'sha256', 'serverEntry'}, 'Invalid pin entry: ' + target)
-        direct_jar = release_jar_source(row, candidate)
+        direct_jar = release_jar_source(row, candidate) or historical_jar_source(row, candidate)
         resolved = '' if direct_jar else candidate['loaderVersion']
         expected_entry = 'server.jar' if direct_jar else candidate['serverEntry']
         require(entry['loader'] == row['loader'] and entry['minecraft'] == row['minecraft'] and
