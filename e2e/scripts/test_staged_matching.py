@@ -178,43 +178,57 @@ class MatchingValidationTests(unittest.TestCase):
                         with self.assertRaisesRegex(RuntimeError, "не подтвердил сохранение"):
                             server.game_time()
 
-    def test_125_empty_authenticated_ack_still_requires_fresh_real_world(self):
+    def test_historical_empty_authenticated_ack_still_requires_fresh_real_world(self):
+        for version in ("1.0", "1.1", "1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5"):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as d:
+                server = MatchingServer(d, "java", "nl", version, "vanilla", "")
+                path = server.root / "world" / "level.dat"
+                path.parent.mkdir(parents=True)
+                tick = 100
+
+                def save(command):
+                    nonlocal tick
+                    self.assertEqual(command, "save-all")
+                    tick += 20
+                    path.write_bytes(gzip.compress(
+                        b"\x0a\x00\x00\x0a\x00\x04Data\x04\x00\x04Time"
+                        + struct.pack(">q", tick) + b"\x00\x00"))
+                    return "" if tick == 120 else "Forcing save.."
+
+                server.rcon = Mock()
+                server.rcon.query.side_effect = save
+                self.assertEqual(server.saved_world_time(), 120)
+                self.assertEqual(server.saved_world_time(), 140)
+                server.rcon.query.side_effect = None
+                for response in ("", "Forcing save.."):
+                    server.rcon.query.return_value = response
+                    with patch("staged_matching.time.monotonic", side_effect=[0, 6]):
+                        with self.assertRaisesRegex(RuntimeError, "нового состояния мира"):
+                            server.saved_world_time()
+                server.rcon.query.return_value = "Unknown command"
+                with self.assertRaisesRegex(RuntimeError, "через RCON"):
+                    server.saved_world_time()
+                server.rcon.query.side_effect = PermissionError("RCON authentication rejected")
+                with self.assertRaises(PermissionError):
+                    server.saved_world_time()
         with tempfile.TemporaryDirectory() as d:
-            server = MatchingServer(d, "java", "nl", "1.2.5", "vanilla", "")
-            path = server.root / "world" / "level.dat"
-            path.parent.mkdir(parents=True)
-            tick = 100
+            for version, loader in (("1.3.1", "vanilla"), ("1.2.1", "forge")):
+                other = MatchingServer(d, "java", "nl", version, loader, "")
+                other.rcon = Mock()
+                other.rcon.query.return_value = ""
+                with self.assertRaisesRegex(RuntimeError, "через RCON"):
+                    other.saved_world_time()
 
-            def save(command):
-                nonlocal tick
-                self.assertEqual(command, "save-all")
-                tick += 20
-                path.write_bytes(gzip.compress(
-                    b"\x0a\x00\x00\x0a\x00\x04Data\x04\x00\x04Time"
-                    + struct.pack(">q", tick) + b"\x00\x00"))
-                return "" if tick == 120 else "Forcing save.."
-
-            server.rcon = Mock()
-            server.rcon.query.side_effect = save
-            self.assertEqual(server.saved_world_time(), 120)
-            self.assertEqual(server.saved_world_time(), 140)
-            server.rcon.query.side_effect = None
-            for response in ("", "Forcing save.."):
-                server.rcon.query.return_value = response
-                with patch("staged_matching.time.monotonic", side_effect=[0, 6]):
-                    with self.assertRaisesRegex(RuntimeError, "нового состояния мира"):
-                        server.saved_world_time()
-            server.rcon.query.return_value = "Unknown command"
-            with self.assertRaisesRegex(RuntimeError, "через RCON"):
-                server.saved_world_time()
-            server.rcon.query.side_effect = PermissionError("RCON authentication rejected")
-            with self.assertRaises(PermissionError):
-                server.saved_world_time()
-            other = MatchingServer(d, "java", "nl", "1.3.1", "vanilla", "")
-            other.rcon = Mock()
-            other.rcon.query.return_value = ""
-            with self.assertRaisesRegex(RuntimeError, "через RCON"):
-                other.saved_world_time()
+    def test_100_exact_historical_boot_version(self):
+        log = 'Starting minecraft server version 1.0.0\nDone (361812381ns)! For help, type "help"'
+        self.assertTrue(verify_matching_server(log, "1.0", "vanilla"))
+        for version, loader in (("1.1", "vanilla"), ("1.0", "forge")):
+            with self.assertRaisesRegex(RuntimeError, "точная версия"):
+                verify_matching_server(log, version, loader)
+        with self.assertRaisesRegex(RuntimeError, "точная версия"):
+            verify_matching_server(log.replace("1.0.0", "1.0.1"), "1.0", "vanilla")
+        with self.assertRaisesRegex(RuntimeError, "критической ошибки"):
+            verify_matching_server(log + "\n2026-12-29 17:53:36 [SEVERE] Unexpected exception\njava.lang.NullPointerException", "1.0", "vanilla")
 
     def test_no_legacy_fallback_for_modern_or_modded_server_or_auth_failure(self):
         with tempfile.TemporaryDirectory() as d:
@@ -233,22 +247,22 @@ class MatchingValidationTests(unittest.TestCase):
                 server.game_time()
             server.rcon.query.assert_called_once_with("time query gametime")
 
-    def test_117_versions_use_valid_normal_world_generator(self):
+    def test_versions_use_valid_normal_world_generator(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             bundle = base / "server.zip"
             with zipfile.ZipFile(bundle, "w") as archive:
                 archive.writestr("server.jar", b"server package fixture")
             digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
-            for version in ("1.17", "1.17.1", "1.18"):
+            for version in ("1.0", "1.1", "1.2.1", "1.17", "1.17.1", "1.18"):
                 root = base / version
                 root.mkdir()
                 server = MatchingServer(root, "java", "nl", version, "vanilla", "",
                                         bundle=str(bundle), bundle_sha=digest)
                 server.prepare()
                 props = dict(line.split("=", 1) for line in (server.root / "server.properties").read_text().splitlines())
-                self.assertEqual(props["level-type"], "default" if version.startswith("1.17") else "flat")
-                self.assertEqual(props.get("level-seed"), "1" if version.startswith("1.17") else None)
+                self.assertEqual(props["level-type"], "default" if version == "1.0" or version.startswith("1.17") else "flat")
+                self.assertEqual(props.get("level-seed"), "3" if version == "1.0" else "1" if version.startswith("1.17") else None)
                 self.assertEqual(props["server-ip"], "127.0.0.1")
 
     def test_pinned_distribution_and_zip_traversal(self):

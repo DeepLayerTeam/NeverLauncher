@@ -21,7 +21,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from staged_matching import MatchingServer, JOIN, CRASH, player_online, parse_gametime, file_sha256
+from staged_matching import MatchingServer, JOIN, CRASH, HISTORICAL_VANILLA_RCON, player_online, parse_gametime, file_sha256
 
 SHA = re.compile(r'[0-9a-f]{64}\Z')
 ID = re.compile(r'[a-z0-9][a-z0-9._-]{2,95}\Z')
@@ -121,7 +121,7 @@ def serve(args):
                             server_entry=server_entry, require_bridge=False)
     running = True
     normal_stop = False
-    legacy_list = args.loader == 'vanilla' and args.minecraft == '1.2.5'
+    legacy_list = args.loader == 'vanilla' and args.minecraft in HISTORICAL_VANILLA_RCON
     probe_stage = 'waiting-for-server-login'
     last_reported = None
 

@@ -28,6 +28,9 @@ import zipfile
 
 from staged_readiness import command, find_window, log_health
 
+# Explicit releases with the historical RCON command grammar.
+HISTORICAL_VANILLA_RCON = frozenset(("1.0", "1.1", "1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5"))
+
 BOOT_VERSION = re.compile(r"(?im)Starting minecraft server version\s+([^\s]+)")
 BOOT_READY = re.compile(r'(?im)\bDone \([\d.,]+(?:ns|ms|s)\)! For help, type ["\x27]?help')
 JOIN = re.compile(
@@ -45,7 +48,7 @@ POSITION = re.compile(
 )
 GAMETIME = re.compile(r"(?i)\b(?:time is|game time is)\s+(\d+)")
 CRASH = re.compile(
-    r"(?i)\b(?:Exception in server tick loop|OutOfMemoryError|A fatal error has been detected|Failed to start the minecraft server|crash report|ServerWatchdog).*"
+    r"(?i)\b(?:Exception in server tick loop|OutOfMemoryError|A fatal error has been detected|Failed to start the minecraft server|crash report|ServerWatchdog).*|(?m:^.*\[SEVERE\] Unexpected exception[^\r\n]*$)"
 )
 
 
@@ -130,7 +133,8 @@ def verify_matching_server(
     if CRASH.search(log):
         raise RuntimeError("Совместимый сервер находится в состоянии критической ошибки")
     match = BOOT_VERSION.search(log)
-    if not match or match.group(1) != minecraft:
+    expected_boot_version = "1.0.0" if loader == "vanilla" and minecraft == "1.0" else minecraft
+    if not match or match.group(1) != expected_boot_version:
         raise RuntimeError(
             "При запуске сервера не подтверждена точная версия Minecraft"
         )
@@ -507,9 +511,12 @@ class MatchingServer:
         }
         # Both 1.17 and 1.17.1 can reject an empty flat-generator codec.
         # Use the actual default world generator and a fixed seed.
-        if self.minecraft in ("1.17", "1.17.1"):
+        # Release 1.0 has no superflat generator. Use a fixed normal-world
+        # seed exercised against the pinned historical JAR, not a modified JAR.
+        # Its original spawn initialization can still fail; never certify a crash.
+        if self.minecraft in ("1.17", "1.17.1") or (self.loader == "vanilla" and self.minecraft == "1.0"):
             props["level-type"] = "default"
-            props["level-seed"] = "1"
+            props["level-seed"] = "3" if self.minecraft == "1.0" else "1"
         # Не позволяйте предоставленному злоумышленником server.properties переопределить loopback.
         (self.root / "server.properties").write_text(
             "".join(f"{key}={value}\n" for key, value in props.items()), encoding="utf-8"
@@ -551,13 +558,13 @@ class MatchingServer:
         # Older RCON implementations may return only the initial "Saving...".
         # Require a fresh, complete file after the authenticated command, not
         # just text or the old level.dat. The witness also compares two ticks.
-        # Minecraft 1.2.5 writes its completion text to the dedicated server
+        # Historical Vanilla writes its completion text to the dedicated server
         # console; an authenticated RCON response can be empty or contain
         # only the initial "Forcing save..". Accept that narrow historical
         # response only together with the fresh, fully parsed level.dat
         # below. Authentication, transport and unrelated command errors
         # remain fatal. The live witness must still compare two game ticks.
-        historical_ack = (self.loader == "vanilla" and self.minecraft == "1.2.5"
+        historical_ack = (self.loader == "vanilla" and self.minecraft in HISTORICAL_VANILLA_RCON
                           and re.fullmatch(r"(?:forcing save[.\s]*)?", reply.strip(), re.I) is not None)
         if not historical_ack and not re.search(r"(?i)\b(?:saved|saving|save complete)\b", reply):
             raise RuntimeError("Сервер не подтвердил сохранение мира через RCON")

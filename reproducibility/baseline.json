@@ -1133,8 +1133,8 @@
       "size": 8502
     },
     "e2e/scripts/live_join.py": {
-      "sha256": "22e571d67b4d8188ce3ae647bd349bead4cba96d738df20d7eda7a5c3d201c5a",
-      "size": 23578
+      "sha256": "d31bc9dd2f9b5e5b758dc968a21f887b2b29fdd4c161d4614c29de16891b35f8",
+      "size": 23619
     },
     "e2e/scripts/merge_server_candidates.py": {
       "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
@@ -1265,8 +1265,8 @@
       "size": 6517
     },
     "e2e/scripts/staged_matching.py": {
-      "sha256": "19bd1ee59efe27fcc328d316d0c506df2778d8cfde23e63a0ae6b1fcfb5fa4aa",
-      "size": 43133
+      "sha256": "fd716d806b35bbf6ba67d0dc4e1687175513b4a95f73d7b6f2b83674e45c3598",
+      "size": 43802
     },
     "e2e/scripts/test_assemble_candidate_pins.py": {
       "sha256": "b01d950f92ee886db1ad09e4c72a4705393beff55fe5e61436117890714c02bf",
@@ -1369,8 +1369,8 @@
       "size": 3007
     },
     "e2e/scripts/test_staged_matching.py": {
-      "sha256": "808ce940923820e88e5275359d01f5eef2b17572bf3b8a30eb5921bdfc6b60c1",
-      "size": 21386
+      "sha256": "50d7ff67edc282f14e6f4b98a7f9855beb519e26239636f6ae36ee8d53bf341f",
+      "size": 22678
     },
     "e2e/scripts/test_vanilla_1171_resource_ready_proxy.py": {
       "sha256": "c941786f1c6079bad53c3aac169e73a073ab73c7c677162e65fa5b3b6d12cac3",
