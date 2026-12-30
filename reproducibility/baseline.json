@@ -117,8 +117,8 @@
       "size": 1185
     },
     ".github/workflows/compatibility-canary.yml": {
-      "sha256": "1b6653e7f20c2df48a1246086a819977096fd2ee7a5300cd7cc70b7375683e17",
-      "size": 24847
+      "sha256": "3519295f65bb1dc7e44bf6deec977c596192e79e77708b0237592acb0500479e",
+      "size": 24857
     },
     ".github/workflows/compatibility-server-acquisition.yml": {
       "sha256": "2e7ffdb3280141be58233038509fb74ed3f6a138533c86529ffaece95b074fe0",
@@ -133,8 +133,8 @@
       "size": 10128
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "922889e62a3621c488ceb767c66a489b41a723d32ea5440b64fe8f61b766fd41",
-      "size": 48383
+      "sha256": "d423f411bd7b4fbf30c541b33aaaedcd72ed9e50cee38cab4a5afd291b50251d",
+      "size": 48403
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "d8c99cb0a1bb788770c9b8597925b92fb943a1ea49b7ee8b66d18e16506d0fe9",
@@ -1105,8 +1105,8 @@
       "size": 10386
     },
     "e2e/scripts/connect_legacy_vanilla_menu.py": {
-      "sha256": "616d50d8f133c2d32f2e07d2555e81c4e6b1d119d09c58eb9db778de58af1610",
-      "size": 26122
+      "sha256": "5cc59b4393a8cbffc807c92ca658c9dba88deb6dc341320208babbe73f7a631b",
+      "size": 26231
     },
     "e2e/scripts/discover_server_images.py": {
       "sha256": "fc0e6978ee582a85c2ff641a0a7bab8d19cc2e001a6ef75e663b46e65f6775c7",
@@ -1245,8 +1245,8 @@
       "size": 7340
     },
     "e2e/scripts/run-vanilla-certification-case.sh": {
-      "sha256": "1a6feae7b07d5e6195019814be41c596f9b62053c685ce38ee1d01343ca18c12",
-      "size": 10728
+      "sha256": "2f1a926358deae7cbb6eac8fbf8aff6463a1f9bd8518eb5dd5470d88d596efb0",
+      "size": 10748
     },
     "e2e/scripts/run-zero-patch-topology-handoff-migration-e2e.sh": {
       "sha256": "c74699341ea47d06b8689b82351b297d3532a454b52b95066f8be93e22ed1df8",
@@ -1289,8 +1289,8 @@
       "size": 4727
     },
     "e2e/scripts/test_connect_legacy_vanilla_menu.py": {
-      "sha256": "be28abc51b45dbab46fd43093e0c3392cf8441d0f9314ee7164b9d8008ae1016",
-      "size": 17376
+      "sha256": "bd09cf8b399ad4edbe17af73ab525906d627ab006f7407a584d8b9214815d4f9",
+      "size": 20179
     },
     "e2e/scripts/test_discover_server_images.py": {
       "sha256": "7fcb82712e801fecd2f22d0dc0b205e0df2ea47dcb1493e148892614fa3cf6f9",
@@ -1553,8 +1553,8 @@
       "size": 79059
     },
     "runtime/runtime/src/lib.rs": {
-      "sha256": "fd06e484491fa751a5d4d341dd96de91742f2f022ad7120ab7768dc5cb7b7c6c",
-      "size": 157242
+      "sha256": "60fd5aa84e620a46831ca63b4d9965a4823c187c8d32a736961f204880c1e01a",
+      "size": 157516
     },
     "runtime/runtime/src/supervisor.rs": {
       "sha256": "c89f11e09b2b737c273b58ffa3338fc2f3ad36d2f12b8d3562a051f3d46f5796",

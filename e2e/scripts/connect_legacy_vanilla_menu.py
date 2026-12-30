@@ -20,7 +20,8 @@ import sys
 import time
 
 MODERN_VERSIONS = ('1.16.4', '1.16.5', '1.17')
-APPLET_VERSIONS = ('1.3.1', '1.3.2', '1.4.2', '1.4.4', '1.4.5', '1.4.6', '1.4.7', '1.5', '1.5.1', '1.5.2', '1.2.5')
+HISTORICAL_APPLET_VERSIONS = ('1.0', '1.1', '1.2.1', '1.2.2', '1.2.3', '1.2.4')
+APPLET_VERSIONS = HISTORICAL_APPLET_VERSIONS + ('1.3.1', '1.3.2', '1.4.2', '1.4.4', '1.4.5', '1.4.6', '1.4.7', '1.5', '1.5.1', '1.5.2', '1.2.5')
 VERSIONS = APPLET_VERSIONS + MODERN_VERSIONS
 
 

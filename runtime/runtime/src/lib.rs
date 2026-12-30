@@ -881,16 +881,18 @@ pub async fn certify_vanilla_compatibility(
 }
 
 fn legacy_menu_connect_allowed(version: &str, host: Option<&str>, port: Option<u16>) -> bool {
-    cfg!(target_os = "linux") && matches!(version, "1.2.5" | "1.3.1" | "1.3.2" | "1.4.2" | "1.4.4" | "1.4.5" | "1.4.6" | "1.4.7" | "1.5" | "1.5.1" | "1.5.2" | "1.16.4" | "1.16.5" | "1.17")
+    cfg!(target_os = "linux") && matches!(version, "1.0" | "1.1" | "1.2.1" | "1.2.2" | "1.2.3" | "1.2.4" | "1.2.5" | "1.3.1" | "1.3.2" | "1.4.2" | "1.4.4" | "1.4.5" | "1.4.6" | "1.4.7" | "1.5" | "1.5.1" | "1.5.2" | "1.16.4" | "1.16.5" | "1.17")
         && host == Some("127.0.0.1") && port.is_some_and(|value| value != 0)
 }
 
 #[cfg(test)]
 #[test]
 fn legacy_menu_connect_is_scoped_to_exact_loopback_versions() {
-    for version in ["1.2.5", "1.3.1", "1.3.2", "1.4.2", "1.4.4", "1.4.5", "1.4.6", "1.4.7", "1.5", "1.5.1", "1.5.2", "1.16.4", "1.16.5", "1.17"] {
+    for version in ["1.0", "1.1", "1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "1.3.1", "1.3.2", "1.4.2", "1.4.4", "1.4.5", "1.4.6", "1.4.7", "1.5", "1.5.1", "1.5.2", "1.16.4", "1.16.5", "1.17"] {
         assert_eq!(legacy_menu_connect_allowed(version, Some("127.0.0.1"), Some(25565)), cfg!(target_os = "linux"));
     }
+    assert!(!legacy_menu_connect_allowed("1.2.0", Some("127.0.0.1"), Some(25565)));
+    assert!(!legacy_menu_connect_allowed("1.0", Some("example.com"), Some(25565)));
     assert!(!legacy_menu_connect_allowed("1.17.1", Some("127.0.0.1"), Some(25565)));
     assert!(!legacy_menu_connect_allowed("1.17", Some("example.com"), Some(25565)));
     assert!(!legacy_menu_connect_allowed("1.17", Some("127.0.0.1"), Some(0)));

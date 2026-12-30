@@ -110,7 +110,7 @@ fi
 
 # Cold software-rendered clients can spend the original 120 seconds loading.
 # Give the resource gate and RCON observer the same bounded budget as the JVM.
-if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|14(\.[0-9]+)?|15(\.[0-9]+)?|16(\.[0-9]+)?|17(\.[0-9]+)?|18(\.[0-9]+)?|19(\.[0-9]+)?)$ ]]; then
+if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(0|1|2\.[12345]|3\.[12]|4\.[24567]|5(\.[12])?|14(\.[0-9]+)?|15(\.[0-9]+)?|16(\.[0-9]+)?|17(\.[0-9]+)?|18(\.[0-9]+)?|19(\.[0-9]+)?)$ ]]; then
   [[ "$MAX_RUNTIME_SECONDS" =~ ^[0-9]{1,3}$ ]] && (( 10#$MAX_RUNTIME_SECONDS >= 5 && 10#$MAX_RUNTIME_SECONDS <= 240 )) || exit 2
   if (( 10#$MAX_RUNTIME_SECONDS < 240 )); then MAX_RUNTIME_SECONDS=240; fi
 fi
@@ -125,7 +125,7 @@ client_args=(certify-vanilla --root "$RUNTIME_DIR/materialized-client" --version
   --java "$JAVA_BIN" --required-java-major "$JAVA_MAJOR"
   --server 127.0.0.1 --server-port "$LIVE_JOIN_SERVER_PORT"
   --max-runtime-seconds "$MAX_RUNTIME_SECONDS")
-if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
+if [[ "$TARGET_OS" == linux && "$MINECRAFT_VERSION" =~ ^1\.(0|1|2\.[12345]|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
   for cmd in xdotool import convert tesseract; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "[legacy-menu] $cmd is required" >&2; exit 1; }
   done

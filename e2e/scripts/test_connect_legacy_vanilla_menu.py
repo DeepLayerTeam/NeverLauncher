@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import struct
+import re
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -183,6 +185,44 @@ class LegacyMenuTests(unittest.TestCase):
             self.assertEqual([x.args for x in click.call_args_list],[('12345',p) for _,p in labels])
             self.assertEqual(seen.call_args_list[0].args[1],('Multiplayer',))
             self.assertNotIn('type',[x.args[0] for x in cmd.call_args_list])
+
+    def test_historical_versions_use_real_menu_and_no_resource_proxy(self):
+        for version in ('1.0', '1.1', '1.2.1', '1.2.2', '1.2.3', '1.2.4'):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self.assertIn(version, menu.APPLET_VERSIONS)
+                menu.prepare_options(root, version)
+                self.assertIn('lang:en_US', (root/'options.txt').read_text())
+                labels=[('Multiplayer',(421,202)),('Direct Connect',(421,438)),
+                        ('Server Address',(427,252)),('Join Server',(425,420))]
+                with patch.object(menu,'xdotool',return_value='WIDTH=854\nHEIGHT=480') as cmd, patch.object(menu,'wait_label',side_effect=labels), patch.object(menu,'held_click') as click, patch.object(menu,'resources_ready') as ready:
+                    menu.navigate('12345',version,12345)
+                ready.assert_not_called()
+                self.assertEqual([x.args for x in click.call_args_list], [('12345',p) for _,p in labels])
+                self.assertIn(('type','--clearmodifiers','127.0.0.1:12345'),[x.args for x in cmd.call_args_list])
+
+    def test_menu_version_routing_matches_runtime_and_both_workflows(self):
+        root = Path(__file__).resolve().parents[2]
+        shell = (root/'e2e/scripts/run-vanilla-certification-case.sh').read_text()
+        rust = (root/'runtime/runtime/src/lib.rs').read_text()
+        allow = re.search(r'matches!\(version, (.*?)\)\s*&& host', rust).group(1)
+        self.assertEqual(set(re.findall(r'"([^"\s]+)"', allow)), set(menu.VERSIONS))
+        # Execute bash's real regex predicate. Both normal matrix shards and
+        # the diagnostic workflow must install the same tools for each target.
+        paths = ['.github/workflows/compatibility.yml', '.github/workflows/compatibility-canary.yml']
+        expressions = re.findall(r'if \[\[ "\$TARGET_OS" == linux && "\$MINECRAFT_VERSION" =~ (\S+) \]\]; then', shell)
+        self.assertEqual(len(expressions), 2)
+        budget, menu_expr = expressions
+        for path, count in zip(paths, (2,1)):
+            predicates = re.findall(r'if \[\[ "\$MINECRAFT_LOADER" == vanilla && "\$MINECRAFT_VERSION" =~ (\S+) \]\]; then', (root/path).read_text())
+            self.assertEqual(predicates, [menu_expr]*count)
+        def matches(regex, version):
+            return subprocess.run(['bash','-c',f'[[ "$1" =~ {regex} ]]','bash',version]).returncode == 0
+        for version in menu.VERSIONS:
+            self.assertTrue(matches(menu_expr,version),version)
+            self.assertTrue(matches(budget,version),version)
+        for version in ('1.2.0','1.6.4','1.17.1','1.20.1','26.3'):
+            self.assertFalse(matches(menu_expr,version),version)
 
     def test_missing_screen_never_clicks_unobserved_coordinates(self):
         with patch.object(menu,'xdotool',return_value='WIDTH=854\nHEIGHT=480'), patch.object(menu,'wait_label',side_effect=RuntimeError('missing label')), patch.object(menu,'held_click') as click, patch.object(menu,'resources_ready',return_value=True):

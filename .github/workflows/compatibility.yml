@@ -265,7 +265,7 @@ jobs:
         shell: bash
         run: |
           menu_tools=()
-          if [[ "$MINECRAFT_LOADER" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
+          if [[ "$MINECRAFT_LOADER" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(0|1|2\.[12345]|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
             menu_tools=(imagemagick tesseract-ocr tesseract-ocr-eng)
           fi
           # Внешние репозитории Ubuntu иногда возвращают HTTP 503 во время
@@ -564,7 +564,7 @@ jobs:
         shell: bash
         run: |
           menu_tools=()
-          if [[ "$MINECRAFT_LOADER" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(2\.5|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
+          if [[ "$MINECRAFT_LOADER" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(0|1|2\.[12345]|3\.[12]|4\.[24567]|5(\.[12])?|16\.[45]|17)$ ]]; then
             menu_tools=(imagemagick tesseract-ocr tesseract-ocr-eng)
           fi
           # Внешние репозитории Ubuntu иногда возвращают HTTP 503 во время
