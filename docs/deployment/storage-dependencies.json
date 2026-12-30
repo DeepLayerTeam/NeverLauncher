@@ -1122,7 +1122,7 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 577,
+          "line": 578,
           "evidence": "jq postgresql-client xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         }
       ]
@@ -15974,6 +15974,16 @@
           "category": "postgresql-config-or-literal",
           "line": 73,
           "evidence": "\"status=$4 AND manifest=$3::jsonb\","
+        }
+      ]
+    },
+    {
+      "path": "scripts/compatibility/test_matrix.py",
+      "findings": [
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 479,
+          "evidence": "for update in ({\"approvedServerManifestSha256\": \"\"},"
         }
       ]
     },

@@ -464,6 +464,25 @@ class MatrixToolTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("неожиданно предоставила доказательства сертификации", proc.stderr)
 
+    def test_approved_server_selector_is_exact_and_preserves_catalog_identity(self) -> None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("matrix_pinned_selector", TOOL)
+        matrix = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(matrix)
+        target = next(row for row in self.target_doc()["targets"]
+                      if row["required"] and row["scope"] == "client" and row["loader"] == "forge"
+                      and row["loaderVersion"] == "latest-stable")
+        result = self.passing_result(target)
+        result.update(effectiveLoaderSelector=result["resolvedLoaderVersion"],
+                      approvedServerManifestSha256="e" * 64)
+        self.assertEqual(matrix.verify_result(target, result, commit="abc123", run_id="77"), [])
+        for update in ({"approvedServerManifestSha256": ""},
+                       {"approvedServerManifestSha256": "bad"},
+                       {"effectiveLoaderSelector": "latest-stable"},
+                       {"effectiveLoaderSelector": "0.16.15"}):
+            with self.subTest(update=update):
+                self.assertTrue(matrix.verify_result(target, {**result, **update}, commit="abc123", run_id="77"))
+
     def test_integration_requires_explicit_dev_channel_evidence(self) -> None:
         import importlib.util
         spec = importlib.util.spec_from_file_location("matrix_channel_regression", TOOL)

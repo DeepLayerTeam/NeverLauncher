@@ -328,6 +328,7 @@ jobs:
           # Подготовленные оператором ZIP соответствующего сервера с независимым закреплённым SHA-256.
           # Отсутствие дистрибутивов намеренно БЛОКИРУЕТ обязательные цели многопользовательской игры.
           LAUNCHER_E2E_SERVER_PINS: ${{ steps.server_bundle.outputs.pins }}
+          LAUNCHER_E2E_APPROVED_SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 }}
           LAUNCHER_E2E_SERVER_BUNDLE_DIR: ${{ steps.server_bundle.outputs.bundle_dir }}
           LAUNCHER_E2E_JAVA_MAJOR: ${{ matrix.javaMajor }}
           LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS: ${{ matrix.scope == 'client' && '120' || '90' }}
@@ -627,6 +628,7 @@ jobs:
           # Подготовленные оператором ZIP соответствующего сервера с независимым закреплённым SHA-256.
           # Отсутствие дистрибутивов намеренно БЛОКИРУЕТ обязательные цели многопользовательской игры.
           LAUNCHER_E2E_SERVER_PINS: ${{ steps.server_bundle.outputs.pins }}
+          LAUNCHER_E2E_APPROVED_SERVER_PINS_SHA256: ${{ matrix.serverPinsSha256 }}
           LAUNCHER_E2E_SERVER_BUNDLE_DIR: ${{ steps.server_bundle.outputs.bundle_dir }}
           LAUNCHER_E2E_JAVA_MAJOR: ${{ matrix.javaMajor }}
           LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS: ${{ matrix.scope == 'client' && '120' || '90' }}

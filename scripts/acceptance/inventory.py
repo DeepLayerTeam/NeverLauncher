@@ -315,6 +315,24 @@ def verify_compatibility(target, record, commit, run_id, attempt):
                     retry.get('lastStatus') == final.get('status'),
                     target['id'] + ': доказательства повторного запуска SDL изменены или неполны')
         live = read_json(runtime_dir / 'live-join.json')
+        approved = doc.get('approvedServerManifestSha256', '')
+        if approved:
+            loader = target['loader']
+            effective = doc['effectiveLoaderSelector']
+            ready_name = 'live-server-ready.json'
+            lock_name = loader + '-resolution-lock.json'
+            install_name = loader + '-install.json'
+            hashes = doc['evidence']['sha256']
+            for name in (ready_name, lock_name, install_name):
+                require(hashes.get(name) == digest(safe_file(runtime_dir / name, MAX_LOG)),
+                        target['id'] + ': доказательства закреплённой версии не совпадают')
+            ready = read_json(runtime_dir / ready_name)
+            lock = read_json(runtime_dir / lock_name)
+            install = read_json(runtime_dir / install_name)
+            require(ready.get('pinManifestSha256') == approved and
+                    ready.get('loaderVersion') == live.get('loaderVersion') == install.get('loaderVersion') == effective and
+                    lock.get('selector') == lock.get('resolvedVersion') == effective,
+                    target['id'] + ': версия загрузчика не соответствует утверждённому серверу')
         for receipt in ('live-server-ready.json', 'live-server-witness.json', 'live-server-stopped.json'):
             binding = read_json(runtime_dir / receipt)
             require(binding.get('sourceCommit') == commit and

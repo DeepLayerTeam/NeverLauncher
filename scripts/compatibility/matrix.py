@@ -1267,6 +1267,17 @@ def verify_result(
             errors.append("Результат Vanilla не должен содержать resolvedLoaderVersion")
     elif not resolved or resolved.lower() in MUTABLE_SELECTORS:
         errors.append("Не удалось определить конкретную неизменяемую версию загрузчика")
+    effective = result.get("effectiveLoaderSelector", selector)
+    approved = result.get("approvedServerManifestSha256", "")
+    if approved:
+        if not (isinstance(approved, str) and EVIDENCE_HASH.fullmatch(approved)
+                and target["scope"] == "client" and target["loader"] != "vanilla"
+                and isinstance(effective, str) and VERSION_RE.fullmatch(effective)
+                and effective.lower() not in MUTABLE_SELECTORS and effective == resolved
+                and (selector.lower() in MUTABLE_SELECTORS or selector == effective)):
+            errors.append("Некорректная закреплённая версия загрузчика серверного комплекта")
+    elif approved != "" or effective != selector:
+        errors.append("Выбор версии загрузчика изменён без утверждённого SHA-256")
     if target["loader"] != "vanilla" and loader_resolution_pinning_0177_required():
         for key in (
             "resolutionLockSha256",

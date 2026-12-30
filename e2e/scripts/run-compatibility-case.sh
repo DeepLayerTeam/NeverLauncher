@@ -78,6 +78,27 @@ if [[ $? -ne 0 ]]; then
   exit 2
 fi
 
+# The catalog selector is retained in the result for matrix identity. For an
+# approved modded server source, independently verify its manifest again and
+# pass its exact version to every loader installer before touching upstream.
+EFFECTIVE_LOADER_SELECTOR="$LOADER_SELECTOR"
+APPROVED_SERVER_SHA="${LAUNCHER_E2E_APPROVED_SERVER_PINS_SHA256:-}"
+if [[ "$SCOPE" == client && "$LOADER" != vanilla && -n "${LAUNCHER_E2E_SERVER_PINS:-}$APPROVED_SERVER_SHA" ]]; then
+  EFFECTIVE_LOADER_SELECTOR="$(python3 - "$ROOT/e2e/scripts" "${LAUNCHER_E2E_SERVER_PINS:-}" "$APPROVED_SERVER_SHA" "$TARGET_ID" "$LOADER" "$MINECRAFT" "$LOADER_SELECTOR" <<'PYTHON'
+import sys
+sys.path.insert(0, sys.argv[1])
+from fetch_server_bundle import resolve_client_selector
+try:
+    print(resolve_client_selector(*sys.argv[2:]))
+except (RuntimeError, ValueError, OSError) as exc:
+    raise SystemExit(f"[compat] approved loader selection blocked: {exc}")
+PYTHON
+)" || exit 3
+  export LAUNCHER_E2E_LOADER_VERSION="$EFFECTIVE_LOADER_SELECTOR"
+else
+  APPROVED_SERVER_SHA=""
+fi
+
 export LAUNCHER_E2E_MODE=compatibility
 export LAUNCHER_E2E_PROFILE_ID="$LOADER"
 
@@ -105,7 +126,7 @@ rc=${PIPESTATUS[0]}
 set -e
 [[ -f "$EXECUTION_LOG" && $(wc -c < "$EXECUTION_LOG") -le 33554432 ]] || { echo "[compat] журнал выполнения превысил допустимый размер" >&2; exit 2; }
 
-python3 - "$ROOT" "$RESULT" "$JAVA_EVIDENCE" "$PLATFORM_EVIDENCE" "$TARGET_ID" "$PRODUCT_VERSION" "$MINECRAFT" "$LOADER" "$LOADER_SELECTOR" "$TARGET_OS" "$TARGET_ARCH" "$JAVA_MAJOR" "$SCOPE" "$MATCHING_SERVER" "$COMMIT" "$RUN_ID" "$RUN_ATTEMPT" "$rc" <<'PY'
+python3 - "$ROOT" "$RESULT" "$JAVA_EVIDENCE" "$PLATFORM_EVIDENCE" "$TARGET_ID" "$PRODUCT_VERSION" "$MINECRAFT" "$LOADER" "$LOADER_SELECTOR" "$TARGET_OS" "$TARGET_ARCH" "$JAVA_MAJOR" "$SCOPE" "$MATCHING_SERVER" "$COMMIT" "$RUN_ID" "$RUN_ATTEMPT" "$rc" "$EFFECTIVE_LOADER_SELECTOR" "$APPROVED_SERVER_SHA" <<'PY'
 from __future__ import annotations
 import hashlib
 import json
@@ -122,6 +143,7 @@ java_major = int(sys.argv[12])
 scope, matching_server_raw, commit, run_id, run_attempt = sys.argv[13:18]
 matching_server = matching_server_raw == "true"
 rc = int(sys.argv[18])
+effective_selector, approved_server_sha = sys.argv[19:21]
 runtime = root / "e2e" / "runtime"
 
 def version_at_least(value: str, want: tuple[int, int, int]) -> bool:
@@ -206,6 +228,7 @@ if scope == "client":
         resolution_lock_path.is_file()
         and valid_sha256(resolution_lock_sha)
         and file_sha256(resolution_lock_path) == resolution_lock_sha.lower()
+        and (read_path(resolution_lock_path) or {}).get("selector") == effective_selector
     )
     manifest_settings = package.get("manifestSettings") if isinstance(package.get("manifestSettings"), dict) else {}
     minecraft_settings = manifest_settings.get("minecraft") if isinstance(manifest_settings.get("minecraft"), dict) else {}
@@ -215,6 +238,8 @@ if scope == "client":
         runtime_resolved = profile_id != "" and probe.get("minecraftVersion") == profile_id and probe.get("mainClass") == install.get("mainClass") and int(probe.get("classpathEntries") or 0) > 0
         resolved = str(install.get("loaderVersion") or ((base.get("minecraft") or {}).get("resolvedLoaderVersion")) or "")
         materialized = materialized and install.get("loader") == loader and resolved not in ("", "latest", "latest-stable", "stable", "recommended")
+        if approved_server_sha:
+            materialized = materialized and resolved == effective_selector
     else:
         runtime_resolved = probe.get("minecraftVersion") == minecraft and probe.get("mainClass") not in (None, "") and int(probe.get("classpathEntries") or 0) > 0
         resolved = ""
@@ -314,6 +339,7 @@ if scope == "client":
             and live.get("minecraftVersion") == minecraft
             and live.get("loader") == loader
             and live.get("loaderVersion") == resolved
+            and (not approved_server_sha or (read("live-server-ready.json") or {}).get("pinManifestSha256") == approved_server_sha)
             and live.get("profileId") == probe.get("minecraftVersion")
             and live.get("javaMajor") == java_major
             and live.get("playerJoined") is True
@@ -322,7 +348,7 @@ if scope == "client":
             and probe.get("matchingServer") == "127.0.0.1"
             and probe.get("matchingServerPort") == live.get("clientConnectPort", live.get("serverPort"))
             and (not live.get("resourceGateSha256") or ((runtime / "resource-ready-proxy.json").is_file() and live.get("resourceGateSha256") == file_sha256(runtime / "resource-ready-proxy.json")))
-            and (not (os_name == "linux" and ((loader == "vanilla" and re.fullmatch(r"1\.(14|15|16|17|18|19)(\.\d+)?", minecraft)) or (loader in ("fabric", "quilt") and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", minecraft)) or (loader == "fabric" and minecraft == "1.19"))) or bool(live.get("resourceGateSha256")))
+            and (not (os_name == "linux" and ((loader == "vanilla" and re.fullmatch(r"1\.(14|15|16|17|18|19)(\.\d+)?", minecraft)) or (loader in ("fabric", "quilt") and re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", minecraft)) or (loader in ("fabric", "quilt") and minecraft == "1.19"))) or bool(live.get("resourceGateSha256")))
             and server_log_path.is_file()
             and cert_path.is_file()
             and witness_path.is_file()
@@ -393,6 +419,7 @@ else:
         resolution_lock_path.is_file()
         and valid_sha256(resolution_lock_sha)
         and file_sha256(resolution_lock_path) == resolution_lock_sha.lower()
+        and (read_path(resolution_lock_path) or {}).get("selector") == effective_selector
     )
     checks = {
         "packageVerified": verify.get("status") == "valid" and (verify.get("verify") or {}).get("valid") is True,
@@ -463,6 +490,8 @@ payload = {
     "minecraftVersion": minecraft,
     "loader": loader,
     "loaderSelector": selector,
+    "effectiveLoaderSelector": effective_selector,
+    "approvedServerManifestSha256": approved_server_sha,
     "resolvedLoaderVersion": resolved,
     "resolutionLockSha256": resolution_lock_sha if loader != "vanilla" else "",
     "resolutionSourceSha256": resolution_source_sha if loader != "vanilla" else "",

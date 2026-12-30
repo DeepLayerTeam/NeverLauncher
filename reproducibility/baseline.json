@@ -117,8 +117,8 @@
       "size": 1185
     },
     ".github/workflows/compatibility-canary.yml": {
-      "sha256": "3519295f65bb1dc7e44bf6deec977c596192e79e77708b0237592acb0500479e",
-      "size": 24857
+      "sha256": "457055f8aebef33b79e04e12a53ab5ec9662cf7e61939e5514ec607278be284b",
+      "size": 24940
     },
     ".github/workflows/compatibility-server-acquisition.yml": {
       "sha256": "2e7ffdb3280141be58233038509fb74ed3f6a138533c86529ffaece95b074fe0",
@@ -133,8 +133,8 @@
       "size": 10128
     },
     ".github/workflows/compatibility.yml": {
-      "sha256": "d423f411bd7b4fbf30c541b33aaaedcd72ed9e50cee38cab4a5afd291b50251d",
-      "size": 48403
+      "sha256": "fb0393dfae8abdcb106eeb5bf8c20597421af1a2ce8b34d9324dda34bb252e13",
+      "size": 48569
     },
     ".github/workflows/component-upgrade.yml": {
       "sha256": "d8c99cb0a1bb788770c9b8597925b92fb943a1ea49b7ee8b66d18e16506d0fe9",
@@ -701,8 +701,8 @@
       "size": 5625
     },
     ".github/workflows/real-soak.yml": {
-      "sha256": "cce326e1e10f7938cbfbf62711bb3264abc2e99937ea35527247ee6b5bdc99a5",
-      "size": 7601
+      "sha256": "db3418651b3044cc1e2d0a894a0f808eee8a036f6f981b95b427493d5ac7ae1d",
+      "size": 7693
     },
     ".github/workflows/release-bom.yml": {
       "sha256": "e1fb626ce2866aa01b0daeed482b9dd1023029dfeb18983d6f1e53e3b6511e05",
@@ -1065,8 +1065,8 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "dd68fd42a0252df4c5aad121cf7a02c22d22e20c6bf5a160267dbcd739495d44",
-      "size": 1591036
+      "sha256": "f58e463f9dbd1004f3254dd18cedd4be374ff0d52c68dfd993dbd74fb827d9a0",
+      "size": 1591303
     },
     "e2e/docker-compose.federation-e2e.yml": {
       "sha256": "8fdac8ce7cafccf477dee1df7906c3f379d1531f5ef574a760b1334a32b675ea",
@@ -1117,8 +1117,8 @@
       "size": 9257
     },
     "e2e/scripts/fetch_server_bundle.py": {
-      "sha256": "d2ad7bb755fc9b1af7c7166ff3625668f2656a9a2bd6a848a52b0562cab1ce12",
-      "size": 6715
+      "sha256": "d5a28745b40a9528f6907597b09552d5fdd8d0faf3c1447c612c760afe7db08e",
+      "size": 8685
     },
     "e2e/scripts/game_cycle.py": {
       "sha256": "700bbab6ce000b357b282ac0b5a080157856a547b064014993c6075d19abf50b",
@@ -1153,8 +1153,8 @@
       "size": 10511
     },
     "e2e/scripts/plan_server_candidates.py": {
-      "sha256": "619325a11a97e931ebad8f71181a0ffe489a514a5097c6be7dc7d0f4be40b8a6",
-      "size": 10933
+      "sha256": "08e3f9743d90f08302009c0b2af006bf527710b547529ed28ab180488d16d525",
+      "size": 11569
     },
     "e2e/scripts/prepare_server_bundle.py": {
       "sha256": "fb55b4a6c0a90b0867c38bab1b681baa682f83a110b49e3616375130e16e7375",
@@ -1185,8 +1185,8 @@
       "size": 6874
     },
     "e2e/scripts/run-compatibility-case.sh": {
-      "sha256": "973eab5f676622eefc2dd9b7c8e52f4f8b5706a3b8a32f81c937433fab81bde6",
-      "size": 29812
+      "sha256": "83fb2e8104586750b8ec4e9867bb521a7923b5feeb09dee157f7916023260c2b",
+      "size": 31502
     },
     "e2e/scripts/run-fabric-certification-case.sh": {
       "sha256": "236efe9ad8eefe96607369063d67ccc072cf7a1b0482a9c7d11093c801e37d7f",
@@ -1301,8 +1301,8 @@
       "size": 4009
     },
     "e2e/scripts/test_fetch_server_bundle.py": {
-      "sha256": "f1fba3d4b68d6cb08f250f3a7f9fdf8e3e57a0a67a8abf45651245d543caa7a5",
-      "size": 5659
+      "sha256": "bc86e84992d93f41a65e860f7578999c914737e25868bfea5d95608afaf3dccc",
+      "size": 7121
     },
     "e2e/scripts/test_game_cycle.py": {
       "sha256": "d47e1660280b2b047920d6b0ac60e6da7de129b6e587f103f5e6b0f4aee41dad",
@@ -1329,8 +1329,8 @@
       "size": 6662
     },
     "e2e/scripts/test_plan_server_candidates.py": {
-      "sha256": "29ce718d8fdecc80989d4b5c39534df24c45763da005e258914c4d92396dcfcc",
-      "size": 9867
+      "sha256": "fc717711e7d21951bbdfb558a5891e008175a9bf45f69e875a5b3eb7581cc656",
+      "size": 10603
     },
     "e2e/scripts/test_prepare_server_bundle.py": {
       "sha256": "4630b6d51d4dddbea60c3eee9750f27183bf30c40abb74c6f801e95c99ee138f",
@@ -1577,8 +1577,8 @@
       "size": 18287
     },
     "scripts/acceptance/inventory.py": {
-      "sha256": "a3f84ccd7bdbca60dd715967ae5a93592165784ddcc1b9567dd3805d6531825b",
-      "size": 32828
+      "sha256": "fb2bd58dd6b7d17c514d9fd76c23981486f58bb145420b6fc310d68ddf9d1b8a",
+      "size": 34097
     },
     "scripts/acceptance/test_guard_device_bridge_real.py": {
       "sha256": "c2e90c2bc6164e1cd87fb9b474b41506357debf8a53f214e7aa9f43a174c909d",
@@ -1661,8 +1661,8 @@
       "size": 15072
     },
     "scripts/compatibility/matrix.py": {
-      "sha256": "0d37faa0979d138a4946408dc67f2ecd92d1459cda0059ca8c26ceaa4c382ce4",
-      "size": 76059
+      "sha256": "92f09e58bd8a0c5e3bdbee521907e4fac23e00295bff3cb66691749dc74c90d3",
+      "size": 76953
     },
     "scripts/compatibility/retry-macos-sdl3.py": {
       "sha256": "a91bcc655629ec77198de6e6d5468468e5189f24a6558cae9e4ee50e54754170",
@@ -1677,8 +1677,8 @@
       "size": 2695
     },
     "scripts/compatibility/test_matrix.py": {
-      "sha256": "435d228d6228c6f16f97a201b60b79c293e575269dc71623fb90b4a29ee0dc00",
-      "size": 66857
+      "sha256": "222ad5268c7d4bff7a43270f911d031ed9fa05683b687295fd2460dcd00d81d7",
+      "size": 68094
     },
     "scripts/compatibility/test_retry_macos_sdl3.py": {
       "sha256": "6d09f89720ee24e95ed11adac73b3732efb674c6f5aa1392ba7885daa4c94112",

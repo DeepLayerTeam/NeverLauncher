@@ -50,6 +50,19 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(missing, {})
         self.assertEqual(specs, {self.row['id']: {'image': self.image, 'serverEntry': 'server.jar', 'loaderVersion': '0.20.1'}})
 
+    def test_approved_effective_selector_requires_matching_lock_and_digest(self):
+        lock = json.loads(self.lock.read_text())
+        lock['selector'] = '0.20.1'
+        self.write(self.lock, lock)
+        self.data.update(effectiveLoaderSelector='0.20.1', approvedServerManifestSha256='e'*64,
+                         resolutionLockSha256=file_sha256(self.lock))
+        self.data['evidence']['sha256'][self.lock.name] = file_sha256(self.lock)
+        self.write(self.result, self.data)
+        self.assertEqual(self.run_plan()[1], {})
+        self.data['approvedServerManifestSha256'] = ''
+        self.write(self.result, self.data)
+        self.assertIn('Invalid approved loader selection', self.run_plan()[1][self.row['id']])
+
     def test_modified_lock_is_not_used(self):
         self.lock.write_text('{}')
         specs, missing = self.run_plan()

@@ -56,8 +56,16 @@ def resolved_version(row, folder, run_id, commit, version, run_attempt=None):
             (result.get('evidence') or {}).get('sha256', {}).get(name) == digest,
             'Resolution lock digest mismatch')
     resolved = result.get('resolvedLoaderVersion')
+    effective = result.get('effectiveLoaderSelector', row['loaderVersion'])
+    approved = result.get('approvedServerManifestSha256', '')
+    require((effective == row['loaderVersion'] and not approved) or
+            (type(approved) is str and SHA.fullmatch(approved) and type(resolved) is str and
+             re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", resolved) and
+             resolved.lower() not in ("latest", "latest-stable", "stable", "recommended") and effective == resolved and
+             row['loaderVersion'] in ('latest', 'latest-stable', 'stable', 'recommended', resolved)),
+            'Invalid approved loader selection')
     require(type(resolved) is str and lock.get('resolvedVersion') == resolved and
-            lock.get('selector') == row['loaderVersion'], 'Resolution lock version/selector mismatch')
+            lock.get('selector') == effective, 'Resolution lock version/selector mismatch')
     for key in ('resolutionSourceSha256', 'reproducibilitySha256'):
         require(type(result.get(key)) is str and SHA.fullmatch(result[key]), 'Missing resolution digest: ' + key)
     require(lock.get('reproducibilitySha256') == result['reproducibilitySha256'], 'Reproducibility digest mismatch')

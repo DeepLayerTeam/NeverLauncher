@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 
-from fetch_server_bundle import ASSET, fetch, fetch_artifact
+from fetch_server_bundle import ASSET, fetch, fetch_artifact, resolve_client_selector
 
 
 class FetchServerBundleTests(unittest.TestCase):
@@ -38,6 +38,27 @@ class FetchServerBundleTests(unittest.TestCase):
     def run_fetch(self, digest):
         return fetch('DeepLayerTeam/NeverLauncher', 'ci-server-pins', digest, self.target,
                      self.root / 'output', downloader=self.download)
+
+    def test_approved_pin_overrides_mutable_selector(self):
+        digest = self.pins()
+        for selector in ('latest', 'latest-stable', 'stable', 'recommended', '0.16.14'):
+            with self.subTest(selector=selector):
+                self.assertEqual(resolve_client_selector(self.source / ASSET, digest, self.target,
+                                                        'fabric', '1.21', selector), '0.16.14')
+        with self.assertRaisesRegex(RuntimeError, 'conflicts'):
+            resolve_client_selector(self.source / ASSET, digest, self.target, 'fabric', '1.21', '0.16.15')
+
+    def test_approved_selection_fails_closed(self):
+        digest = self.pins()
+        for sha, loader, mc in (('', 'fabric', '1.21'), ('a'*64, 'fabric', '1.21'),
+                                (digest, 'quilt', '1.21'), (digest, 'fabric', '1.20')):
+            with self.subTest(sha=sha, loader=loader, mc=mc), self.assertRaises(RuntimeError):
+                resolve_client_selector(self.source / ASSET, sha, self.target, loader, mc, 'latest-stable')
+        for version in ('LATEST', 'latest-stable', '0.16.14\nmalicious'):
+            self.entry['loaderVersion'] = version
+            with self.subTest(version=version), self.assertRaisesRegex(RuntimeError, 'not exact'):
+                resolve_client_selector(self.source / ASSET, self.pins(), self.target,
+                                        'fabric', '1.21', 'latest-stable')
 
     def test_verified_download(self):
         pins, directory = self.run_fetch(self.pins())

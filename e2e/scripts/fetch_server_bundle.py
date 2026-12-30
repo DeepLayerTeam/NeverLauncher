@@ -110,6 +110,38 @@ def fetch_pinned(manifest_sha, target, directory, downloader):
     return pins, directory
 
 
+# Keep the catalog selector for matrix identity; use the independently approved
+# server version for materialization. A mutable upstream selector may advance
+# after the server bundle was built and approved.
+CLIENT_VERSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\Z')
+MUTABLE = {'latest', 'latest-stable', 'stable', 'recommended'}
+
+
+def resolve_client_selector(pins, manifest_sha, target, loader, minecraft, selector):
+    require(loader in ('fabric', 'quilt', 'forge', 'neoforge'), 'Invalid modded loader')
+    require(type(selector) is str and CLIENT_VERSION.fullmatch(selector), 'Invalid catalog loader selector')
+    require(type(target) is str and ID.fullmatch(target), 'Invalid compatibility target')
+    require(type(manifest_sha) is str and SHA.fullmatch(manifest_sha), 'Expected independently approved manifest SHA-256')
+    pins = Path(pins)
+    require(pins.is_file() and not pins.is_symlink() and pins.stat().st_size <= 8 * 1024**2,
+            'Missing or unsafe server pin manifest')
+    require(file_sha256(pins) == manifest_sha, 'Server pin manifest SHA-256 mismatch')
+    manifest = read_json(pins)
+    require(type(manifest) is dict and manifest.get('schema') == 'launcher.compatibility-server/0.52.4',
+            'Invalid server pin schema')
+    targets = manifest.get('targets')
+    require(type(targets) is dict and type(targets.get(target)) is dict, 'No approved server bundle for ' + target)
+    entry = targets[target]
+    require(entry.get('loader') == loader and entry.get('minecraft') == minecraft,
+            'Approved server loader or Minecraft mismatch')
+    version = entry.get('loaderVersion')
+    require(type(version) is str and CLIENT_VERSION.fullmatch(version) and version.lower() not in MUTABLE,
+            'Approved server loader version is not exact')
+    require(selector.lower() in MUTABLE or selector == version,
+            'Approved server loader version conflicts with exact catalog selector')
+    return version
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', required=True)
