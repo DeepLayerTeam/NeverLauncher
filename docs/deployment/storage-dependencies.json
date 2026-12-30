@@ -15503,6 +15503,16 @@
       ]
     },
     {
+      "path": "e2e/scripts/test_connect_legacy_vanilla_menu.py",
+      "findings": [
+        {
+          "category": "postgresql-sql-dialect",
+          "line": 246,
+          "evidence": "return subprocess.run(['bash','-c',f'[[ \"$1\" =~ {regex} ]]','bash',version]).returncode == 0"
+        }
+      ]
+    },
+    {
       "path": "e2e/scripts/test_durable_postgres_startup.py",
       "findings": [
         {

@@ -1065,8 +1065,8 @@
       "size": 3439
     },
     "docs/deployment/storage-dependencies.json": {
-      "sha256": "1b0a8ce2ccce36ec58e8716dfe832bcb126d7691d1f00475ae8afa304e862c6e",
-      "size": 1590720
+      "sha256": "dd68fd42a0252df4c5aad121cf7a02c22d22e20c6bf5a160267dbcd739495d44",
+      "size": 1591036
     },
     "e2e/docker-compose.federation-e2e.yml": {
       "sha256": "8fdac8ce7cafccf477dee1df7906c3f379d1531f5ef574a760b1334a32b675ea",
