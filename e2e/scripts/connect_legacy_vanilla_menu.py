@@ -146,33 +146,16 @@ def label_centres(tsv: str, labels: tuple[str, ...], width: int, height: int,
 
 
 def active_title_buttons(gray: bytes, width: int, height: int) -> list[tuple[int, int, int, int]]:
-    """Detect the actual bordered 200x20 controls of a GUI-scale-1 title screen.
+    """Recognize centred title controls at observed GUI scales 1 and 2.
 
-    This is not a coordinate fallback: both horizontal borders and both side
-    borders must exist in the current captured image. A dark inactive button
-    is excluded, and the caller must still recognize its exact text.
+    Reuse the active-button border and fill checks used for the dialog.
+    Old applets may render at scale 2 despite guiScale:1. Allow one pixel
+    of centring discrepancy due to integer rounding of scaled dimensions.
+    The caller must still recognize the unique, exact visible label.
     """
-    if len(gray) != width * height or not 640 <= width <= 1280 or not 480 <= height <= 900:
-        return []
-    bw, bh = 200, 20
-    x = (width - bw) // 2
-    right = x + bw - 1
-    boxes = []
-    for y in range(height // 4, height * 3 // 4 - bh):
-        top = gray[y*width+x:y*width+x+bw]
-        bottom = gray[(y+bh-1)*width+x:(y+bh-1)*width+x+bw]
-        if sum(v <= 16 for v in top) < bw-2 or sum(v <= 16 for v in bottom) < bw-2:
-            continue
-        if any(gray[row*width+x] > 16 or gray[row*width+right] > 16
-               for row in range(y+1, y+bh-1)):
-            continue
-        interior = gray[(y+2)*width+x+10:(y+2)*width+right-9]
-        # The disabled Multiplayer control in the actual 1.16.4 evidence
-        # has dark fill (~43); active old title buttons have fill > 100.
-        if not interior or sum(interior)/len(interior) < 75:
-            continue
-        boxes.append((x, y, bw, bh))
-    # Ambiguous non-title geometry is not a reason to click.
+    boxes = [(x, y, w, h) for x, y, w, h in active_dialog_buttons(gray, width, height)
+             if w == 10*h and abs(2*x+w-width) <= 2
+             and y >= height//4 and y+h <= height*3//4]
     return boxes if 1 <= len(boxes) <= 5 else []
 
 
@@ -184,10 +167,11 @@ def title_multiplayer_fallback(png: bytes, width: int, height: int) -> dict[str,
     for x,y,w,h in active_title_buttons(gray,width,height):
         # Isolate the label from the noisy textured button/background, then
         # preserve the original pixel font at a larger integer scale.
-        crop = f'{w-20}x{h-4}+{x+10}+{y+2}'
+        scale = h // 20
+        crop = f'{w-20*scale}x{h-4*scale}+{x+10*scale}+{y+2*scale}'
         prepared = subprocess.run(['convert','png:-','-crop',crop,'+repage',
                                    '-colorspace','gray','-threshold','65%','-negate',
-                                   '-filter','point','-resize','800%',
+                                   '-filter','point','-resize',f'{800//scale}%',
                                    '-bordercolor','white','-border','20','png:-'],
                                   input=png,check=True,capture_output=True,timeout=8).stdout
         result = subprocess.run(['tesseract','stdin','stdout','-l','eng','--psm','7'],

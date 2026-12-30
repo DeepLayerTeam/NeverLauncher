@@ -1105,8 +1105,8 @@
       "size": 10386
     },
     "e2e/scripts/connect_legacy_vanilla_menu.py": {
-      "sha256": "5cc59b4393a8cbffc807c92ca658c9dba88deb6dc341320208babbe73f7a631b",
-      "size": 26231
+      "sha256": "a2abe27e34e0a764a6e833bdf119d6db1984662c2f5d1d81e092b61370072e83",
+      "size": 25559
     },
     "e2e/scripts/discover_server_images.py": {
       "sha256": "fc0e6978ee582a85c2ff641a0a7bab8d19cc2e001a6ef75e663b46e65f6775c7",
@@ -1289,8 +1289,8 @@
       "size": 4727
     },
     "e2e/scripts/test_connect_legacy_vanilla_menu.py": {
-      "sha256": "bd09cf8b399ad4edbe17af73ab525906d627ab006f7407a584d8b9214815d4f9",
-      "size": 20179
+      "sha256": "6fd4fd3f8fdc9e8e3dce6086de2dcde97426fd42b4a51dc2b4f46c783f4f3d12",
+      "size": 21698
     },
     "e2e/scripts/test_discover_server_images.py": {
       "sha256": "7fcb82712e801fecd2f22d0dc0b205e0df2ea47dcb1493e148892614fa3cf6f9",

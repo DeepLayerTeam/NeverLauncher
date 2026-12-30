@@ -89,6 +89,32 @@ class LegacyMenuTests(unittest.TestCase):
         pixels[192*width+x:192*width+x+200]=bytes([90])*200
         self.assertEqual(menu.active_title_buttons(bytes(pixels),width,height),[])
 
+    def test_title_scale_two_uses_observed_active_controls(self):
+        width, height = 854, 480
+        pixels = bytearray([90]) * (width * height)
+        x = 226  # integer rounding in the actual 1.2.4 capture
+        for y, fill in ((216,105),(264,105),(312,43)):
+            for row in range(y,y+40):
+                pixels[row*width+x:row*width+x+400] = (bytes(400) if row < y+2 or row >= y+38
+                    else bytes(2)+bytes([fill])*396+bytes(2))
+        self.assertEqual(menu.active_title_buttons(bytes(pixels),width,height),
+                         [(226,216,400,40),(226,264,400,40)])
+        labels = iter([b'Singleplayer\n',b'Multiplayer\n'])
+        def recognize(args,**kwargs):
+            if args[-1]=='gray:-': return SimpleNamespace(stdout=bytes(pixels))
+            if args[0]=='convert':
+                self.assertIn('400%',args)
+                self.assertIn(args[args.index('-crop')+1],('360x32+246+220','360x32+246+268'))
+                return SimpleNamespace(stdout=b'prepared')
+            return SimpleNamespace(stdout=next(labels))
+        with patch.object(menu.subprocess,'run',side_effect=recognize):
+            self.assertEqual(menu.title_multiplayer_fallback(b'png',width,height),
+                             {'Multiplayer':(426,284)})
+        # Damage the second side-border pixel of the Multiplayer control.
+        pixels[280*width+x+1] = 105
+        self.assertEqual(menu.active_title_buttons(bytes(pixels),width,height),
+                         [(226,216,400,40)])
+
     def test_dialog_fallback_recognizes_only_active_unique_bordered_buttons(self):
         width,height=854,480
         pixels=bytearray([32])*(width*height)
