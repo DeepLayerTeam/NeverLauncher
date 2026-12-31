@@ -36,7 +36,7 @@ certification_run_client() {
   if [[ "$os_name" == "linux" ]]; then
     export LIBGL_ALWAYS_SOFTWARE=1
     xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' "$runtime_bin" "$@" > "$output"
-  elif [[ "$os_name" == "macos" && "${LAUNCHER_E2E_MINECRAFT_VERSION:-}" == "26.3" && ( "${LAUNCHER_E2E_LOADER:-}" == "fabric" || "${LAUNCHER_E2E_LOADER:-}" == "vanilla" || "${LAUNCHER_E2E_LOADER:-}" == "forge" ) ]]; then
+  elif [[ "$os_name" == "macos" && "${LAUNCHER_E2E_MINECRAFT_VERSION:-}" == "26.3" && ( "${LAUNCHER_E2E_LOADER:-}" == "fabric" || "${LAUNCHER_E2E_LOADER:-}" == "vanilla" || "${LAUNCHER_E2E_LOADER:-}" == "forge" || "${LAUNCHER_E2E_LOADER:-}" == "quilt" ) ]]; then
     # Некоторые клиенты macOS 26.3 завершаются в SDL 3 до создания окна, включая
     # ForgeBootstrap на macOS x64. Повторяйте только при зафиксированном нативном SDL
     # SIGABRT; успешность требует настоящих свидетельств E2E. Повторно запускайте

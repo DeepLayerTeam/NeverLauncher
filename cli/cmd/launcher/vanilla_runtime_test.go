@@ -1129,6 +1129,34 @@ func TestPreferMojangARM64Natives(t *testing.T) {
 	}
 }
 
+func TestLWJGLARM64AliasesAndUnsafeBinding(t *testing.T) {
+	java := MojangLibrary{Name: "org.lwjgl:lwjgl:3.4.3:unsafe"}
+	arm := MojangLibrary{Name: "org.lwjgl:lwjgl:3.4.3:natives-linux-aarch64"}
+	wrong := MojangLibrary{Name: "org.lwjgl:lwjgl:3.4.2:natives-linux-aarch64"}
+	if !mojangHasARM64Native(java, []MojangLibrary{arm}) || mojangHasARM64Native(java, []MojangLibrary{wrong}) {
+		t.Fatal("Нативный архив должен совпадать с точным модулем и версией")
+	}
+	for _, suffix := range []string{"arm64", "aarch64", "x64"} {
+		name := "libraries/org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3-natives-linux-" + suffix + ".jar"
+		if isLWJGLARM64NativeArchive(name) != (suffix != "x64") {
+			t.Fatal(name)
+		}
+	}
+	root := t.TempDir()
+	rel := "linux/aarch64/org/lwjgl/liblwjgl.so"
+	file := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("verified-native"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	aliases, err := flattenLWJGLARM64Natives(root, []string{rel})
+	if err != nil || len(aliases) != 1 || aliases[0] != "liblwjgl.so" {
+		t.Fatalf("%v: %v", aliases, err)
+	}
+}
+
 func TestFlattenLWJGLARM64Natives(t *testing.T) {
 	root := t.TempDir()
 	nested := "linux/arm64/org/lwjgl/liblwjgl.so"

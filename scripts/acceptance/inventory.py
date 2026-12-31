@@ -199,11 +199,11 @@ def verify_runtime_bytes(target, result_path: Path):
         # same server that RCON observed. Never accept a direct connection as a substitute
         # for the mandatory resource gate on the affected Linux versions.
         client_port = live.get('serverPort')
-        proxy_required = (target['os'] == 'linux' and ((loader == 'vanilla' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and re.fullmatch(r'1\.(14|15|16|17|18)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and target['minecraft'] == '1.19')))
+        proxy_required = (target['os'] == 'linux' and ((loader == 'vanilla' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and re.fullmatch(r'1\.(14|15|16|17|18)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and target['minecraft'] == '1.19') or (loader == 'forge' and target['minecraft'] in ('1.14.2', '1.14.3'))))
         proxy_path = runtime / 'resource-ready-proxy.json'
         if proxy_required or live.get('resourceGateSha256') is not None or proxy_path.exists():
             proxy = read_json(proxy_path)
-            require(loader in ('vanilla', 'fabric', 'quilt') and proxy.get('schemaVersion') == '1.0' and
+            require((loader in ('vanilla', 'fabric', 'quilt') or (loader == 'forge' and proxy_required)) and proxy.get('schemaVersion') == '1.0' and
                     proxy.get('profileId') == cert.get('minecraftVersion') and
                     proxy.get('minecraftVersion') == target['minecraft'] and
                     proxy.get('status') == 'released' and proxy.get('atlasReady') is True and
@@ -301,7 +301,7 @@ def verify_compatibility(target, record, commit, run_id, attempt):
             final_path = runtime_dir / (target['loader'] + '-certification.json')
             final = read_json(final_path)
             require(target['os'] == 'macos' and target['minecraft'] == '26.3' and
-                    target['loader'] in ('vanilla', 'fabric', 'forge') and
+                    target['loader'] in ('vanilla', 'fabric', 'forge', 'quilt') and
                     hashes.get(first_name) == digest(first_path) and
                     hashes.get(retry_name) == digest(retry_path) and
                     retry.get('schemaVersion') == '1.0' and retry.get('reason') == 'macos-26.3-sdl3-sigabrt' and

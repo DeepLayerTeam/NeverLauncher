@@ -89,6 +89,19 @@ class LegacyMenuTests(unittest.TestCase):
         pixels[192*width+x:192*width+x+200]=bytes([90])*200
         self.assertEqual(menu.active_title_buttons(bytes(pixels),width,height),[])
 
+    def test_direct_connection_label_is_a_verified_dialog_control(self):
+        width, height = 854, 480
+        pixels = bytearray([32]) * (width * height)
+        x, y = 327, 400
+        for row in range(y, y + 20):
+            pixels[row*width+x:row*width+x+200] = (bytes(200) if row in (y, y+19)
+                else b'\0'+bytes([105])*198+b'\0')
+        self.assertEqual(menu.observed_controls({'Direct Connection': (427, 410)},
+                         bytes(pixels), width, height), {'Direct Connection': (427, 410)})
+        pixels[y*width+x:y*width+x+200] = bytes([90])*200
+        self.assertEqual(menu.observed_controls({'Direct Connection': (427, 410)},
+                         bytes(pixels), width, height), {})
+
     def test_title_scale_two_uses_observed_active_controls(self):
         width, height = 854, 480
         pixels = bytearray([90]) * (width * height)

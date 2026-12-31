@@ -10,6 +10,7 @@ from live_join import file_sha256
 
 from build_server_candidates import (build, candidate_command, resolve_server_entry, validated_specs,
                                      reviewed_image_for, installer_java_major, clean_installer_metadata,
+                                     package_container_log4j_agent,
                                      HISTORICAL_VANILLA, HISTORICAL_BASE, HistoricalNoRedirect)
 
 
@@ -296,6 +297,43 @@ class CandidateTests(unittest.TestCase):
             with zipfile.ZipFile(root/'quilt-server-1.20.5-0.30.2-launcher.jar', 'w') as jar:
                 jar.writestr('fixture', 'fixture')
             self.assertEqual(resolve_server_entry(row, spec, root), 'quilt-server-1.20.5-0.30.2-launcher.jar')
+
+    def test_portable_forge_log4j_agent_remains_pinned_and_packaged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            row = {**self.row, 'loader': 'forge', 'minecraft': '1.17.1', 'id': 'forge-1.17.1-linux-x64'}
+            spec = {**self.spec, 'loaderVersion': '37.1.1', 'serverEntry': 'run.sh'}
+            targets = root/'targets.json'; targets.write_text(json.dumps({'targets': [row]}))
+            config = root/'spec.json'; config.write_text(json.dumps({row['id']: spec}))
+            calls = []
+            def installer(cmd, **kwargs):
+                calls.append(cmd)
+                folder = Path(next(x for x in cmd if x.startswith('type=bind,source=')).split('source=')[1].split(',target=')[0])
+                if '--entrypoint' in cmd:
+                    self.assertIn(spec['image'], cmd)
+                    self.assertIn('none', cmd)
+                    with zipfile.ZipFile(folder/'Log4jPatcher.jar', 'w') as archive:
+                        archive.writestr('META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\nPremain-Class: fixture.Agent\n')
+                else:
+                    (folder/'run.sh').write_text('java @user_jvm_args.txt')
+                    (folder/'user_jvm_args.txt').write_bytes(b'-Xmx1G\r\n-javaagent:/image/Log4jPatcher.jar=fixture\r\n')
+            out = root/'out'
+            build(targets, config, out, run=installer)
+            self.assertEqual(len(calls), 2)
+            with zipfile.ZipFile(out/(row['id']+'.zip')) as archive:
+                self.assertIn('Log4jPatcher.jar', archive.namelist())
+                self.assertEqual(archive.read('user_jvm_args.txt'), b'-Xmx1G\r\n-javaagent:Log4jPatcher.jar=fixture\r\n')
+
+    def test_missing_agent_does_not_remove_security_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = root/'user_jvm_args.txt'
+            original = b'-javaagent:/image/Log4jPatcher.jar\n'
+            args.write_bytes(original)
+            with self.assertRaises((RuntimeError, OSError)):
+                package_container_log4j_agent({**self.row, 'loader': 'forge'}, self.spec,
+                                              root, run=lambda *a, **k: None)
+            self.assertEqual(args.read_bytes(), original)
 
     def test_acquisition_and_packaging_contract(self):
         with tempfile.TemporaryDirectory() as tmp:

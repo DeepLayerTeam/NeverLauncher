@@ -691,7 +691,7 @@ func installVanilla(ctx context.Context, opts vanillaInstallOptions) (vanillaIns
 			// явно перечисленных Mojang, эти дополнительные архивы отсутствуют
 			// в classpath JVM; поэтому также создавайте безопасные плоские
 			// псевдонимы для java.library.path / org.lwjgl.librarypath.
-			if target.OS == "linux" && target.Arch == "aarch64" && strings.HasSuffix(task.Path, "-natives-linux-arm64.jar") && strings.HasPrefix(task.Path, "libraries/org/lwjgl/") {
+			if target.OS == "linux" && target.Arch == "aarch64" && isLWJGLARM64NativeArchive(task.Path) {
 				aliases, aliasErr := flattenLWJGLARM64Natives(stagingDir, extracted)
 				if aliasErr != nil {
 					_ = os.RemoveAll(stagingDir)
@@ -1741,11 +1741,16 @@ func flattenLWJGLMacOSNatives(root string, extracted []string, arch string) ([]s
 // lwjglLinuxARM64Fallback описывает только нативные модули LWJGL с опубликованными
 // ARM64-классификаторами. Это не универсальный резервный режим для отсутствующих библиотек
 // Mojang: неверные или отсутствующие контрольные суммы издателя приводят к отказу установки.
+func isLWJGLARM64NativeArchive(name string) bool {
+	return strings.HasPrefix(name, "libraries/org/lwjgl/") &&
+		(strings.HasSuffix(name, "-natives-linux-arm64.jar") || strings.HasSuffix(name, "-natives-linux-aarch64.jar"))
+}
+
 func flattenLWJGLARM64Natives(root string, extracted []string) ([]string, error) {
 	aliases := []string{}
 	for _, rel := range extracted {
 		clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(rel)))
-		if !strings.HasPrefix(clean, "linux/arm64/org/lwjgl/") || !strings.HasSuffix(clean, ".so") {
+		if !(strings.HasPrefix(clean, "linux/arm64/org/lwjgl/") || strings.HasPrefix(clean, "linux/aarch64/org/lwjgl/")) || !strings.HasSuffix(clean, ".so") {
 			continue
 		}
 		base := path.Base(clean)
@@ -1828,11 +1833,11 @@ func resolveLWJGLARM64Native(ctx context.Context, client *http.Client, name, nat
 		return "", "", "", errors.New("Invalid Linux ARM64 native path")
 	}
 	paths := []string{nativeRel, strings.TrimSuffix(nativeRel, "-natives-linux-arm64.jar") + "-natives-linux-aarch64.jar"}
-	for i, rel := range paths {
+	for _, rel := range paths {
 		upstream := lwjglLinuxARM64NativeURL(name, rel)
 		shaData, err := fetchLimitedBytes(ctx, client, upstream+".sha1", 256)
 		if err != nil {
-			if i == 0 && err.Error() == "HTTP 404" {
+			if err.Error() == "HTTP 404" {
 				continue
 			}
 			return "", "", "", err
@@ -1853,9 +1858,13 @@ func mojangHasARM64Native(lib MojangLibrary, all []MojangLibrary) bool {
 			return true
 		}
 	}
-	prefix := lib.Name + ":natives-linux-arm64"
+	base := lib.Name
+	// The unsafe Java binding uses the same native classifier as the base module.
+	if strings.HasPrefix(base, "org.lwjgl:lwjgl:") && strings.HasSuffix(base, ":unsafe") {
+		base = strings.TrimSuffix(base, ":unsafe")
+	}
 	for _, entry := range all {
-		if entry.Name == prefix || entry.Name == lib.Name+":natives-linux-aarch64" {
+		if (entry.Name == base+":natives-linux-arm64" || entry.Name == base+":natives-linux-aarch64") && rulesAllowTarget(entry.Rules, vanillaTarget{OS: "linux", Arch: "aarch64"}) {
 			return true
 		}
 	}

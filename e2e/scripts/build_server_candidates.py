@@ -68,6 +68,49 @@ def clean_installer_metadata(destination, loader):
         path.unlink()
 
 
+def package_container_log4j_agent(row, spec, destination, *, run=subprocess.run):
+    """Make the exact image's Forge Log4j patch portable, without removing it.
+
+    SETUP_ONLY can leave /image/Log4jPatcher.jar in user_jvm_args.txt.
+    Acquire the same agent from the digest-pinned installer image and include
+    it in the reviewed bundle. This is not permission to change an approved ZIP.
+    """
+    if row['loader'] not in ('forge', 'neoforge'):
+        return
+    args_path = destination / 'user_jvm_args.txt'
+    try:
+        info = args_path.lstat()
+    except FileNotFoundError:
+        return
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 1024 * 1024,
+            'Unsafe generated JVM argument file')
+    args = args_path.read_bytes()
+    old = b'-javaagent:/image/Log4jPatcher.jar'
+    # Match the exact agent token, preserving any agent options and CRLF.
+    pattern = rb'(?<![^\s"\'])' + re.escape(old) + rb'(?=[=\s"\']|$)'
+    if not re.search(pattern, args):
+        return
+    agent = destination / 'Log4jPatcher.jar'
+    require(not agent.exists() and not agent.is_symlink(), 'Unexpected existing Log4j patch agent')
+    image = spec['image']
+    require(IMAGE.fullmatch(image), 'Installer image must be pinned by SHA-256')
+    run(['docker', 'run', '--rm', '--network', 'none',
+         '--platform', 'linux/amd64' if row['arch'] == 'x86_64' else 'linux/arm64',
+         '--user', f'{os.getuid()}:{os.getgid()}',
+         '--mount', f'type=bind,source={destination},target=/data',
+         '--entrypoint', '/bin/cp', image, '/image/Log4jPatcher.jar', '/data/Log4jPatcher.jar'],
+        check=True, timeout=120)
+    info = agent.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= 64 * 1024**2
+            and zipfile.is_zipfile(agent), 'Invalid Log4j patch agent from installer image')
+    with zipfile.ZipFile(agent) as archive:
+        require('META-INF/MANIFEST.MF' in archive.namelist(), 'Missing Log4j patch agent manifest')
+        require(archive.getinfo('META-INF/MANIFEST.MF').file_size <= 1024 * 1024, 'Oversized Log4j patch agent manifest')
+        manifest = archive.read('META-INF/MANIFEST.MF')
+        require(re.search(rb'(?mi)^Premain-Class:[ \t]*[^\s]+', manifest), 'Missing Log4j patch premain class')
+    args_path.write_bytes(re.sub(pattern, b'-javaagent:Log4jPatcher.jar', args))
+
+
 def reviewed_image_for(row, images):
     """One validated image/entry selection across both acquisition planners."""
     major = installer_java_major(row)
@@ -317,6 +360,7 @@ def build(targets_path, spec_path, output, *, run=subprocess.run, target=None):
                 continue
             run(command, check=True, timeout=1800)
             clean_installer_metadata(destination, targets[target]['loader'])
+            package_container_log4j_agent(targets[target], spec, destination, run=run)
             # Only remove generated top-level configuration; never package player/world data.
             # Any nested private files or symlinks are rejected by prepare_server_bundle.
             for name in FORBIDDEN | {'eula.txt'}:

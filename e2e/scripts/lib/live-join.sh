@@ -14,9 +14,9 @@ certification_live_cleanup() {
     # и в Windows Git Bash, где SIGTERM может обойти блоки finally Python.
     : > "$ROOT/e2e/runtime/live-server-stop.request"
     local attempt
-    # The coordinator can spend 60 s waiting for a clean JVM exit, plus
+    # The coordinator can spend 120 s waiting for a clean JVM exit, plus
     # RCON/cleanup and final log hashing. Do not interrupt its receipt write.
-    for ((attempt=0;attempt<400;attempt++)); do
+    for ((attempt=0;attempt<640;attempt++)); do
       kill -0 "$LIVE_JOIN_DAEMON_PID" 2>/dev/null || break
       sleep 0.25
     done
@@ -36,6 +36,13 @@ certification_live_start() {
   if [[ "${TARGET_OS:-}" == linux ]]; then
     if [[ "$loader" == vanilla && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18|19)(\.[0-9]+)?$ ]]; then
       resource_gate=true
+    elif [[ "$loader" == forge && ( "$MINECRAFT_VERSION" == 1.14.2 || "$MINECRAFT_VERSION" == 1.14.3 ) ]]; then
+      # Both pinned Forge clients entered the world before their first atlas existed.
+      resource_gate=true
+      [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( 10#$client_runtime >= 5 && 10#$client_runtime <= 240 )) || return 3
+      MAX_RUNTIME_SECONDS=240
+      client_runtime=240
+      export LAUNCHER_E2E_CLIENT_RUNTIME_SECONDS="$client_runtime"
     elif [[ ( ( "$loader" == fabric || "$loader" == quilt ) && "$MINECRAFT_VERSION" =~ ^1\.(14|15|16|17|18)(\.[0-9]+)?$ ) || ( ( "$loader" == fabric || "$loader" == quilt ) && "$MINECRAFT_VERSION" == 1.19 ) ]]; then
       resource_gate=true
       [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( 10#$client_runtime >= 5 && 10#$client_runtime <= 240 )) || return 3
@@ -46,10 +53,15 @@ certification_live_start() {
     fi
   fi
   [[ "$client_runtime" =~ ^[0-9]{1,3}$ ]] && (( 10#$client_runtime >= 5 && 10#$client_runtime <= 240 )) || return 3
+  local monitor_seconds=$((10#$client_runtime + 120))
+  # The narrowly gated SDL3 retry may consume a second full client budget.
+  if [[ "${TARGET_OS:-}" == macos && "$MINECRAFT_VERSION" == 26.3 && ( "$loader" == vanilla || "$loader" == fabric || "$loader" == forge || "$loader" == quilt ) ]]; then
+    monitor_seconds=$((2 * 10#$client_runtime + 120))
+  fi
   local -a args=(serve --runtime "$root" --target "$TARGET_ID" --minecraft "$MINECRAFT_VERSION"
     --loader "$loader" --loader-version "$resolved" --java "$JAVA_BIN" --cli "$cli"
     --pins "${LAUNCHER_E2E_SERVER_PINS:-}" --bundle-dir "${LAUNCHER_E2E_SERVER_BUNDLE_DIR:-}"
-    --monitor-seconds "$((10#$client_runtime + 120))")
+    --monitor-seconds "$monitor_seconds")
   # Не используйте старую квитанцию и не оставляйте предыдущий сервер в повторно используемом рабочем каталоге.
   [[ ! -e "$root/live-server-ready.json" && ! -e "$root/live-server-witness.json" && ! -e "$root/live-server-stopped.json" && ! -e "$root/live-server-stop.request" && ! -e "$root/live-join.json" ]] || {
     echo '[live-join] устаревшая квитанция подходящего сервера' >&2; return 2;

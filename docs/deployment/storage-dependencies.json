@@ -1122,7 +1122,7 @@
         },
         {
           "category": "postgresql-config-or-literal",
-          "line": 578,
+          "line": 579,
           "evidence": "jq postgresql-client xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \\"
         }
       ]
@@ -14182,7 +14182,7 @@
         },
         {
           "category": "postgresql-sql-dialect",
-          "line": 118,
+          "line": 130,
           "evidence": "local loader=\"$1\" resolved=\"$2\" profile=\"$3\""
         }
       ]
@@ -15507,7 +15507,7 @@
       "findings": [
         {
           "category": "postgresql-sql-dialect",
-          "line": 246,
+          "line": 259,
           "evidence": "return subprocess.run(['bash','-c',f'[[ \"$1\" =~ {regex} ]]','bash',version]).returncode == 0"
         }
       ]
@@ -15992,7 +15992,7 @@
       "findings": [
         {
           "category": "postgresql-sql-dialect",
-          "line": 93,
+          "line": 103,
           "evidence": "'source \"$1\"; certification_run_client macos \"$2\" \"$3\"',"
         }
       ]

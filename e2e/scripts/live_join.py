@@ -219,7 +219,7 @@ def serve(args):
             # The private JVM console avoids old Minecraft RCON shutdown
             # deadlocks; wrappers retain authenticated RCON shutdown. Only a
             # normal exit of this same process can produce a stopped receipt.
-            healthy_at_stop = server.stop_gracefully(timeout=60)
+            healthy_at_stop = server.stop_gracefully(timeout=120)
             print('[live-join] shutdown result: ' + server.shutdown_reason, flush=True)
         server.close()
         if healthy_at_stop:

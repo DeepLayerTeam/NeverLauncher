@@ -62,6 +62,8 @@ def main() -> int:
                          and isinstance(install.get("minecraftVersion"), str)
                          and (re.fullmatch(r"1\.(14|15|16|17|18)(\.\d+)?", install["minecraftVersion"])
                               or install["minecraftVersion"] == "1.19"))
+    resource_required = resource_required or (os_name == "linux" and loader == "forge"
+                         and install.get("minecraftVersion") in ("1.14.2", "1.14.3"))
     if cert.get("status") != "passed" or resource_required:
         live = load(args.live_join) if args.live_join else {}
         client_port = live.get("serverPort")

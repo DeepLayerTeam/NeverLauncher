@@ -31,6 +31,7 @@ class VanillaSDL3RetryWiringTests(unittest.TestCase):
         self.assertIn('"${LAUNCHER_E2E_LOADER:-}" == "vanilla"', script)
         self.assertIn('"${LAUNCHER_E2E_LOADER:-}" == "fabric"', script)
         self.assertIn('"${LAUNCHER_E2E_LOADER:-}" == "forge"', script)
+        self.assertIn('"${LAUNCHER_E2E_LOADER:-}" == "quilt"', script)
         self.assertIn(
             'python3 "$eligibility" --report "$output" --client-root "$client_root"',
             script,
@@ -42,8 +43,17 @@ class VanillaSDL3RetryWiringTests(unittest.TestCase):
         self.assertIn("e2e/runtime/vanilla-certification.first-attempt.json", flow)
         self.assertIn("e2e/runtime/fabric-certification.first-attempt.json", flow)
         self.assertIn("e2e/runtime/forge-certification.first-attempt.json", flow)
+        self.assertEqual(flow.count("e2e/runtime/quilt-certification.first-attempt.json"), 2)
+        canary = (ROOT / ".github/workflows/compatibility-canary.yml").read_text()
+        self.assertIn("e2e/runtime/quilt-certification.first-attempt.json", canary)
+        self.assertIn("--monitor-seconds \"$monitor_seconds\"", (ROOT / "e2e/scripts/lib/live-join.sh").read_text())
 
     def test_real_vanilla_retry_requires_successful_second_launch(self):
+        for loader in ("vanilla", "quilt"):
+            with self.subTest(loader=loader):
+                self._exercise_retry(loader)
+
+    def _exercise_retry(self, loader):
         with tempfile.TemporaryDirectory() as tmp:
             scratch = Path(tmp)
             scripts = scratch / "scripts/compatibility"
@@ -55,7 +65,7 @@ class VanillaSDL3RetryWiringTests(unittest.TestCase):
             runtime = scratch / "e2e/runtime"
             logs = runtime / "materialized-client/logs"
             logs.mkdir(parents=True)
-            report_path = runtime / "vanilla-certification.json"
+            report_path = runtime / f"{loader}-certification.json"
             log_path = logs / "vanilla-run.log"
             count = scratch / "count.txt"
             fake = scratch / "fake-client.py"
@@ -79,7 +89,7 @@ raise SystemExit(0 if passed else 1)
                 report_path.unlink(missing_ok=True)
                 env = dict(
                     os.environ,
-                    LAUNCHER_E2E_LOADER="vanilla",
+                    LAUNCHER_E2E_LOADER=loader,
                     LAUNCHER_E2E_MINECRAFT_VERSION="26.3",
                     FAKE_COUNT=str(count),
                     FAKE_LOG=str(log_path),
@@ -109,7 +119,7 @@ raise SystemExit(0 if passed else 1)
                 self.assertEqual(
                     run.returncode, 0 if second_succeeds else 1, run.stderr
                 )
-                first = runtime / "vanilla-certification.first-attempt.json"
+                first = runtime / f"{loader}-certification.first-attempt.json"
                 self.assertTrue(first.exists())
                 self.assertEqual(json.loads(first.read_text())["status"], "failed")
                 final = json.loads(report_path.read_text())

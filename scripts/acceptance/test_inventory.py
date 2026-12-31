@@ -76,7 +76,7 @@ class InventoryTests(unittest.TestCase):
         write_json(stopped_file, stopped)
         cert['matchingServer'] = '127.0.0.1'
         proxy = None
-        if (target['os'] == 'linux' and ((loader == 'vanilla' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and re.fullmatch(r'1\.(14|15|16|17|18)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and target['minecraft'] == '1.19'))):
+        if (target['os'] == 'linux' and ((loader == 'vanilla' and re.fullmatch(r'1\.(14|15|16|17|18|19)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and re.fullmatch(r'1\.(14|15|16|17|18)(\.\d+)?', target['minecraft'])) or (loader in ('fabric', 'quilt') and target['minecraft'] == '1.19') or (loader == 'forge' and target['minecraft'] in ('1.14.2', '1.14.3')))):
             proxy = {'schemaVersion': '1.0', 'status': 'released', 'minecraftVersion': target['minecraft'],
                      'profileId': cert['minecraftVersion'],
                      'atlasReady': True, 'backendConnected': True, 'backendHost': '127.0.0.1',

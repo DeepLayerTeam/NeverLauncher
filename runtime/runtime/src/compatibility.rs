@@ -1073,8 +1073,10 @@ fn substitute(value: &str, variables: &HashMap<String, String>) -> Result<String
 }
 
 fn macos_uses_sdl3_game_entry(minecraft_26x: bool, main_class: &str) -> bool {
-    // ForgeBootstrap владеет ранним окном GLFW даже в версиях Minecraft с SDL 3.
-    minecraft_26x && !main_class.starts_with("net.minecraftforge.bootstrap.")
+    // Bootstrap Forge и раннее окно NeoForge используют GLFW до запуска игры SDL 3.
+    minecraft_26x
+        && !main_class.starts_with("net.minecraftforge.bootstrap.")
+        && main_class != "net.neoforged.fml.startup.Client"
 }
 
 fn ensure_macos_first_thread(jvm_args: &mut Vec<String>, os: &str, uses_sdl3_client: bool) {
@@ -1381,6 +1383,15 @@ mod tests {
         assert!(macos_uses_sdl3_game_entry(true, "net.fabricmc.loader.impl.launch.knot.KnotClient"));
         assert!(!macos_uses_sdl3_game_entry(true, "net.minecraftforge.bootstrap.ForgeBootstrap"));
         assert!(!macos_uses_sdl3_game_entry(false, "net.minecraft.client.main.Main"));
+        assert!(!macos_uses_sdl3_game_entry(true, "net.neoforged.fml.startup.Client"));
+        assert!(macos_uses_sdl3_game_entry(true, "org.quiltmc.loader.impl.launch.knot.KnotClient"));
+        let mut neoforge = vec!["-Xmx1024m".to_string()];
+        ensure_macos_first_thread(
+            &mut neoforge,
+            "osx",
+            macos_uses_sdl3_game_entry(true, "net.neoforged.fml.startup.Client"),
+        );
+        assert_eq!(neoforge, ["-Xmx1024m", "-XstartOnFirstThread"]);
 
         let mut forge = vec!["-Xmx1024m".to_string()];
         ensure_macos_first_thread(

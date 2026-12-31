@@ -161,7 +161,7 @@ python3 "$ROOT/e2e/scripts/prepare-legacy-forge-config.py" \
   --client-root "$RUNTIME_DIR/materialized-client" \
   --minecraft "$MINECRAFT_VERSION"
 
-certification_live_start forge "$RESOLVED_LOADER" "$NL_BIN" "$RUNTIME_DIR/materialized-client"
+certification_live_start forge "$RESOLVED_LOADER" "$NL_BIN" "$RUNTIME_DIR/materialized-client" "$PROFILE_ID"
 
 printf '[forge-cert] Запуск реального профиля клиента Forge %s на Java %s\n' "$PROFILE_ID" "$JAVA_MAJOR"
 export LAUNCHER_RESOLUTION_WIDTH=854

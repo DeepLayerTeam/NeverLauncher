@@ -186,7 +186,7 @@ def title_multiplayer_fallback(png: bytes, width: int, height: int) -> dict[str,
 # difficult for sparse full-window OCR. Locate the visible active control by
 # its own borders, then recognize its cropped pixel-font label. Never use a
 # fixed button coordinate or treat a disabled control as an input target.
-DIALOG_BUTTON_LABELS = frozenset(('Direct Connect', 'Join Server', 'Proceed'))
+DIALOG_BUTTON_LABELS = frozenset(('Direct Connect', 'Direct Connection', 'Join Server', 'Proceed'))
 
 
 def active_dialog_buttons(gray: bytes, width: int, height: int) -> list[tuple[int, int, int, int]]:
@@ -388,12 +388,12 @@ def navigate(window: str, version: str, port: int, proxy: Path | None = None,
     held_click(window,pos)
     # Modern first-run confirmation may appear despite a saved option. Only
     # interact with recognized actual controls, never a hard-coded screen row.
-    label,pos=visible('NeverLauncher CI','Direct Connect','Proceed')
+    label,pos=visible('NeverLauncher CI','Direct Connect','Direct Connection','Proceed')
     if label=='Proceed':
         held_click(window,pos)
-        label,pos=visible('NeverLauncher CI','Direct Connect')
+        label,pos=visible('NeverLauncher CI','Direct Connect','Direct Connection')
     held_click(window,pos)
-    if label=='Direct Connect':
+    if label in ('Direct Connect','Direct Connection'):
         # capture_labels returns the observed textbox centre, never a label offset.
         _,field=visible('Server Address')
         if not (0<=field[0]<width and 0<=field[1]<height):
