@@ -990,6 +990,14 @@ func runVanillaDownloads(ctx context.Context, client *http.Client, root string, 
 	if firstErr != nil {
 		return nil, firstErr
 	}
+	// Cancellation may stop the producer before any worker receives a task.
+	// Never publish a partial materialization even without a factory recorder.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) != len(tasks) {
+		return nil, fmt.Errorf("неполная загрузка артефактов: %d/%d", len(out), len(tasks))
+	}
 	if err := factoryRecorderFromContext0271(ctx).recordTasks(tasks, out); err != nil {
 		return nil, err
 	}
@@ -1182,26 +1190,94 @@ func inspectVanillaPartial(tmp string, task vanillaDownloadTask) (offset int64, 
 	return info.Size(), false, nil
 }
 
-func fetchVanillaArtifactResponse(ctx context.Context, client *http.Client, task vanillaDownloadTask, resumeOffset int64) (*http.Response, bool, error) {
-	if resumeOffset > 0 && task.Size > resumeOffset {
-		headers := make(http.Header)
-		headers.Set("Range", fmt.Sprintf("bytes=%d-", resumeOffset))
-		resp, err := compatibilityGETWithHeaders(ctx, client, task.URL, "Launcher/"+version+" VanillaMaterializer", headers)
-		if err != nil {
-			return nil, false, err
-		}
-		if resp.StatusCode == http.StatusPartialContent {
-			return resp, true, nil
-		}
-		// Серверы могут игнорировать Range и возвращать полный HTTP 200. Тогда
-		// начинайте с нуля; никогда не дописывайте полное тело к частичному файлу.
-		if resp.StatusCode == http.StatusOK {
-			return resp, false, nil
-		}
-		return resp, false, nil
+// forgeLibraryRecoveryURLs permits recovery only for an exact, pinned Maven
+// library from a known official repository. Never substitute coordinates, a
+// classifier, a version, or a hash; do not route arbitrary/custom URLs.
+func forgeLibraryRecoveryURLs(task vanillaDownloadTask) []string {
+	if (task.Kind != "forge-library" && task.Kind != "neoforge-library") || !validSHA1Hex(task.SHA1) || !strings.HasPrefix(task.Path, "libraries/") {
+		return nil
 	}
-	resp, err := compatibilityGET(ctx, client, task.URL, "Launcher/"+version+" VanillaMaterializer")
-	return resp, false, err
+	rel := strings.TrimPrefix(task.Path, "libraries/")
+	if validateVanillaRelativePath(rel) != nil {
+		return nil
+	}
+	bases := []string{defaultForgeMavenBase, defaultNeoForgeMavenBase, defaultMavenCentralBase, defaultMojangLibraryBase}
+	primary := ""
+	for _, base := range bases {
+		if task.URL == base+"/"+rel {
+			primary = base
+			break
+		}
+	}
+	if primary == "" {
+		return nil
+	}
+	// The same repository may have a cached negative response. Retry the
+	// exact path with cache bypass before trying a publisher's other Maven
+	// repository. Every returned byte remains subject to the ORIGINAL pin.
+	urls := []string{task.URL, task.URL}
+	for _, base := range bases {
+		if base != primary {
+			urls = append(urls, base+"/"+rel)
+		}
+	}
+	return urls
+}
+
+func fetchPinnedArtifactResponse(ctx context.Context, client *http.Client, task vanillaDownloadTask, headers http.Header) (*http.Response, error) {
+	agent := "Launcher/" + version + " VanillaMaterializer"
+	resp, err := compatibilityGETWithHeaders(ctx, client, task.URL, agent, headers)
+	if err != nil || resp.StatusCode != http.StatusNotFound {
+		return resp, err
+	}
+	urls := forgeLibraryRecoveryURLs(task)
+	if len(urls) == 0 {
+		return resp, nil
+	}
+	retryHeaders := headers.Clone()
+	if retryHeaders == nil {
+		retryHeaders = make(http.Header)
+	}
+	retryHeaders.Set("Cache-Control", "no-cache, no-store")
+	retryHeaders.Set("Pragma", "no-cache")
+	for i, candidate := range urls {
+		if err := ctx.Err(); err != nil {
+			resp.Body.Close()
+			return nil, err
+		}
+		resp.Body.Close()
+		if i < 2 {
+			if err := sleepContext(ctx, compatibilityRetryDelay(nil, i)); err != nil {
+				return nil, err
+			}
+		}
+		resp, err = compatibilityGETWithHeaders(ctx, client, candidate, agent, retryHeaders)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode != http.StatusNotFound {
+			if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusPartialContent {
+				fmt.Fprintf(os.Stderr, "[maven-recovery] %s: %s (исходный SHA-1 сохраняется)\n", task.Path, candidate)
+			}
+			return resp, nil
+		}
+	}
+	return resp, nil
+}
+
+func fetchVanillaArtifactResponse(ctx context.Context, client *http.Client, task vanillaDownloadTask, resumeOffset int64) (*http.Response, bool, error) {
+	var headers http.Header
+	if resumeOffset > 0 && task.Size > resumeOffset {
+		headers = make(http.Header)
+		headers.Set("Range", fmt.Sprintf("bytes=%d-", resumeOffset))
+	}
+	resp, err := fetchPinnedArtifactResponse(ctx, client, task, headers)
+	if err != nil {
+		return nil, false, err
+	}
+	// A mirror can ignore Range. The caller verifies the range/size and the
+	// complete artifact hash before the atomic publish, even after recovery.
+	return resp, headers != nil && resp.StatusCode == http.StatusPartialContent, nil
 }
 
 func validateContentRange(value string, expectedStart, expectedTotal int64) error {

@@ -1262,3 +1262,107 @@ func TestFlattenLWJGLWindowsNativesRejectsSymlinkSource(t *testing.T) {
 		t.Fatal("Принят нативный исходный файл через символическую ссылку")
 	}
 }
+
+// A deterministic CDN/repository fixture: URLs retain their real official
+// hostnames but no network is used. The production digest is still checked.
+type pinnedMavenRecoveryTransport func(*http.Request) (*http.Response, error)
+
+func (f pinnedMavenRecoveryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestPinnedForgeMavenRecovery(t *testing.T) {
+	payload := []byte("exact Maven artifact")
+	rel := "org/ow2/asm/asm/9.7.1/asm-9.7.1.jar"
+	primary := defaultForgeMavenBase + "/" + rel
+	mirror := defaultMavenCentralBase + "/" + rel
+	base := vanillaDownloadTask{Path: "libraries/" + rel, URL: primary, Kind: "forge-library", SHA1: sha1hex(payload), Size: int64(len(payload))}
+	for _, tc := range []struct {
+		name                      string
+		change                    func(*vanillaDownloadTask)
+		status                    int
+		body                      []byte
+		wantRecovery, wantSuccess bool
+	}{
+		{name: "exact pinned mirror", status: http.StatusNotFound, body: payload, wantRecovery: true, wantSuccess: true},
+		{name: "wrong bytes are rejected", status: http.StatusNotFound, body: bytes.Repeat([]byte("x"), len(payload)), wantRecovery: true},
+		{name: "no recovery after forbidden", status: http.StatusForbidden},
+		{name: "no recovery without pin", change: func(task *vanillaDownloadTask) { task.SHA1 = "" }, status: http.StatusNotFound},
+		{name: "no recovery for custom origin", change: func(task *vanillaDownloadTask) { task.URL = "https://example.com/" + rel }, status: http.StatusNotFound},
+		{name: "no recovery for vanilla", change: func(task *vanillaDownloadTask) { task.Kind = "library" }, status: http.StatusNotFound},
+		{name: "no recovery for different coordinate", change: func(task *vanillaDownloadTask) { task.URL = defaultForgeMavenBase + "/other.jar" }, status: http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			task := base
+			if tc.change != nil {
+				tc.change(&task)
+			}
+			var requested []string
+			client := &http.Client{Transport: pinnedMavenRecoveryTransport(func(r *http.Request) (*http.Response, error) {
+				requested = append(requested, r.URL.String())
+				status, body := tc.status, []byte("missing")
+				if r.URL.String() == mirror {
+					if r.Header.Get("Cache-Control") != "no-cache, no-store" {
+						t.Fatal("mirror request did not bypass stale cache")
+					}
+					status, body = http.StatusOK, tc.body
+				}
+				return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(body)), Request: r}, nil
+			})}
+			root := t.TempDir()
+			file, err := downloadVanillaArtifact(context.Background(), client, task, root)
+			if (err == nil) != tc.wantSuccess {
+				t.Fatalf("unexpected result: %+v, %v", file, err)
+			}
+			if (len(requested) > 1) != tc.wantRecovery {
+				t.Fatalf("unexpected requests: %v", requested)
+			}
+			if tc.wantRecovery && requested[len(requested)-1] != mirror {
+				t.Fatalf("wrong recovery target: %v", requested)
+			}
+			if tc.wantSuccess {
+				got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(task.Path)))
+				if err != nil || !bytes.Equal(got, payload) || file.SHA1 != task.SHA1 {
+					t.Fatalf("artifact not published with original pin: %v", err)
+				}
+			} else if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(task.Path))); !os.IsNotExist(err) {
+				t.Fatalf("failed artifact was published: %v", err)
+			}
+		})
+	}
+}
+
+func TestPinnedForgeMavenRecoveryTransientPrimary(t *testing.T) {
+	payload := []byte("pinned bytes")
+	rel := "net/minecraftforge/binarypatcher/1.3.4/binarypatcher-1.3.4.jar"
+	task := vanillaDownloadTask{Path: "libraries/" + rel, URL: defaultForgeMavenBase + "/" + rel, Kind: "forge-library", SHA1: sha1hex(payload), Size: int64(len(payload))}
+	calls := 0
+	client := &http.Client{Transport: pinnedMavenRecoveryTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.URL.String() != task.URL {
+			t.Fatalf("unexpected mirror for transient failure: %s", r.URL)
+		}
+		status := http.StatusNotFound
+		if calls == 2 {
+			if r.Header.Get("Cache-Control") != "no-cache, no-store" {
+				t.Fatal("retry did not bypass stale cache")
+			}
+			status = http.StatusOK
+		}
+		return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(payload)), ContentLength: int64(len(payload)), Request: r}, nil
+	})}
+	if _, err := downloadVanillaArtifact(context.Background(), client, task, t.TempDir()); err != nil || calls != 2 {
+		t.Fatalf("retry failed: %v; calls=%d", err, calls)
+	}
+}
+
+func TestVanillaDownloadsCancelledBeforeScheduling(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	client := &http.Client{Transport: pinnedMavenRecoveryTransport(func(r *http.Request) (*http.Response, error) {
+		return nil, r.Context().Err()
+	})}
+	if files, err := runVanillaDownloads(ctx, client, t.TempDir(), []vanillaDownloadTask{{Path: "libraries/test.jar", URL: "https://example.com/test.jar"}}, 1); err == nil || files != nil {
+		t.Fatalf("cancelled downloads reported success: %+v %v", files, err)
+	}
+}

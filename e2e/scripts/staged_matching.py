@@ -97,6 +97,30 @@ def safe_bundle_extract(bundle, directory):
                 shutil.copyfileobj(src, dst, 1024 * 1024)
 
 
+def validate_portable_log4j_agent(root):
+    """Reject nonportable reviewed server bundles before launching their JVM."""
+    args = root / "user_jvm_args.txt"
+    if not args.exists() and not args.is_symlink():
+        return
+    if args.is_symlink() or not args.is_file() or args.stat().st_size > 1024 * 1024:
+        raise ValueError("Unsafe server JVM argument file")
+    content = args.read_bytes()
+    if re.search(rb"(?<![^\s\"'])-javaagent:/image/Log4jPatcher\.jar(?=[=\s\"']|$)", content):
+        raise ValueError("Nonportable Log4jPatcher agent: rebuild the server bundle from the pinned image and independently approve its new SHA-256")
+    if not re.search(rb"(?<![^\s\"'])-javaagent:Log4jPatcher\.jar(?=[=\s\"']|$)", content):
+        return
+    agent = root / "Log4jPatcher.jar"
+    if agent.is_symlink() or not agent.is_file() or not 0 < agent.stat().st_size <= 64 * 1024**2:
+        raise ValueError("Missing or unsafe portable Log4jPatcher agent")
+    try:
+        with zipfile.ZipFile(agent) as archive:
+            info = archive.getinfo("META-INF/MANIFEST.MF")
+            if info.file_size > 1024 * 1024 or not re.search(rb"(?mi)^Premain-Class:[ \t]*[^\s]+", archive.read(info)):
+                raise ValueError("Invalid Log4jPatcher agent manifest")
+    except (zipfile.BadZipFile, KeyError) as exc:
+        raise ValueError("Invalid Log4jPatcher agent JAR") from exc
+
+
 # Only actual initialization/loading messages, not class names, dependency paths,
 # download logs or version-check results. FML 1.7.10 has its own version.
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -412,6 +436,8 @@ class MatchingServer:
             if file_sha256(self.bundle).lower() != self.bundle_sha.lower():
                 raise ValueError("Комплект сервера не соответствует закреплённой контрольной сумме SHA-256")
             safe_bundle_extract(self.bundle, self.root)
+            if self.loader in ("forge", "neoforge"):
+                validate_portable_log4j_agent(self.root)
             self.artifact_sha = self.bundle_sha.lower()
         else:
             if self.loader != "vanilla":

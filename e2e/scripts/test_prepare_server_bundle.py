@@ -55,4 +55,28 @@ class PrepareServerBundleTests(unittest.TestCase):
         (self.source/'server.jar').write_bytes(b'not a jar')
         with self.assertRaisesRegex(RuntimeError,'JAR'): self.run_prepare()
 
+    def test_reject_container_only_log4j_agent(self):
+        (self.source/'user_jvm_args.txt').write_text('-javaagent:/image/Log4jPatcher.jar\n')
+        with self.assertRaisesRegex(RuntimeError, 'independently approve'):
+            self.run_prepare()
+        self.assertFalse((self.root/'out').exists())
+
+    def test_portable_log4j_agent_required_and_preserved(self):
+        args = b'-javaagent:Log4jPatcher.jar=example\n'
+        (self.source/'user_jvm_args.txt').write_bytes(args)
+        with self.assertRaisesRegex(RuntimeError, 'Missing or unsafe'):
+            self.run_prepare()
+        with zipfile.ZipFile(self.source/'Log4jPatcher.jar','w') as jar:
+            jar.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\n')
+        with self.assertRaisesRegex(RuntimeError, 'Invalid Log4jPatcher agent manifest'):
+            self.run_prepare()
+        with zipfile.ZipFile(self.source/'Log4jPatcher.jar','w') as jar:
+            jar.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nPremain-Class: fixture.Agent\n')
+        self.run_prepare()
+        out = self.root/'out'
+        row=json.loads((out/ASSET).read_text())['targets'][self.target]
+        with zipfile.ZipFile(out/row['file']) as bundle:
+            self.assertEqual(bundle.read('user_jvm_args.txt'), args)
+            self.assertEqual(bundle.read('Log4jPatcher.jar'), (self.source/'Log4jPatcher.jar').read_bytes())
+
 if __name__=='__main__': unittest.main()

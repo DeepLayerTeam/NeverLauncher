@@ -108,6 +108,7 @@ jobs:
           python3 scripts/compatibility/matrix.py validate --targets compatibility/targets.json
           python3 scripts/compatibility/test_matrix.py
           python3 scripts/compatibility/test_certify_jre.py
+          python3 scripts/compatibility/test_neoforge_ci_display.py
           python3 scripts/compatibility/test_retry_macos_sdl3.py
           python3 scripts/compatibility/test_vanilla_sdl3_retry_wiring.py
           python3 scripts/smoke/offline/minecraft-compatibility-II-ga.py

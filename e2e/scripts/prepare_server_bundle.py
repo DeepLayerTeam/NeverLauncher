@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 from live_join import ID, file_sha256, load_pinned_bundle, read_json, require
 from fetch_server_bundle import ASSET
+from staged_matching import validate_portable_log4j_agent
 
 VERSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9._+-]{0,127}\Z')
 ENTRY = re.compile(r'[A-Za-z0-9._-]{1,80}\Z')
@@ -73,6 +74,10 @@ def pack_source(source, destination, entry):
     require(not private_count, 'Live/private server data: ' + ', '.join(private_paths)
             + (f' (and {private_count - len(private_paths)} more)' if private_count > len(private_paths) else ''))
     require(files, 'Empty server installation')
+    try:
+        validate_portable_log4j_agent(source)
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     with zipfile.ZipFile(destination, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for rel, path, size in sorted(files):
             info = zipfile.ZipInfo(rel, (1980, 1, 1, 0, 0, 0))

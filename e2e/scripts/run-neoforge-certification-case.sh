@@ -131,6 +131,11 @@ MAIN_CLASS="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],enco
 [[ -n "$PROFILE_ID" && -n "$RESOLVED_LOADER" && -n "$MAIN_CLASS" ]] || { echo "[neoforge-cert] неполные свидетельства профиля NeoForge" >&2; exit 1; }
 case "$RESOLVED_LOADER" in latest|latest-stable|stable|recommended) echo "[neoforge-cert] изменяемое значение выбора загрузчика попало в определённую версию" >&2; exit 1 ;; esac
 
+# Vendor workaround for NSGL 0x10009: only the optional early loading window.
+# Package verification above and actual game/Live Join checks below stay mandatory.
+python3 "$ROOT/e2e/scripts/prepare-neoforge-ci-display.py" \
+  "$RUNTIME_DIR/materialized-client" "$MINECRAFT_VERSION" "$TARGET_OS"
+
 certification_live_start neoforge "$RESOLVED_LOADER" "$NL_BIN" "$RUNTIME_DIR/materialized-client"
 
 printf '[neoforge-cert] Запуск реального профиля клиента NeoForge %s на Java %s\n' "$PROFILE_ID" "$JAVA_MAJOR"

@@ -104,6 +104,7 @@ jobs:
           python3 e2e/scripts/test_minecraft_e2e_trust.py
           python3 e2e/scripts/test_seal_fabric_remap.py
           python3 scripts/compatibility/test_certify_jre.py
+          python3 scripts/compatibility/test_neoforge_ci_display.py
           python3 e2e/scripts/test_record_serverbridge_runtime.py
           python3 e2e/scripts/test_live_join.py
           python3 e2e/scripts/test_staged_matching.py
