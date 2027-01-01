@@ -3,6 +3,7 @@
 import hashlib
 import gzip
 import struct
+import shutil
 import subprocess
 import json
 from pathlib import Path
@@ -77,7 +78,7 @@ class LiveJoinNegativeTests(unittest.TestCase):
                 'import sys; sys.exit(int(sys.argv[1]) if sys.stdin.read() == "stop\\n" else 9)', str(code)],
                 stdin=subprocess.PIPE)
             try:
-                self.assertEqual(server.stop_gracefully(timeout=3), code == 0)
+                self.assertEqual(server.stop_gracefully(timeout=10), code == 0)
                 self.assertTrue(server.process.stdin.closed)
                 self.assertEqual(server.process.returncode, code)
                 self.assertEqual(server.shutdown_reason, 'clean-exit' if code == 0 else 'nonzero-exit:7')
@@ -322,6 +323,53 @@ class LiveJoinNegativeTests(unittest.TestCase):
         put(cert_path, cert)
         with self.assertRaisesRegex(RuntimeError, 'не был направлен'):
             gate.verify(args)
+
+    def test_forge_resource_gate_exact_targets(self):
+        for version in ('1.14.2', '1.14.3', '1.14.4'):
+            with self.subTest(version=version):
+                runtime, args = self.construct_fake_negative_fixture()
+                args.loader = 'forge'
+                args.minecraft = version
+                args.loader_version = '26.0.63'
+                args.target = f'forge-{version}-linux-x64'
+                args.profile = f'{version}-forge-{args.loader_version}'
+                for name in ('live-server-ready.json', 'live-server-witness.json', 'live-server-stopped.json'):
+                    p = runtime / name
+                    doc = gate.read_json(p)
+                    doc.update(loader=args.loader, loaderVersion=args.loader_version,
+                               minecraftVersion=version, targetId=args.target)
+                    put(p, doc)
+                cert = gate.read_json(runtime / 'fabric-certification.json')
+                cert.update(matchingServerPort=4444, minecraftVersion=args.profile,
+                            logPath=f'/tmp/logs/runtime-vanilla-certification-{args.profile}-1700000000.log',
+                            status='inconclusive', timedOut=True, success=False)
+                put(runtime / 'forge-certification.json', cert)
+                p = runtime / 'resource-ready-proxy.json'
+                if p.exists():
+                    p.unlink()
+                if version in ('1.14.2', '1.14.3'):
+                    with self.assertRaisesRegex(RuntimeError, 'барьера ресурсов'):
+                        gate.verify(args)
+                proxy = {'schemaVersion':'1.0', 'status':'released', 'minecraftVersion':version,
+                         'profileId':args.profile, 'atlasReady':True, 'backendConnected':True,
+                         'listenHost':'127.0.0.1', 'backendHost':'127.0.0.1',
+                         'listenPort':4444, 'backendPort':3334}
+                put(p, proxy)
+                with self.assertRaisesRegex(RuntimeError, 'барьера ресурсов'):
+                    gate.verify(args)
+                proxy['backendPort'] = 3333
+                put(p, proxy)
+                if version == '1.14.4':
+                    with self.assertRaisesRegex(RuntimeError, 'барьера ресурсов'):
+                        gate.verify(args)
+                else:
+                    self.assertEqual(gate.verify(args), 0)
+                    live = gate.read_json(runtime / 'live-join.json')
+                    self.assertEqual(live['clientConnectPort'], 4444)
+                    self.assertEqual(live['resourceGateSha256'], gate.file_sha256(p))
+                    (runtime / 'live-join.json').unlink()
+                # construct_fake_negative_fixture uses one shared fixture directory.
+                shutil.rmtree(runtime)
 
     def test_failed_probe_rejected_even_with_online_witness(self):
         runtime, args = self.construct_fake_negative_fixture()

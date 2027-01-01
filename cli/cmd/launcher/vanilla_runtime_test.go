@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -1364,5 +1365,84 @@ func TestVanillaDownloadsCancelledBeforeScheduling(t *testing.T) {
 	})}
 	if files, err := runVanillaDownloads(ctx, client, t.TempDir(), []vanillaDownloadTask{{Path: "libraries/test.jar", URL: "https://example.com/test.jar"}}, 1); err == nil || files != nil {
 		t.Fatalf("cancelled downloads reported success: %+v %v", files, err)
+	}
+}
+
+// Regression for the real Quilt 26.3 ARM64 asset download timeout. The worker
+// must resume the pinned transfer before canceling the other download workers.
+func TestVanillaWorkersRecoverPinnedBodyTransfer(t *testing.T) {
+	payload := bytes.Repeat([]byte("verified-asset"), 4096)
+	prefix := 1024
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch requests.Add(1) {
+		case 1:
+			w.Header().Set("Content-Length", fmt.Sprint(len(payload)))
+			_, _ = w.Write(payload[:prefix])
+		case 2:
+			if got := r.Header.Get("Range"); got != fmt.Sprintf("bytes=%d-", prefix) {
+				t.Errorf("Range=%q, expected resume", got)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", prefix, len(payload)-1, len(payload)))
+			w.Header().Set("Content-Length", fmt.Sprint(len(payload)-prefix))
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(payload[prefix:])
+		default:
+			t.Error("unexpected retry")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer server.Close()
+	root := t.TempDir()
+	task := vanillaDownloadTask{Path: "assets/objects/aa/asset", Kind: "asset", URL: server.URL + "/asset", SHA1: sha1hex(payload), Size: int64(len(payload))}
+	files, err := runVanillaDownloads(context.Background(), server.Client(), root, []vanillaDownloadTask{task}, 2)
+	if err != nil || len(files) != 1 || !files[0].Resumed || requests.Load() != 2 {
+		t.Fatalf("expected verified resume in worker: files=%+v err=%v requests=%d", files, err, requests.Load())
+	}
+	got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(task.Path)))
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("published incorrect bytes: %v", err)
+	}
+}
+
+func TestVanillaWorkersDoNotRetryBadHashOrUnpinnedBody(t *testing.T) {
+	for _, scenario := range []string{"bad-hash", "unpinned", "not-found", "cancelled"} {
+		t.Run(scenario, func(t *testing.T) {
+			var requests atomic.Int32
+			payload := []byte("wrong data")
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				if scenario == "not-found" {
+					http.NotFound(w, r)
+					return
+				}
+				if scenario == "unpinned" {
+					w.Header().Set("Content-Length", fmt.Sprint(len(payload)*2))
+				}
+				_, _ = w.Write(payload)
+			}))
+			defer server.Close()
+			root := t.TempDir()
+			task := vanillaDownloadTask{Path: "assets/objects/aa/asset", Kind: "asset", URL: server.URL + "/asset", SHA1: sha1hex([]byte("other data"))}
+			if scenario == "unpinned" {
+				task.SHA1 = ""
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			want := int32(1)
+			if scenario == "cancelled" {
+				cancel()
+				want = 0
+			}
+			_, err := runVanillaDownloads(ctx, server.Client(), root, []vanillaDownloadTask{task}, 1)
+			if err == nil || requests.Load() != want {
+				t.Fatalf("expected fail closed: err=%v requests=%d", err, requests.Load())
+			}
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(task.Path))); !os.IsNotExist(err) {
+				t.Fatalf("unverified file published: %v", err)
+			}
+		})
 	}
 }

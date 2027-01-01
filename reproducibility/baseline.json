@@ -949,8 +949,8 @@
       "size": 4244
     },
     "cli/cmd/launcher/forge_runtime.go": {
-      "sha256": "61211e4ba651ec181521eef0f9cec8df58e2b671e736717d5b25bbf435afbd97",
-      "size": 111587
+      "sha256": "8781dcb97387262979db5dfdbebf170c9a2e0f2a7037cf07ab57b9bc64625f2a",
+      "size": 110192
     },
     "cli/cmd/launcher/forge_runtime_test.go": {
       "sha256": "7f1f3dea1101d697cdfbd9507f88be943eaa9d1a7957637d564464589f091dcf",
@@ -1001,12 +1001,12 @@
       "size": 21316
     },
     "cli/cmd/launcher/vanilla_runtime.go": {
-      "sha256": "15084cbb07242856493ee389256998c621201efd1a08ae1061f034e3e19d5bb2",
-      "size": 97123
+      "sha256": "77c80ea0439eae832b7d3552ab3c42937683774d0a9cf37f2ed0a61fcef890e1",
+      "size": 98502
     },
     "cli/cmd/launcher/vanilla_runtime_test.go": {
-      "sha256": "ef380e7c086a2a285164519aef2746bbdb773f79cd969150ad9df09d4ab3c894",
-      "size": 65248
+      "sha256": "234ab4436ba45acc741b6c7c2fdf3c7bda5ff1eaf1e4b5f0ced67d43e8fe0793",
+      "size": 68421
     },
     "cli/go.mod": {
       "sha256": "b424cc4ce08130d52788bda84a843b32801676069e7aadea6b8d571bc8f110b2",
@@ -1133,8 +1133,8 @@
       "size": 9313
     },
     "e2e/scripts/live_join.py": {
-      "sha256": "a02ee7cba7daf242f35642d569373df2d510417d29b4b9fbf9aa17df01a48bbd",
-      "size": 23620
+      "sha256": "31b292726a206d1f510c92d20108515571112b4307c4fd0a24564cd6415984cf",
+      "size": 24244
     },
     "e2e/scripts/merge_server_candidates.py": {
       "sha256": "a2fa2038e3e7b9812f6cebe539bfe14a3d55029d4fcdfd8bf917581a2f0d2584",
@@ -1317,8 +1317,8 @@
       "size": 8562
     },
     "e2e/scripts/test_live_join.py": {
-      "sha256": "009f5814f6721e60a39dc4e103fe06b3ed2f933e47f995fb88d19115eed7d102",
-      "size": 21644
+      "sha256": "729d54b7892f14f4bde04ba931788311bc0d8d562b23a1d0a0d16a984c3690c4",
+      "size": 24505
     },
     "e2e/scripts/test_merge_server_candidates.py": {
       "sha256": "be767a789cfc1b94ab3d530144c8d6967b8f500380a743337205c124adb03fbf",

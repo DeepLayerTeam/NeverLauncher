@@ -299,9 +299,16 @@ def verify(args):
     client_port = ready.get('port')
     proxy_fields = {}
     proxy_path = runtime / 'resource-ready-proxy.json'
+    # The Linux Forge 1.14.2/1.14.3 launch path also uses the resource gate.
+    # Require it for precisely those targets; do not broaden acceptance to
+    # unrelated Forge versions or allow an ungated launch on those targets.
+    forge_gate = (args.loader == 'forge' and args.minecraft in ('1.14.2', '1.14.3')
+                  and args.target in (f'forge-{args.minecraft}-linux-x64',
+                                      f'forge-{args.minecraft}-linux-arm64'))
+    require(not forge_gate or proxy_path.is_file(), 'Отсутствует свидетельство барьера ресурсов Forge')
     if proxy_path.exists():
         proxy = read_json(proxy_path)
-        require(args.loader in ('vanilla', 'fabric', 'quilt')
+        require((args.loader in ('vanilla', 'fabric', 'quilt') or forge_gate)
                 and proxy.get('minecraftVersion') == args.minecraft
                 and proxy.get('profileId') == args.profile
                 and proxy.get('schemaVersion') == '1.0' and proxy.get('status') == 'released'

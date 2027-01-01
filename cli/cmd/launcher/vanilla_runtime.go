@@ -954,7 +954,7 @@ func runVanillaDownloads(ctx context.Context, client *http.Client, root string, 
 		go func() {
 			defer wg.Done()
 			for task := range jobs {
-				file, err := downloadVanillaArtifact(ctx, client, task, root)
+				file, err := downloadPinnedArtifactRecoveringTransport(ctx, client, task, root)
 				results <- vanillaTaskResult{File: file, Err: err}
 				if err != nil {
 					cancel()
@@ -1002,6 +1002,35 @@ func runVanillaDownloads(ctx context.Context, client *http.Client, root string, 
 		return nil, err
 	}
 	return out, nil
+}
+
+// Only a pinned artifact may be retried after a body transfer is interrupted.
+// A valid partial file can be resumed by the existing range/size/hash checks.
+// Do not retry checksum errors, invalid paths, permanent HTTP failures or cancellation.
+func downloadPinnedArtifactRecoveringTransport(ctx context.Context, client *http.Client, task vanillaDownloadTask, root string) (vanillaDownloadedFile, error) {
+	const attempts = 3
+	for attempt := 0; attempt < attempts; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return vanillaDownloadedFile{}, err
+		}
+		file, err := downloadVanillaArtifact(ctx, client, task, root)
+		if err == nil {
+			return file, nil
+		}
+		if ctx.Err() != nil {
+			return vanillaDownloadedFile{}, ctx.Err()
+		}
+		var networkError net.Error
+		transient := errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) ||
+			errors.Is(err, io.EOF) || (errors.As(err, &networkError) && networkError.Timeout())
+		if !validSHA1Hex(task.SHA1) || !transient || attempt == attempts-1 {
+			return vanillaDownloadedFile{}, err
+		}
+		if err := sleepContext(ctx, compatibilityRetryDelay(nil, attempt)); err != nil {
+			return vanillaDownloadedFile{}, err
+		}
+	}
+	return vanillaDownloadedFile{}, errors.New("Недостижимое состояние восстановления артефакта")
 }
 
 func downloadVanillaArtifact(ctx context.Context, client *http.Client, task vanillaDownloadTask, root string) (vanillaDownloadedFile, error) {
@@ -1146,7 +1175,7 @@ func downloadVanillaArtifact(ctx context.Context, client *http.Client, task vani
 	if task.Size > 0 && totalWritten != task.Size {
 		// Корректно завершившаяся досрочно передача EOF также допускает возобновление;
 		// сохраняйте частичные данные с проверенным ограничением размера, не теряя прогресс.
-		return vanillaDownloadedFile{}, fmt.Errorf("%s: частичная загрузка %d/%d байт сохранена для восстановления", task.Path, totalWritten, task.Size)
+		return vanillaDownloadedFile{}, fmt.Errorf("%s: частичная загрузка %d/%d байт сохранена для восстановления: %w", task.Path, totalWritten, task.Size, io.ErrUnexpectedEOF)
 	}
 	if task.SHA1 != "" && !strings.EqualFold(gotSHA1, task.SHA1) {
 		_ = os.Remove(tmp)

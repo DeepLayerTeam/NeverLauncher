@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -1448,32 +1447,10 @@ func fetchForgeLikeMetadata(ctx context.Context, client *http.Client, metadataUR
 	return nil, fmt.Errorf("Не удалось получить метаданные GET после %d попыток: %w", compatibilityHTTPAttempts, lastErr)
 }
 
-// Функция downloadForgeInstallerRecoveringTransport повторяет только прерванные передачи
-// HTTP-тела установщиков с закреплённым SHA-1. Загрузчик артефактов Vanilla хранит
-// неполные байты в .nlpart и атомарно публикует лишь JAR с проверенным хешем. Частичные
-// файлы с неизвестным размером при следующей попытке загружаются заново. Не повторяйте
-// попытки при неверных хешах, запрещённых путях, 404 и отменённых операциях.
+// Keep installer recovery and the normal asset/library worker on the same
+// bounded, pinned transport recovery path.
 func downloadForgeInstallerRecoveringTransport(ctx context.Context, client *http.Client, task vanillaDownloadTask, root string) (vanillaDownloadedFile, error) {
-	const attempts = 3
-	for attempt := 0; attempt < attempts; attempt++ {
-		file, err := downloadVanillaArtifact(ctx, client, task, root)
-		if err == nil {
-			return file, nil
-		}
-		if ctx.Err() != nil {
-			return vanillaDownloadedFile{}, ctx.Err()
-		}
-		var networkError net.Error
-		transient := errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) ||
-			errors.Is(err, io.EOF) || (errors.As(err, &networkError) && networkError.Timeout())
-		if !validSHA1Hex(task.SHA1) || !transient || attempt == attempts-1 {
-			return vanillaDownloadedFile{}, err
-		}
-		if sleepErr := sleepContext(ctx, compatibilityRetryDelay(nil, attempt)); sleepErr != nil {
-			return vanillaDownloadedFile{}, sleepErr
-		}
-	}
-	return vanillaDownloadedFile{}, errors.New("Недостижимое состояние восстановления установщика")
+	return downloadPinnedArtifactRecoveringTransport(ctx, client, task, root)
 }
 
 func forgeInstallerURL(loader, minecraftVersion, artifactVersion string) string {
